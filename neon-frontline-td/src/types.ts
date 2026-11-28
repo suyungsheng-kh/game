@@ -20,7 +20,9 @@ export interface SideBox {
   value: number; // e.g. 1, 5, 25, 99, or 2 (for x2 multiply)
   tier: BoxTier;
   charge: number; // current charge progress (0 .. maxCharge)
-  maxCharge: number; // hits required to trigger
+  maxCharge: number; // primary wall hits required to trigger
+  cooldown: number; // remaining post-trigger cooldown seconds
+  maxCooldown: number; // total cooldown duration after trigger
   lastTeam: Team; // which team currently owns the charge bar
   flashTimer: number; // visual flash when hit or triggered
   triggerPulse: number; // 0..1 animation when triggered
@@ -69,7 +71,7 @@ export interface CannonState {
   sweepDir: 1 | -1;
   fireCooldown: number;
   overdriveCooldown: number;
-  bonusAmmoQueue: number; // queued bonus bullets from +1 / +99 boxes
+  bonusAmmoQueue: number; // queued bonus bullets from wall multiplier boxes
   recoil: number; // 0..1 visual barrel kickback
   coreHp: number;
   maxCoreHp: number;
@@ -80,7 +82,7 @@ export interface CannonState {
   maxBounces: number;
   pierce: number;
   splashRadius: number;
-  chargePower: number; // charge added per wall hit (default 1)
+  chargePower: number; // charge added per primary wall hit (default 1)
   sideTurrets: number; // 0, 1, or 2 auxiliary wall-farming barrels
 }
 
@@ -102,8 +104,9 @@ export interface SandboxConfig {
   yellowMultishot: number;
   blueFireRate: number;
   blueMultishot: number;
-  chargeSensitivity: number; // multiplier on charge speed (0.5x .. 3x)
+  chargeSensitivity: number; // multiplier on charge speed (0.5x .. 5x)
   bulletSpeedMultiplier: number;
+  allowBonusChain: boolean; // whether bonus bullets can re-charge walls (runaway mode)
 }
 
 export interface GameSnapshot {

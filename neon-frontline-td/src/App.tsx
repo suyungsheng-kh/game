@@ -605,6 +605,16 @@ export default function App() {
                   className="w-full accent-fuchsia-400"
                 />
               </div>
+
+              <label className="flex cursor-pointer items-center gap-2 pt-1 text-[11px] font-bold text-slate-300 hover:text-white">
+                <input
+                  type="checkbox"
+                  checked={sandboxState.allowBonusChain}
+                  onChange={(e) => updateSandbox({ allowBonusChain: e.target.checked })}
+                  className="accent-fuchsia-500"
+                />
+                允許獎勵彈連鎖充能（無限爽感）
+              </label>
             </div>
           </aside>
         )}

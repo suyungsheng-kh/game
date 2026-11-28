@@ -10,7 +10,12 @@ import {
   Spark,
   Team,
 } from './types';
-import { applyUpgradeCard, maxChargeForBox, tierForBox } from './upgrades';
+import {
+  applyUpgradeCard,
+  cooldownForBox,
+  maxChargeForBox,
+  tierForBox,
+} from './upgrades';
 
 export const CANVAS_W = 576; // 16 * 36
 export const CANVAS_H = 864; // 24 * 36
@@ -77,7 +82,7 @@ export class NeonTerritoryEngine {
   public floatingTexts: FloatingText[] = [];
 
   public xp = 0;
-  public xpToNext = 130;
+  public xpToNext = 110;
   public level = 1;
   public totalCaptures = 0;
   public pendingLevelUps = 0;
@@ -86,20 +91,22 @@ export class NeonTerritoryEngine {
 
   public sandbox: SandboxConfig = {
     yellowAutoAim: true,
-    yellowFireRate: 5.2,
-    yellowMultishot: 3,
-    blueFireRate: 4.4,
-    blueMultishot: 3,
+    yellowFireRate: 3.8,
+    yellowMultishot: 2,
+    blueFireRate: 3.6,
+    blueMultishot: 2,
     chargeSensitivity: 1.0,
     bulletSpeedMultiplier: 1.0,
+    allowBonusChain: false,
   };
 
   private wallSegments: WallSeg[] = [];
   private maxBullets = 900;
+  private enemyBurstTimer = 8.0;
 
   constructor() {
     this.precomputeArenaMaskAndWalls();
-    this.initBoxesDefault();
+    this.initBoxesForMode('roguelike');
     this.startGame('roguelike', 1, true);
   }
 
@@ -245,7 +252,7 @@ export class NeonTerritoryEngine {
     this.wallSegments = segs;
   }
 
-  public initBoxesDefault() {
+  public initBoxesForMode(mode: GameMode) {
     const slotYs = [
       { y: 270, wallMin: 252, wallMax: 345 },
       { y: 348, wallMin: 345, wallMax: 432 },
@@ -253,12 +260,17 @@ export class NeonTerritoryEngine {
       { y: 522, wallMin: 519, wallMax: 612 },
     ];
 
+    // Roguelike starts with grounded +1/+2 & +3/+5 walls so you earn +25/+99 across waves!
+    // Classic & Sandbox keep the iconic Left +1 vs Right +99 high-drama setup.
+    const leftValues = mode === 'roguelike' ? [1, 1, 2, 2] : [1, 1, 1, 1];
+    const rightValues = mode === 'roguelike' ? [3, 5, 3, 5] : [99, 99, 99, 99];
+
     this.boxes = [];
     this.boxCharges = [];
 
-    // Left 4 boxes: +1 (Blue tier)
     for (let i = 0; i < 4; i++) {
       const s = slotYs[i];
+      const val = leftValues[i];
       this.boxes.push({
         id: i,
         side: 'left',
@@ -270,10 +282,12 @@ export class NeonTerritoryEngine {
         wallYMin: s.wallMin,
         wallYMax: s.wallMax,
         kind: 'add',
-        value: 1,
-        tier: 'blue',
+        value: val,
+        tier: tierForBox('add', val),
         charge: 0,
-        maxCharge: maxChargeForBox('add', 1),
+        maxCharge: maxChargeForBox('add', val),
+        cooldown: 0,
+        maxCooldown: cooldownForBox('add', val),
         lastTeam: 1,
         flashTimer: 0,
         triggerPulse: 0,
@@ -281,9 +295,10 @@ export class NeonTerritoryEngine {
       this.boxCharges.push({ yellow: 0, blue: 0 });
     }
 
-    // Right 4 boxes: +99 (Epic Purple tier)
     for (let i = 0; i < 4; i++) {
       const s = slotYs[i];
+      const val = rightValues[i];
+      const preCharge = mode === 'classic' ? (i === 3 ? 8 : i === 0 ? 5 : 0) : 0;
       this.boxes.push({
         id: 4 + i,
         side: 'right',
@@ -295,19 +310,25 @@ export class NeonTerritoryEngine {
         wallYMin: s.wallMin,
         wallYMax: s.wallMax,
         kind: 'add',
-        value: 99,
-        tier: 'purple',
-        charge: i === 3 ? 4.2 : i === 0 ? 2.6 : 0,
-        maxCharge: maxChargeForBox('add', 99),
+        value: val,
+        tier: tierForBox('add', val),
+        charge: preCharge,
+        maxCharge: maxChargeForBox('add', val),
+        cooldown: 0,
+        maxCooldown: cooldownForBox('add', val),
         lastTeam: 1,
         flashTimer: 0,
         triggerPulse: 0,
       });
       this.boxCharges.push({
-        yellow: i === 3 ? 4.2 : i === 0 ? 2.6 : 0,
+        yellow: preCharge,
         blue: 0,
       });
     }
+  }
+
+  public initBoxesDefault() {
+    this.initBoxesForMode('classic');
   }
 
   public resetTerritory(splitMode: 'even' | 'dramatic' = 'even') {
@@ -352,12 +373,12 @@ export class NeonTerritoryEngine {
 
     if (fullReset) {
       this.xp = 0;
-      this.xpToNext = 130;
+      this.xpToNext = 110;
       this.level = 1;
       this.totalCaptures = 0;
       this.pendingLevelUps = 0;
       this.acquiredCards = {};
-      this.initBoxesDefault();
+      this.initBoxesForMode(mode);
 
       this.player = {
         team: 1,
@@ -367,14 +388,14 @@ export class NeonTerritoryEngine {
         sweepDir: 1,
         fireCooldown: 0.05,
         overdriveCooldown: 0,
-        bonusAmmoQueue: mode === 'classic' ? 36 : 18,
+        bonusAmmoQueue: mode === 'classic' ? 12 : 8,
         recoil: 0,
         coreHp: 100,
         maxCoreHp: 100,
-        fireRate: 4.8,
-        multishot: 3,
-        bulletSpeed: 410,
-        maxBounces: 6,
+        fireRate: 4.0,
+        multishot: 2,
+        bulletSpeed: 400,
+        maxBounces: 5,
         pierce: 1,
         splashRadius: 0,
         chargePower: 1.0,
@@ -383,15 +404,17 @@ export class NeonTerritoryEngine {
     } else {
       // Advancing to next wave in Roguelike mode: keep player upgrades & evolved boxes!
       this.player.coreHp = this.player.maxCoreHp;
-      this.player.bonusAmmoQueue = 24;
+      this.player.bonusAmmoQueue = 12;
       for (let i = 0; i < this.boxes.length; i++) {
         this.boxes[i].charge = 0;
+        this.boxes[i].cooldown = 0;
         this.boxCharges[i] = { yellow: 0, blue: 0 };
       }
     }
 
-    // Scale enemy AI cannon according to wave & mode
-    const waveScale = 1 + (wave - 1) * 0.28;
+    // Scale enemy AI cannon progressively according to wave & mode
+    const waveScale = 1 + (wave - 1) * 0.35;
+    this.enemyBurstTimer = Math.max(5.5, 9.5 - wave * 0.5);
     this.enemy = {
       team: 2,
       x: TOP_CANNON_X,
@@ -400,18 +423,18 @@ export class NeonTerritoryEngine {
       sweepDir: 1,
       fireCooldown: 0.1,
       overdriveCooldown: 0,
-      bonusAmmoQueue: wave > 1 ? 15 * wave : 10,
+      bonusAmmoQueue: wave > 1 ? 8 * wave : 6,
       recoil: 0,
-      coreHp: Math.round(90 * waveScale),
-      maxCoreHp: Math.round(90 * waveScale),
-      fireRate: (mode === 'classic' ? 4.6 : 4.2) * Math.min(2.6, 1 + (wave - 1) * 0.2),
-      multishot: Math.min(9, 3 + Math.floor((wave - 1) * 0.85)),
-      bulletSpeed: Math.min(580, 400 + (wave - 1) * 18),
-      maxBounces: Math.min(10, 6 + Math.floor((wave - 1) / 2)),
+      coreHp: Math.round(100 * waveScale),
+      maxCoreHp: Math.round(100 * waveScale),
+      fireRate: (mode === 'classic' ? 4.1 : 3.55) * Math.min(2.8, 1 + (wave - 1) * 0.22),
+      multishot: Math.min(9, 2 + Math.floor((wave - 1) * 0.7)),
+      bulletSpeed: Math.min(560, 390 + (wave - 1) * 16),
+      maxBounces: Math.min(9, 5 + Math.floor((wave - 1) / 2)),
       pierce: 1 + Math.floor((wave - 1) / 3),
-      splashRadius: wave >= 4 ? 1 : 0,
+      splashRadius: wave >= 5 ? 1 : 0,
       chargePower: 1 + (wave - 1) * 0.15,
-      sideTurrets: wave >= 3 ? 1 : 0,
+      sideTurrets: wave >= 4 ? 1 : 0,
     };
 
     if (mode === 'sandbox') {
@@ -455,6 +478,8 @@ export class NeonTerritoryEngine {
     b.value = value;
     b.tier = tierForBox(kind, value);
     b.maxCharge = maxChargeForBox(kind, value);
+    b.maxCooldown = cooldownForBox(kind, value);
+    b.cooldown = 0;
     b.charge = 0;
     this.boxCharges[boxId] = { yellow: 0, blue: 0 };
     b.triggerPulse = 1;
@@ -496,6 +521,16 @@ export class NeonTerritoryEngine {
   private stepSingle(dt: number) {
     this.updateCannonAimAndFire(this.player, dt, true);
     this.updateCannonAimAndFire(this.enemy, dt, false);
+
+    // Enemy periodic tactical surge in Wave 2+ so later waves stay competitive
+    if (this.mode === 'roguelike' && this.wave >= 2) {
+      this.enemyBurstTimer -= dt;
+      if (this.enemyBurstTimer <= 0) {
+        this.enemyBurstTimer = Math.max(5.5, 9.5 - this.wave * 0.45);
+        this.enemy.bonusAmmoQueue = Math.min(200, this.enemy.bonusAmmoQueue + 8 + this.wave * 5);
+      }
+    }
+
     this.updateBullets(dt);
     this.updateEffects(dt);
     this.checkOutcome();
@@ -698,7 +733,7 @@ export class NeonTerritoryEngine {
         b.y = ny;
         b.vx = Math.abs(b.vx);
         b.bouncesLeft--;
-        this.onCorridorWallHit('left', ny, b.team);
+        this.onCorridorWallHit('left', ny, b.team, b.isBonus);
         return { alive: b.bouncesLeft >= 0 };
       }
       if (nx >= X_RIGHT - 3 && b.vx > 0) {
@@ -706,7 +741,7 @@ export class NeonTerritoryEngine {
         b.y = ny;
         b.vx = -Math.abs(b.vx);
         b.bouncesLeft--;
-        this.onCorridorWallHit('right', ny, b.team);
+        this.onCorridorWallHit('right', ny, b.team, b.isBonus);
         return { alive: b.bouncesLeft >= 0 };
       }
       b.x = nx;
@@ -765,12 +800,33 @@ export class NeonTerritoryEngine {
     return { alive: true };
   }
 
-  private onCorridorWallHit(side: 'left' | 'right', y: number, team: Team) {
+  private onCorridorWallHit(
+    side: 'left' | 'right',
+    y: number,
+    team: Team,
+    isBonus: boolean
+  ) {
+    const wallX = side === 'left' ? X_LEFT : X_RIGHT;
+
+    // Bonus bullets bounce & spark visually, but do NOT re-charge wall boxes (prevents runaway infinite loop)
+    const allowChain = this.mode === 'sandbox' && this.sandbox.allowBonusChain;
+    if (isBonus && !allowChain) {
+      this.spawnSparks(wallX, y, team === 1 ? '#fde047' : '#38bdf8', 1);
+      return;
+    }
+
     const cannon = team === 1 ? this.player : this.enemy;
+    const queueCap = allowChain ? 999 : 300;
+
     for (let i = 0; i < this.boxes.length; i++) {
       const box = this.boxes[i];
       if (box.side !== side) continue;
       if (y >= box.wallYMin && y <= box.wallYMax) {
+        if (box.cooldown > 0) {
+          this.spawnSparks(wallX, y, '#94a3b8', 1);
+          break;
+        }
+
         const dual = this.boxCharges[i];
         if (team === 1) {
           dual.yellow += cannon.chargePower;
@@ -783,7 +839,6 @@ export class NeonTerritoryEngine {
         }
         box.flashTimer = 0.12;
 
-        const wallX = side === 'left' ? X_LEFT : X_RIGHT;
         this.spawnSparks(
           wallX,
           y,
@@ -800,15 +855,16 @@ export class NeonTerritoryEngine {
           if (team === 1) dual.yellow = 0;
           else dual.blue = 0;
           box.charge = team === 1 ? dual.blue : dual.yellow;
+          box.cooldown = box.maxCooldown;
           box.triggerPulse = 1.0;
 
           let added = 0;
           if (box.kind === 'multiply') {
-            added = Math.max(40, cannon.bonusAmmoQueue * (box.value - 1) + 40);
-            cannon.bonusAmmoQueue = Math.min(999, cannon.bonusAmmoQueue + added);
+            added = Math.max(20, cannon.bonusAmmoQueue * (box.value - 1) + 20);
+            cannon.bonusAmmoQueue = Math.min(queueCap, cannon.bonusAmmoQueue + added);
           } else {
             added = box.value;
-            cannon.bonusAmmoQueue = Math.min(999, cannon.bonusAmmoQueue + added);
+            cannon.bonusAmmoQueue = Math.min(queueCap, cannon.bonusAmmoQueue + added);
           }
 
           if (team === 1) {
@@ -819,7 +875,7 @@ export class NeonTerritoryEngine {
             x: box.x + box.width * 0.5,
             y: box.y + box.height * 0.4,
             vy: -48,
-            text: box.kind === 'multiply' ? `×${box.value} 狂暴!` : `+${box.value}!`,
+            text: box.kind === 'multiply' ? `×${box.value} 超載!` : `+${box.value}!`,
             color:
               team === 1
                 ? box.tier === 'purple'
@@ -879,7 +935,7 @@ export class NeonTerritoryEngine {
         while (this.xp >= this.xpToNext) {
           this.xp -= this.xpToNext;
           this.level++;
-          this.xpToNext = Math.round(this.xpToNext * 1.28 + 30);
+          this.xpToNext = Math.round(this.xpToNext * 1.35 + 45);
           this.pendingLevelUps++;
         }
       }
@@ -909,6 +965,7 @@ export class NeonTerritoryEngine {
     for (const box of this.boxes) {
       if (box.flashTimer > 0) box.flashTimer = Math.max(0, box.flashTimer - dt);
       if (box.triggerPulse > 0) box.triggerPulse = Math.max(0, box.triggerPulse - dt * 2.8);
+      if (box.cooldown > 0) box.cooldown = Math.max(0, box.cooldown - dt);
     }
 
     for (let i = this.sparks.length - 1; i >= 0; i--) {
@@ -1175,9 +1232,16 @@ export class NeonTerritoryEngine {
       ctx.stroke();
       ctx.shadowBlur = 0;
 
+      // Cooldown veil after triggering big burst
+      if (b.cooldown > 0) {
+        const cdRatio = Math.min(1, b.cooldown / Math.max(0.1, b.maxCooldown));
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.52)';
+        ctx.fillRect(b.x + 2, b.y + 2, b.width - 4, (b.height - 4) * cdRatio);
+      }
+
       // Bold centered label (+1, +99, x2)
       const label = b.kind === 'multiply' ? `×${b.value}` : `+${b.value}`;
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = b.cooldown > 0 ? 'rgba(255,255,255,0.62)' : '#ffffff';
       ctx.font = '800 31px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
