@@ -1,0 +1,71 @@
+name: Deploy Games to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+          cache-dependency-path: "**/package-lock.json"
+
+      - name: Build all game folders into _site
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          for dir in */ ; do
+            dir="${dir%/}"
+            if [ "$dir" = "_site" ] || [ "$dir" = "node_modules" ]; then
+              continue
+            fi
+            if [ -f "$dir/package.json" ]; then
+              echo "=== Building Vite/Node game: $dir ==="
+              (cd "$dir" && npm ci && npm run build)
+              if [ -d "$dir/dist" ]; then
+                cp -r "$dir/dist" "_site/$dir"
+              fi
+            elif [ -f "$dir/index.html" ]; then
+              echo "=== Copying static HTML game: $dir ==="
+              cp -r "$dir" "_site/$dir"
+            fi
+          done
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./_site"
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

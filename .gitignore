@@ -1,0 +1,26 @@
+# Dependencies & build outputs across all game folders
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/*.tsbuildinfo
+_site/
+
+# Logs & OS / Editor files
+*.log
+npm-debug.log*
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Temporary school projects in workspace (to be moved elsewhere, excluded from this repo)
+/game-11501/
+/game-11502/
+/gas-backend/
+/data/
+/scripts/
+/PLAN_11501_*.md
+/PLAN_11502_*.md

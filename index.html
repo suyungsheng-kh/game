@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="./neon-frontline-td/favicon.svg" />
+    <title>Game Arcade｜網頁遊戲作品集</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        min-height: 100dvh;
+        background: radial-gradient(circle at 50% 0%, #0f1d3a 0%, #03060f 60%, #010206 100%);
+        color: #f1f5f9;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 3rem 1.25rem;
+      }
+      header {
+        text-align: center;
+        max-width: 680px;
+        margin-bottom: 2.5rem;
+      }
+      .badge {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: #fde047;
+        background: rgba(251, 191, 36, 0.12);
+        border: 1px solid rgba(251, 191, 36, 0.35);
+        margin-bottom: 0.9rem;
+      }
+      h1 {
+        font-size: clamp(1.8rem, 4vw, 2.5rem);
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        background: linear-gradient(90deg, #ffffff, #fde047, #38bdf8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      header p {
+        margin-top: 0.65rem;
+        color: #94a3b8;
+        font-size: 0.95rem;
+        line-height: 1.6;
+      }
+      .grid {
+        width: 100%;
+        max-width: 880px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 1.25rem;
+      }
+      .card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 1.5rem;
+        border-radius: 1.25rem;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(251, 191, 36, 0.35);
+        box-shadow: 0 0 32px rgba(245, 158, 11, 0.12);
+        text-decoration: none;
+        color: inherit;
+        transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      }
+      .card:hover {
+        transform: translateY(-4px);
+        border-color: #fde047;
+        box-shadow: 0 12px 36px rgba(251, 191, 36, 0.24);
+      }
+      .card-head {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        margin-bottom: 0.9rem;
+      }
+      .icon-box {
+        width: 48px;
+        height: 48px;
+        border-radius: 0.85rem;
+        background: linear-gradient(135deg, #fbbf24, #ea580c);
+        color: #020617;
+        font-weight: 900;
+        font-size: 1.35rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0 16px rgba(251, 191, 36, 0.45);
+      }
+      .card h2 {
+        font-size: 1.2rem;
+        font-weight: 800;
+        color: #ffffff;
+      }
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-top: 0.25rem;
+      }
+      .tag {
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 0.12rem 0.5rem;
+        border-radius: 0.35rem;
+        background: rgba(56, 189, 248, 0.15);
+        color: #7dd3fc;
+      }
+      .tag.purple {
+        background: rgba(217, 70, 239, 0.18);
+        color: #f0abfc;
+      }
+      .desc {
+        color: #cbd5e1;
+        font-size: 0.88rem;
+        line-height: 1.6;
+        margin-bottom: 1.35rem;
+      }
+      .play-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 0.7rem 1rem;
+        border-radius: 0.75rem;
+        background: linear-gradient(90deg, #fbbf24, #f59e0b);
+        color: #020617;
+        font-weight: 900;
+        font-size: 0.92rem;
+        letter-spacing: 0.03em;
+      }
+      footer {
+        margin-top: auto;
+        padding-top: 3rem;
+        font-size: 0.8rem;
+        color: #64748b;
+      }
+      footer a {
+        color: #94a3b8;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span class="badge">WEB GAME COLLECTION</span>
+      <h1>網頁遊戲作品集</h1>
+      <p>點擊下方遊戲卡片即可直接在瀏覽器啟動遊玩（支援電腦滑鼠與手機觸控）。</p>
+    </header>
+
+    <main class="grid">
+      <a class="card" href="./neon-frontline-td/">
+        <div>
+          <div class="card-head">
+            <div class="icon-box">砲</div>
+            <div>
+              <h2>霓虹防線：極限彈幕</h2>
+              <div class="tags">
+                <span class="tag">Roguelike 塔防</span>
+                <span class="tag purple">+99 彈幕充能</span>
+              </div>
+            </div>
+          </div>
+          <p class="desc">
+            沙漏型霓虹網格領地爭奪戰！利用走廊兩側倍率方塊反彈充能觸發同心圓扇形彈幕，搭配 12 種肉鴿戰術晶片與自由沙盒實驗室。
+          </p>
+        </div>
+        <span class="play-btn">立即開始遊玩 ➔</span>
+      </a>
+    </main>
+
+    <footer>
+      Hosted on <a href="https://github.com/suyungsheng-kh/game" target="_blank" rel="noreferrer">GitHub Pages</a> · MIT License
+    </footer>
+  </body>
+</html>

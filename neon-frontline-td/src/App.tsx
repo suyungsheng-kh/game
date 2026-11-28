@@ -1,0 +1,717 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import confetti from 'canvas-confetti';
+import {
+  Crosshair,
+  Flame,
+  Pause,
+  Play,
+  RotateCcw,
+  Sliders,
+  Sparkles,
+  Trophy,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
+import { sound } from './audio';
+import { CANVAS_H, CANVAS_W, NeonTerritoryEngine } from './engine';
+import { GameMode, GameSnapshot, UpgradeCard } from './types';
+import { pickThreeCards, UPGRADE_POOL } from './upgrades';
+
+const BOX_PRESETS: Array<{ label: string; kind: 'add' | 'multiply'; value: number }> = [
+  { label: '+1', kind: 'add', value: 1 },
+  { label: '+5', kind: 'add', value: 5 },
+  { label: '+15', kind: 'add', value: 15 },
+  { label: '+50', kind: 'add', value: 50 },
+  { label: '+99', kind: 'add', value: 99 },
+  { label: '+199', kind: 'add', value: 199 },
+  { label: '×2', kind: 'multiply', value: 2 },
+];
+
+export default function App() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const engineRef = useRef<NeonTerritoryEngine | null>(null);
+  if (!engineRef.current) {
+    engineRef.current = new NeonTerritoryEngine();
+  }
+  const engine = engineRef.current;
+
+  const [snap, setSnap] = useState<GameSnapshot>(() => engine.getSnapshot());
+  const [draftCards, setDraftCards] = useState<UpgradeCard[]>([]);
+  const [autoPickCards, setAutoPickCards] = useState(false);
+  const [showSandboxDrawer, setShowSandboxDrawer] = useState(false);
+  const [sandboxState, setSandboxState] = useState(() => ({ ...engine.sandbox }));
+  const victoryCelebratedRef = useRef(false);
+
+  // Main 60/120fps requestAnimationFrame loop
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = CANVAS_W * dpr;
+    canvas.height = CANVAS_H * dpr;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    let uiSyncTimer = 0;
+
+    const loop = (now: number) => {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      engine.step(dt);
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      engine.render(ctx);
+      ctx.restore();
+
+      uiSyncTimer += dt;
+      if (uiSyncTimer >= 0.08) {
+        uiSyncTimer = 0;
+        setSnap(engine.getSnapshot());
+      }
+
+      rafId = requestAnimationFrame(loop);
+    };
+
+    rafId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafId);
+  }, [engine]);
+
+  // Roll 3 Roguelike upgrade cards whenever pendingLevelUps > 0
+  useEffect(() => {
+    if (snap.mode === 'roguelike' && snap.pendingLevelUps > 0 && draftCards.length === 0) {
+      const rolled = pickThreeCards(snap.acquiredCards);
+      if (autoPickCards && rolled.length > 0) {
+        engine.selectUpgrade(rolled[0].id);
+        setSnap(engine.getSnapshot());
+      } else {
+        setDraftCards(rolled);
+      }
+    } else if (snap.pendingLevelUps === 0 && draftCards.length > 0) {
+      setDraftCards([]);
+    }
+  }, [snap.mode, snap.pendingLevelUps, snap.acquiredCards, draftCards.length, autoPickCards, engine]);
+
+  // Fire victory confetti once per win
+  useEffect(() => {
+    if (snap.outcome === 'victory' && !victoryCelebratedRef.current) {
+      victoryCelebratedRef.current = true;
+      confetti({
+        particleCount: 85,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#fde047', '#f59e0b', '#e879f9', '#38bdf8'],
+      });
+    } else if (snap.outcome === 'playing') {
+      victoryCelebratedRef.current = false;
+    }
+  }, [snap.outcome]);
+
+  const toCanvasCoords = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 288, y: 432 };
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * CANVAS_W,
+      y: ((clientY - rect.top) / rect.height) * CANVAS_H,
+    };
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    sound.unlock();
+    const pt = toCanvasCoords(e.clientX, e.clientY);
+
+    // 1. Check canvas bottom-right mute button
+    if (engine.hitTestMuteButton(pt.x, pt.y)) {
+      sound.muted = !sound.muted;
+      setSnap(engine.getSnapshot());
+      return;
+    }
+
+    // 2. In Sandbox mode, clicking any side box selects it for instant customization
+    if (engine.mode === 'sandbox') {
+      const hitBox = engine.hitTestBox(pt.x, pt.y);
+      if (hitBox) {
+        engine.selectedBoxId = engine.selectedBoxId === hitBox.id ? null : hitBox.id;
+        setSnap(engine.getSnapshot());
+        return;
+      }
+      engine.selectedBoxId = null;
+    }
+
+    // 3. Aim cannon toward pointer
+    e.currentTarget.setPointerCapture(e.pointerId);
+    engine.pointerActive = true;
+    engine.pointerX = pt.x;
+    engine.pointerY = pt.y;
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!engine.pointerActive && engine.autoSweep) return;
+    const pt = toCanvasCoords(e.clientX, e.clientY);
+    engine.pointerX = pt.x;
+    engine.pointerY = pt.y;
+  };
+
+  const handlePointerUp = () => {
+    engine.pointerActive = false;
+  };
+
+  const switchMode = (newMode: GameMode) => {
+    sound.unlock();
+    setDraftCards([]);
+    engine.startGame(newMode, 1, true);
+    setShowSandboxDrawer(newMode === 'sandbox');
+    setSnap(engine.getSnapshot());
+  };
+
+  const handlePickCard = (cardId: string) => {
+    sound.unlock();
+    engine.selectUpgrade(cardId);
+    setDraftCards([]);
+    setSnap(engine.getSnapshot());
+  };
+
+  const handleNextWave = () => {
+    sound.unlock();
+    // Grant 1 bonus Roguelike upgrade card on wave clear!
+    engine.pendingLevelUps += 1;
+    engine.startGame('roguelike', engine.wave + 1, false);
+    setSnap(engine.getSnapshot());
+  };
+
+  const handleRestart = () => {
+    sound.unlock();
+    setDraftCards([]);
+    engine.startGame(engine.mode, 1, true);
+    setSnap(engine.getSnapshot());
+  };
+
+  const updateSandbox = (patch: Partial<typeof sandboxState>) => {
+    const next = { ...sandboxState, ...patch };
+    setSandboxState(next);
+    engine.sandbox = next;
+    engine.syncSandboxStats();
+    setSnap(engine.getSnapshot());
+  };
+
+  const acquiredList = useMemo(() => {
+    return Object.entries(snap.acquiredCards)
+      .map(([id, count]) => {
+        const meta = UPGRADE_POOL.find((c) => c.id === id);
+        return meta ? { ...meta, count } : null;
+      })
+      .filter(Boolean) as Array<UpgradeCard & { count: number }>;
+  }, [snap.acquiredCards]);
+
+  const selectedBox =
+    snap.selectedBoxId !== null
+      ? engine.boxes.find((b) => b.id === snap.selectedBoxId) ?? null
+      : null;
+
+  return (
+    <div className="relative flex h-dvh w-screen flex-col items-center justify-between overflow-hidden bg-[#03060f] text-slate-100">
+      {/* Subtle ambient neon glow backdrop */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -top-28 left-1/2 h-64 w-96 -translate-x-1/2 rounded-full bg-sky-500/10 blur-3xl" />
+        <div className="absolute -bottom-28 left-1/2 h-64 w-96 -translate-x-1/2 rounded-full bg-amber-500/10 blur-3xl" />
+      </div>
+
+      {/* Top Header & Territory Tug-of-War HUD */}
+      <header className="z-10 flex w-full max-w-2xl flex-col gap-1.5 px-3 pt-2 pb-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-amber-400 to-orange-600 text-sm font-black text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.5)]">
+              砲
+            </span>
+            <div>
+              <h1 className="text-sm font-extrabold tracking-wide text-white sm:text-base">
+                霓虹防線：極限彈幕 <span className="text-amber-400">NEON TD</span>
+              </h1>
+            </div>
+          </div>
+
+          {/* 3-Mode Switcher */}
+          <div className="flex items-center rounded-lg border border-slate-800 bg-slate-900/90 p-0.5 text-xs font-bold">
+            <button
+              onClick={() => switchMode('roguelike')}
+              className={`flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+                snap.mode === 'roguelike'
+                  ? 'bg-amber-400 text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.45)]'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Flame className="h-3.5 w-3.5" />
+              肉鴿闖關
+            </button>
+            <button
+              onClick={() => switchMode('classic')}
+              className={`flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+                snap.mode === 'classic'
+                  ? 'bg-fuchsia-500 text-white shadow-[0_0_10px_rgba(217,70,239,0.5)]'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              經典對決
+            </button>
+            <button
+              onClick={() => switchMode('sandbox')}
+              className={`flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+                snap.mode === 'sandbox'
+                  ? 'bg-cyan-400 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.5)]'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Sliders className="h-3.5 w-3.5" />
+              自由沙盒
+            </button>
+          </div>
+        </div>
+
+        {/* Territory Tug-of-War Progress Bar + Wave/XP */}
+        <div className="flex items-center gap-2 text-[11px] font-bold">
+          {snap.mode === 'roguelike' && (
+            <span className="shrink-0 rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-amber-300">
+              WAVE {snap.wave} · Lv.{snap.level}
+            </span>
+          )}
+
+          <div className="relative h-4 flex-1 overflow-hidden rounded-full border border-slate-700/80 bg-slate-900">
+            <div
+              className="h-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300 transition-all duration-100"
+              style={{ width: `${snap.yellowRatio.toFixed(1)}%` }}
+            />
+            <div
+              className="absolute inset-y-0 right-0 bg-gradient-to-l from-sky-600 via-cyan-500 to-sky-400 transition-all duration-100"
+              style={{ width: `${snap.blueRatio.toFixed(1)}%` }}
+            />
+            <div className="absolute inset-0 flex items-center justify-between px-2.5 text-[10px] font-black tracking-wider drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+              <span className="text-slate-950">
+                黃方 {snap.yellowRatio.toFixed(1)}%
+              </span>
+              <span className="text-white">
+                藍方 {snap.blueRatio.toFixed(1)}%
+              </span>
+            </div>
+          </div>
+
+          {snap.mode === 'roguelike' && (
+            <div
+              className="hidden items-center gap-1.5 sm:flex"
+              title="佔領敵方網格累積肉鴿強化經驗"
+            >
+              <span className="text-fuchsia-300">晶片充能</span>
+              <div className="h-2.5 w-20 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full bg-gradient-to-r from-fuchsia-500 to-purple-400 transition-all duration-150"
+                  style={{
+                    width: `${Math.min(100, (snap.xp / Math.max(1, snap.xpToNext)) * 100)}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* Main Arena Stage */}
+      <main className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-2 py-0.5">
+        <div className="relative flex h-full max-h-[calc(100dvh-124px)] aspect-[2/3] items-center justify-center rounded-2xl border border-slate-800/90 bg-black shadow-[0_0_40px_rgba(0,0,0,0.9)] overflow-hidden">
+          <canvas
+            ref={canvasRef}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            className="h-full w-full touch-none cursor-crosshair block"
+          />
+
+          {/* Sandbox Inline Box Editor Popover */}
+          {snap.mode === 'sandbox' && selectedBox && (
+            <div className="absolute top-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5 rounded-xl border border-cyan-400/50 bg-slate-950/95 px-3 py-2 shadow-2xl backdrop-blur-md">
+              <div className="text-[11px] font-bold text-cyan-300">
+                調整{selectedBox.side === 'left' ? '左側' : '右側'}第 {selectedBox.slotIndex + 1} 格倍率槽：
+              </div>
+              <div className="flex flex-wrap justify-center gap-1">
+                {BOX_PRESETS.map((preset) => {
+                  const active =
+                    selectedBox.kind === preset.kind && selectedBox.value === preset.value;
+                  return (
+                    <button
+                      key={preset.label}
+                      onClick={() => {
+                        engine.setBoxPreset(selectedBox.id, preset.kind, preset.value);
+                        setSnap(engine.getSnapshot());
+                      }}
+                      className={`rounded-md px-2 py-0.5 text-xs font-extrabold transition ${
+                        active
+                          ? 'bg-fuchsia-500 text-white shadow-[0_0_8px_rgba(217,70,239,0.7)]'
+                          : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Roguelike 3-Card Draft Modal */}
+          {snap.mode === 'roguelike' && draftCards.length > 0 && snap.outcome === 'playing' && (
+            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/82 p-4 backdrop-blur-sm animate-fadeIn">
+              <div className="mb-3 flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/15 px-3.5 py-1 text-xs font-extrabold text-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.25)]">
+                <Sparkles className="h-3.5 w-3.5" />
+                戰術升級！選擇一張肉鴿強化晶片
+              </div>
+
+              <div className="flex w-full flex-col gap-2.5">
+                {draftCards.map((card) => {
+                  const currentLv = snap.acquiredCards[card.id] || 0;
+                  const rarityStyles =
+                    card.rarity === 'legendary'
+                      ? 'border-amber-400/80 bg-gradient-to-r from-amber-950/90 via-slate-900/95 to-amber-950/70 hover:border-yellow-300 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
+                      : card.rarity === 'epic'
+                      ? 'border-fuchsia-500/75 bg-gradient-to-r from-fuchsia-950/90 via-slate-900/95 to-purple-950/70 hover:border-fuchsia-300 shadow-[0_0_18px_rgba(217,70,239,0.22)]'
+                      : 'border-sky-500/70 bg-gradient-to-r from-sky-950/90 via-slate-900/95 to-slate-900/90 hover:border-sky-300';
+
+                  const badgeStyles =
+                    card.rarity === 'legendary'
+                      ? 'bg-amber-400 text-slate-950'
+                      : card.rarity === 'epic'
+                      ? 'bg-fuchsia-500 text-white'
+                      : 'bg-sky-500 text-slate-950';
+
+                  return (
+                    <button
+                      key={card.id}
+                      onClick={() => handlePickCard(card.id)}
+                      className={`group flex w-full items-center gap-3 rounded-xl border-2 p-3 text-left transition-all duration-150 hover:scale-[1.02] active:scale-[0.99] ${rarityStyles}`}
+                    >
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-black/50 text-2xl shadow-inner">
+                        {card.icon}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-extrabold text-white text-sm">
+                            {card.name}
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-black ${badgeStyles}`}
+                          >
+                            {card.rarity === 'legendary'
+                              ? '傳說'
+                              : card.rarity === 'epic'
+                              ? '史詩'
+                              : '稀有'}
+                          </span>
+                          {currentLv > 0 && (
+                            <span className="text-[10px] font-bold text-slate-400">
+                              Lv.{currentLv} → {currentLv + 1}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 text-xs font-bold text-amber-300">
+                          {card.subtitle}
+                        </div>
+                        <p className="mt-0.5 text-[11px] leading-snug text-slate-300">
+                          {card.description}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-slate-400 hover:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={autoPickCards}
+                  onChange={(e) => setAutoPickCards(e.target.checked)}
+                  className="accent-amber-400"
+                />
+                自動選擇強化晶片（沉浸觀戰彈幕爽感）
+              </label>
+            </div>
+          )}
+
+          {/* Victory / Defeat Modal */}
+          {snap.outcome !== 'playing' && (
+            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/85 p-6 text-center backdrop-blur-md">
+              <div
+                className={`mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border-2 ${
+                  snap.outcome === 'victory'
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-300 shadow-[0_0_30px_rgba(251,191,36,0.4)]'
+                    : 'border-rose-500 bg-rose-500/20 text-rose-400 shadow-[0_0_30px_rgba(244,63,94,0.4)]'
+                }`}
+              >
+                <Trophy className="h-8 w-8" />
+              </div>
+
+              <h2 className="text-2xl font-black tracking-wide text-white">
+                {snap.outcome === 'victory' ? '藍方防線全面瓦解！' : '己方核心防線失守！'}
+              </h2>
+              <p className="mt-1 text-xs text-slate-300">
+                累計吞噬領地網格：<span className="font-bold text-amber-300">{snap.totalCaptures}</span> 格
+                {snap.mode === 'roguelike' && ` · 突破波次 Wave ${snap.wave}`}
+              </p>
+
+              <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                {snap.outcome === 'victory' && snap.mode === 'roguelike' && (
+                  <button
+                    onClick={handleNextWave}
+                    className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-5 py-2.5 text-sm font-black text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.5)] transition hover:brightness-110"
+                  >
+                    <Zap className="h-4 w-4" />
+                    挑戰 Wave {snap.wave + 1}（領取強化晶片）
+                  </button>
+                )}
+                <button
+                  onClick={handleRestart}
+                  className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-700"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  重新開局
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Desktop & Overlay Sandbox Drawer */}
+        {snap.mode === 'sandbox' && showSandboxDrawer && (
+          <aside className="absolute right-2 top-2 z-20 flex w-64 flex-col gap-3 rounded-2xl border border-cyan-500/40 bg-slate-950/95 p-3.5 text-xs shadow-2xl backdrop-blur-md lg:static lg:ml-3 lg:bg-slate-900/95">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <span className="font-extrabold text-cyan-300 flex items-center gap-1.5">
+                <Sliders className="h-4 w-4" />
+                爽感沙盒控制台
+              </span>
+              <button
+                onClick={() => setShowSandboxDrawer(false)}
+                className="rounded px-1.5 py-0.5 text-[11px] font-bold text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                onClick={() => {
+                  for (const b of engine.boxes) {
+                    engine.setBoxPreset(b.id, 'add', 99);
+                  }
+                  setSnap(engine.getSnapshot());
+                }}
+                className="rounded-lg bg-fuchsia-600/80 px-2 py-1.5 font-bold text-white hover:bg-fuchsia-500"
+              >
+                全場 8 格 +99
+              </button>
+              <button
+                onClick={() => {
+                  engine.initBoxesDefault();
+                  setSnap(engine.getSnapshot());
+                }}
+                className="rounded-lg bg-slate-800 px-2 py-1.5 font-bold text-slate-200 hover:bg-slate-700"
+              >
+                還原左+1 右+99
+              </button>
+              <button
+                onClick={() => {
+                  engine.player.bonusAmmoQueue += 200;
+                  setSnap(engine.getSnapshot());
+                }}
+                className="rounded-lg bg-amber-500/90 px-2 py-1.5 font-black text-slate-950 hover:bg-amber-400"
+              >
+                黃砲注入 +200 發
+              </button>
+              <button
+                onClick={() => {
+                  engine.resetTerritory('even');
+                  setSnap(engine.getSnapshot());
+                }}
+                className="rounded-lg bg-slate-800 px-2 py-1.5 font-bold text-slate-200 hover:bg-slate-700"
+              >
+                重置 50/50 領地
+              </button>
+            </div>
+
+            <div className="space-y-2.5 pt-1">
+              <div>
+                <div className="flex justify-between text-amber-300 font-bold">
+                  <span>黃方射速</span>
+                  <span>{sandboxState.yellowFireRate.toFixed(1)} /s</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={14}
+                  step={0.5}
+                  value={sandboxState.yellowFireRate}
+                  onChange={(e) => updateSandbox({ yellowFireRate: Number(e.target.value) })}
+                  className="w-full accent-amber-400"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-amber-300 font-bold">
+                  <span>黃方齊射數</span>
+                  <span>{sandboxState.yellowMultishot} 發</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={11}
+                  step={1}
+                  value={sandboxState.yellowMultishot}
+                  onChange={(e) => updateSandbox({ yellowMultishot: Number(e.target.value) })}
+                  className="w-full accent-amber-400"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-sky-300 font-bold">
+                  <span>藍方射速</span>
+                  <span>{sandboxState.blueFireRate.toFixed(1)} /s</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={14}
+                  step={0.5}
+                  value={sandboxState.blueFireRate}
+                  onChange={(e) => updateSandbox({ blueFireRate: Number(e.target.value) })}
+                  className="w-full accent-sky-400"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-fuchsia-300 font-bold">
+                  <span>牆面充能倍率</span>
+                  <span>{sandboxState.chargeSensitivity.toFixed(1)}x</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={5}
+                  step={0.5}
+                  value={sandboxState.chargeSensitivity}
+                  onChange={(e) => updateSandbox({ chargeSensitivity: Number(e.target.value) })}
+                  className="w-full accent-fuchsia-400"
+                />
+              </div>
+            </div>
+          </aside>
+        )}
+      </main>
+
+      {/* Bottom Compact Control Bar */}
+      <footer className="z-10 flex w-full max-w-2xl flex-wrap items-center justify-between gap-1.5 px-3 pt-1 pb-2 text-xs">
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => {
+              sound.unlock();
+              engine.autoSweep = !engine.autoSweep;
+              setSnap(engine.getSnapshot());
+            }}
+            className={`flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-bold transition ${
+              snap.autoSweep
+                ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
+                : 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
+            }`}
+            title="開啟自動擺頭時，按住畫面拖曳仍可隨時手動瞄準刷 +99 牆！"
+          >
+            <Crosshair className="h-3.5 w-3.5" />
+            {snap.autoSweep ? '自動擺頭（按住可瞄準）' : '滑鼠／觸控手動瞄準'}
+          </button>
+
+          <button
+            onClick={() => {
+              const next =
+                engine.speedMultiplier === 1 ? 2 : engine.speedMultiplier === 2 ? 3 : 1;
+              engine.speedMultiplier = next;
+              setSnap(engine.getSnapshot());
+            }}
+            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-extrabold text-slate-200 hover:border-slate-500"
+          >
+            {snap.speedMultiplier}x 速度
+          </button>
+        </div>
+
+        {/* Acquired Roguelike Chips Mini-Bar */}
+        {snap.mode === 'roguelike' && acquiredList.length > 0 && (
+          <div className="hidden items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/80 px-2 py-1 sm:flex">
+            {acquiredList.slice(0, 6).map((item) => (
+              <span
+                key={item.id}
+                title={`${item.name} Lv.${item.count}`}
+                className="inline-flex items-center gap-0.5 rounded bg-slate-800 px-1.5 py-0.5 text-[11px]"
+              >
+                {item.icon}
+                <span className="font-bold text-amber-300">{item.count}</span>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="flex items-center gap-1.5">
+          {snap.mode === 'sandbox' && (
+            <>
+              <button
+                onClick={() => setShowSandboxDrawer((v) => !v)}
+                className="rounded-lg border border-cyan-400/50 bg-cyan-500/15 px-2.5 py-1.5 font-extrabold text-cyan-300 lg:hidden"
+              >
+                參數面板
+              </button>
+              <button
+                onClick={() => {
+                  engine.player.bonusAmmoQueue += 99;
+                  setSnap(engine.getSnapshot());
+                }}
+                className="rounded-lg bg-fuchsia-600 px-2.5 py-1.5 font-extrabold text-white lg:hidden"
+              >
+                +99 彈幕
+              </button>
+            </>
+          )}
+
+          <button
+            onClick={() => {
+              engine.paused = !engine.paused;
+              setSnap(engine.getSnapshot());
+            }}
+            className="flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+            title={snap.paused ? '繼續' : '暫停'}
+          >
+            {snap.paused ? <Play className="h-4 w-4 text-emerald-400" /> : <Pause className="h-4 w-4" />}
+          </button>
+
+          <button
+            onClick={handleRestart}
+            className="flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+            title="重新開局"
+          >
+            <RotateCcw className="h-4 w-4" />
+          </button>
+
+          <button
+            onClick={() => {
+              sound.muted = !sound.muted;
+              if (!sound.muted) sound.unlock();
+              setSnap(engine.getSnapshot());
+            }}
+            className="flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+            title={snap.muted ? '開啟音效' : '靜音'}
+          >
+            {snap.muted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4 text-amber-300" />}
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+}

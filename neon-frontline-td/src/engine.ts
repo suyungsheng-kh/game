@@ -1,0 +1,1549 @@
+import { sound } from './audio';
+import {
+  Bullet,
+  CannonState,
+  FloatingText,
+  GameMode,
+  GameSnapshot,
+  SandboxConfig,
+  SideBox,
+  Spark,
+  Team,
+} from './types';
+import { applyUpgradeCard, maxChargeForBox, tierForBox } from './upgrades';
+
+export const CANVAS_W = 576; // 16 * 36
+export const CANVAS_H = 864; // 24 * 36
+export const MAJOR_GRID = 36;
+export const CELL_SIZE = 9; // 4x4 fine cells per major grid square
+export const GRID_W = CANVAS_W / CELL_SIZE; // 64
+export const GRID_H = CANVAS_H / CELL_SIZE; // 96
+
+export const X_LEFT = 144; // 4 * 36
+export const X_RIGHT = 432; // 12 * 36
+export const Y_CORR_TOP = 252; // 7 * 36
+export const Y_CORR_BOT = 612; // 17 * 36
+export const Y_MID = 432; // 12 * 36
+
+// Exact Pythagorean circle: 144^2 + 252^2 = 84240 = 288^2 + 36^2
+export const DOME_R_SQ = 144 * 144 + 252 * 252; // 84240
+export const DOME_R = Math.sqrt(DOME_R_SQ); // ~290.24128
+
+const TOP_CANNON_X = 288;
+const TOP_CANNON_Y = 14;
+const BOT_CANNON_X = 288;
+const BOT_CANNON_Y = 850;
+const CANNON_BASE_R = 44;
+
+interface WallSeg {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  sampleGx: number;
+  sampleGy: number;
+}
+
+interface DualCharge {
+  yellow: number;
+  blue: number;
+}
+
+export class NeonTerritoryEngine {
+  public mode: GameMode = 'roguelike';
+  public wave: number = 1;
+  public paused: boolean = false;
+  public speedMultiplier: 1 | 2 | 3 = 1;
+  public autoSweep: boolean = true;
+  public pointerActive: boolean = false;
+  public pointerX: number = 288;
+  public pointerY: number = 432;
+
+  public inArena = new Uint8Array(GRID_W * GRID_H);
+  public grid = new Uint8Array(GRID_W * GRID_H); // 0 = outside, 1 = Yellow, 2 = Blue
+  public totalArenaCells = 0;
+  public yellowCells = 0;
+  public blueCells = 0;
+
+  public boxes: SideBox[] = [];
+  private boxCharges: DualCharge[] = [];
+  public selectedBoxId: number | null = null;
+
+  public player!: CannonState;
+  public enemy!: CannonState;
+
+  public bullets: Bullet[] = [];
+  public sparks: Spark[] = [];
+  public floatingTexts: FloatingText[] = [];
+
+  public xp = 0;
+  public xpToNext = 130;
+  public level = 1;
+  public totalCaptures = 0;
+  public pendingLevelUps = 0;
+  public outcome: 'playing' | 'victory' | 'defeat' = 'playing';
+  public acquiredCards: Record<string, number> = {};
+
+  public sandbox: SandboxConfig = {
+    yellowAutoAim: true,
+    yellowFireRate: 5.2,
+    yellowMultishot: 3,
+    blueFireRate: 4.4,
+    blueMultishot: 3,
+    chargeSensitivity: 1.0,
+    bulletSpeedMultiplier: 1.0,
+  };
+
+  private wallSegments: WallSeg[] = [];
+  private maxBullets = 900;
+
+  constructor() {
+    this.precomputeArenaMaskAndWalls();
+    this.initBoxesDefault();
+    this.startGame('roguelike', 1, true);
+  }
+
+  public isPointInArena(x: number, y: number, pad = 0): boolean {
+    if (x < 0 || x > CANVAS_W || y < 0 || y > CANVAS_H) return false;
+    if (y >= Y_CORR_TOP && y <= Y_CORR_BOT) {
+      return x >= X_LEFT - pad && x <= X_RIGHT + pad;
+    }
+    const rLimit = DOME_R + pad;
+    if (y < Y_CORR_TOP) {
+      const dx = x - 288;
+      const dy = y - 0;
+      return dx * dx + dy * dy <= rLimit * rLimit;
+    }
+    const dx = x - 288;
+    const dy = y - CANVAS_H;
+    return dx * dx + dy * dy <= rLimit * rLimit;
+  }
+
+  private precomputeArenaMaskAndWalls() {
+    let count = 0;
+    for (let gy = 0; gy < GRID_H; gy++) {
+      const cy = (gy + 0.5) * CELL_SIZE;
+      for (let gx = 0; gx < GRID_W; gx++) {
+        const cx = (gx + 0.5) * CELL_SIZE;
+        const idx = gy * GRID_W + gx;
+        // Slight +4.5px pad so clipped circular dome edges have zero dark sub-cell gaps
+        if (this.isPointInArena(cx, cy, 4.5)) {
+          this.inArena[idx] = 1;
+          count++;
+        } else {
+          this.inArena[idx] = 0;
+        }
+      }
+    }
+    this.totalArenaCells = count;
+
+    // Precompute outer glowing wall segments for dynamic Yellow/Blue neon border
+    const segs: WallSeg[] = [];
+
+    // Left straight corridor wall (x = X_LEFT, y = 252..612)
+    for (let y = Y_CORR_TOP; y < Y_CORR_BOT; y += CELL_SIZE) {
+      const gy = Math.min(GRID_H - 1, Math.floor((y + 4.5) / CELL_SIZE));
+      const gx = Math.floor((X_LEFT + 4.5) / CELL_SIZE);
+      segs.push({ x1: X_LEFT, y1: y, x2: X_LEFT, y2: y + CELL_SIZE, sampleGx: gx, sampleGy: gy });
+    }
+    // Right straight corridor wall (x = X_RIGHT, y = 252..612)
+    for (let y = Y_CORR_TOP; y < Y_CORR_BOT; y += CELL_SIZE) {
+      const gy = Math.min(GRID_H - 1, Math.floor((y + 4.5) / CELL_SIZE));
+      const gx = Math.floor((X_RIGHT - 4.5) / CELL_SIZE);
+      segs.push({ x1: X_RIGHT, y1: y, x2: X_RIGHT, y2: y + CELL_SIZE, sampleGx: gx, sampleGy: gy });
+    }
+
+    // Top dome arcs: center (288, 0), radius DOME_R
+    // Left arc: angle from PI - asin(36/DOME_R) down to PI - acos(144/DOME_R)
+    const topLeftStart = Math.atan2(36, -288);
+    const topLeftEnd = Math.atan2(Y_CORR_TOP, X_LEFT - 288);
+    const stepsArc = 28;
+    for (let i = 0; i < stepsArc; i++) {
+      const a1 = topLeftStart + ((topLeftEnd - topLeftStart) * i) / stepsArc;
+      const a2 = topLeftStart + ((topLeftEnd - topLeftStart) * (i + 1)) / stepsArc;
+      const x1 = 288 + Math.cos(a1) * DOME_R;
+      const y1 = Math.sin(a1) * DOME_R;
+      const x2 = 288 + Math.cos(a2) * DOME_R;
+      const y2 = Math.sin(a2) * DOME_R;
+      const mx = 288 + Math.cos((a1 + a2) * 0.5) * (DOME_R - 6);
+      const my = Math.sin((a1 + a2) * 0.5) * (DOME_R - 6);
+      segs.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        sampleGx: Math.max(0, Math.min(GRID_W - 1, Math.floor(mx / CELL_SIZE))),
+        sampleGy: Math.max(0, Math.min(GRID_H - 1, Math.floor(my / CELL_SIZE))),
+      });
+    }
+
+    // Top right arc
+    const topRightStart = Math.atan2(Y_CORR_TOP, X_RIGHT - 288);
+    const topRightEnd = Math.atan2(36, 288);
+    for (let i = 0; i < stepsArc; i++) {
+      const a1 = topRightStart + ((topRightEnd - topRightStart) * i) / stepsArc;
+      const a2 = topRightStart + ((topRightEnd - topRightStart) * (i + 1)) / stepsArc;
+      const x1 = 288 + Math.cos(a1) * DOME_R;
+      const y1 = Math.sin(a1) * DOME_R;
+      const x2 = 288 + Math.cos(a2) * DOME_R;
+      const y2 = Math.sin(a2) * DOME_R;
+      const mx = 288 + Math.cos((a1 + a2) * 0.5) * (DOME_R - 6);
+      const my = Math.sin((a1 + a2) * 0.5) * (DOME_R - 6);
+      segs.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        sampleGx: Math.max(0, Math.min(GRID_W - 1, Math.floor(mx / CELL_SIZE))),
+        sampleGy: Math.max(0, Math.min(GRID_H - 1, Math.floor(my / CELL_SIZE))),
+      });
+    }
+
+    // Bottom dome arcs: center (288, CANVAS_H), radius DOME_R
+    const botLeftStart = Math.atan2(-36, -288);
+    const botLeftEnd = Math.atan2(Y_CORR_BOT - CANVAS_H, X_LEFT - 288);
+    for (let i = 0; i < stepsArc; i++) {
+      const a1 = botLeftStart + ((botLeftEnd - botLeftStart) * i) / stepsArc;
+      const a2 = botLeftStart + ((botLeftEnd - botLeftStart) * (i + 1)) / stepsArc;
+      const x1 = 288 + Math.cos(a1) * DOME_R;
+      const y1 = CANVAS_H + Math.sin(a1) * DOME_R;
+      const x2 = 288 + Math.cos(a2) * DOME_R;
+      const y2 = CANVAS_H + Math.sin(a2) * DOME_R;
+      const mx = 288 + Math.cos((a1 + a2) * 0.5) * (DOME_R - 6);
+      const my = CANVAS_H + Math.sin((a1 + a2) * 0.5) * (DOME_R - 6);
+      segs.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        sampleGx: Math.max(0, Math.min(GRID_W - 1, Math.floor(mx / CELL_SIZE))),
+        sampleGy: Math.max(0, Math.min(GRID_H - 1, Math.floor(my / CELL_SIZE))),
+      });
+    }
+
+    const botRightStart = Math.atan2(Y_CORR_BOT - CANVAS_H, X_RIGHT - 288);
+    const botRightEnd = Math.atan2(-36, 288);
+    for (let i = 0; i < stepsArc; i++) {
+      const a1 = botRightStart + ((botRightEnd - botRightStart) * i) / stepsArc;
+      const a2 = botRightStart + ((botRightEnd - botRightStart) * (i + 1)) / stepsArc;
+      const x1 = 288 + Math.cos(a1) * DOME_R;
+      const y1 = CANVAS_H + Math.sin(a1) * DOME_R;
+      const x2 = 288 + Math.cos(a2) * DOME_R;
+      const y2 = CANVAS_H + Math.sin(a2) * DOME_R;
+      const mx = 288 + Math.cos((a1 + a2) * 0.5) * (DOME_R - 6);
+      const my = CANVAS_H + Math.sin((a1 + a2) * 0.5) * (DOME_R - 6);
+      segs.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        sampleGx: Math.max(0, Math.min(GRID_W - 1, Math.floor(mx / CELL_SIZE))),
+        sampleGy: Math.max(0, Math.min(GRID_H - 1, Math.floor(my / CELL_SIZE))),
+      });
+    }
+
+    this.wallSegments = segs;
+  }
+
+  public initBoxesDefault() {
+    const slotYs = [
+      { y: 270, wallMin: 252, wallMax: 345 },
+      { y: 348, wallMin: 345, wallMax: 432 },
+      { y: 444, wallMin: 432, wallMax: 519 },
+      { y: 522, wallMin: 519, wallMax: 612 },
+    ];
+
+    this.boxes = [];
+    this.boxCharges = [];
+
+    // Left 4 boxes: +1 (Blue tier)
+    for (let i = 0; i < 4; i++) {
+      const s = slotYs[i];
+      this.boxes.push({
+        id: i,
+        side: 'left',
+        slotIndex: i,
+        x: 12,
+        y: s.y,
+        width: 120,
+        height: 72,
+        wallYMin: s.wallMin,
+        wallYMax: s.wallMax,
+        kind: 'add',
+        value: 1,
+        tier: 'blue',
+        charge: 0,
+        maxCharge: maxChargeForBox('add', 1),
+        lastTeam: 1,
+        flashTimer: 0,
+        triggerPulse: 0,
+      });
+      this.boxCharges.push({ yellow: 0, blue: 0 });
+    }
+
+    // Right 4 boxes: +99 (Epic Purple tier)
+    for (let i = 0; i < 4; i++) {
+      const s = slotYs[i];
+      this.boxes.push({
+        id: 4 + i,
+        side: 'right',
+        slotIndex: i,
+        x: 444,
+        y: s.y,
+        width: 120,
+        height: 72,
+        wallYMin: s.wallMin,
+        wallYMax: s.wallMax,
+        kind: 'add',
+        value: 99,
+        tier: 'purple',
+        charge: i === 3 ? 4.2 : i === 0 ? 2.6 : 0,
+        maxCharge: maxChargeForBox('add', 99),
+        lastTeam: 1,
+        flashTimer: 0,
+        triggerPulse: 0,
+      });
+      this.boxCharges.push({
+        yellow: i === 3 ? 4.2 : i === 0 ? 2.6 : 0,
+        blue: 0,
+      });
+    }
+  }
+
+  public resetTerritory(splitMode: 'even' | 'dramatic' = 'even') {
+    let yCount = 0;
+    let bCount = 0;
+    for (let gy = 0; gy < GRID_H; gy++) {
+      const cy = (gy + 0.5) * CELL_SIZE;
+      for (let gx = 0; gx < GRID_W; gx++) {
+        const idx = gy * GRID_W + gx;
+        if (!this.inArena[idx]) {
+          this.grid[idx] = 0;
+          continue;
+        }
+        let borderY = Y_MID;
+        if (splitMode === 'dramatic') {
+          // Asymmetric initial battlement contour
+          const colWave = Math.sin((gx - 32) * 0.28) * 32 + Math.cos(gx * 0.8) * 14;
+          borderY = Y_MID - 36 + colWave;
+        }
+        if (cy >= borderY) {
+          this.grid[idx] = 1;
+          yCount++;
+        } else {
+          this.grid[idx] = 2;
+          bCount++;
+        }
+      }
+    }
+    this.yellowCells = yCount;
+    this.blueCells = bCount;
+  }
+
+  public startGame(mode: GameMode, wave = 1, fullReset = true) {
+    this.mode = mode;
+    this.wave = wave;
+    this.outcome = 'playing';
+    this.paused = false;
+    this.bullets = [];
+    this.sparks = [];
+    this.floatingTexts = [];
+    this.selectedBoxId = null;
+
+    if (fullReset) {
+      this.xp = 0;
+      this.xpToNext = 130;
+      this.level = 1;
+      this.totalCaptures = 0;
+      this.pendingLevelUps = 0;
+      this.acquiredCards = {};
+      this.initBoxesDefault();
+
+      this.player = {
+        team: 1,
+        x: BOT_CANNON_X,
+        y: BOT_CANNON_Y,
+        angle: -Math.PI / 2 + 0.25,
+        sweepDir: 1,
+        fireCooldown: 0.05,
+        overdriveCooldown: 0,
+        bonusAmmoQueue: mode === 'classic' ? 36 : 18,
+        recoil: 0,
+        coreHp: 100,
+        maxCoreHp: 100,
+        fireRate: 4.8,
+        multishot: 3,
+        bulletSpeed: 410,
+        maxBounces: 6,
+        pierce: 1,
+        splashRadius: 0,
+        chargePower: 1.0,
+        sideTurrets: 0,
+      };
+    } else {
+      // Advancing to next wave in Roguelike mode: keep player upgrades & evolved boxes!
+      this.player.coreHp = this.player.maxCoreHp;
+      this.player.bonusAmmoQueue = 24;
+      for (let i = 0; i < this.boxes.length; i++) {
+        this.boxes[i].charge = 0;
+        this.boxCharges[i] = { yellow: 0, blue: 0 };
+      }
+    }
+
+    // Scale enemy AI cannon according to wave & mode
+    const waveScale = 1 + (wave - 1) * 0.28;
+    this.enemy = {
+      team: 2,
+      x: TOP_CANNON_X,
+      y: TOP_CANNON_Y,
+      angle: Math.PI / 2 - 0.2,
+      sweepDir: 1,
+      fireCooldown: 0.1,
+      overdriveCooldown: 0,
+      bonusAmmoQueue: wave > 1 ? 15 * wave : 10,
+      recoil: 0,
+      coreHp: Math.round(90 * waveScale),
+      maxCoreHp: Math.round(90 * waveScale),
+      fireRate: (mode === 'classic' ? 4.6 : 4.2) * Math.min(2.6, 1 + (wave - 1) * 0.2),
+      multishot: Math.min(9, 3 + Math.floor((wave - 1) * 0.85)),
+      bulletSpeed: Math.min(580, 400 + (wave - 1) * 18),
+      maxBounces: Math.min(10, 6 + Math.floor((wave - 1) / 2)),
+      pierce: 1 + Math.floor((wave - 1) / 3),
+      splashRadius: wave >= 4 ? 1 : 0,
+      chargePower: 1 + (wave - 1) * 0.15,
+      sideTurrets: wave >= 3 ? 1 : 0,
+    };
+
+    if (mode === 'sandbox') {
+      this.syncSandboxStats();
+    }
+
+    this.resetTerritory(mode === 'classic' ? 'dramatic' : 'even');
+  }
+
+  public syncSandboxStats() {
+    if (this.mode !== 'sandbox') return;
+    this.autoSweep = this.sandbox.yellowAutoAim;
+    this.player.fireRate = this.sandbox.yellowFireRate;
+    this.player.multishot = this.sandbox.yellowMultishot;
+    this.player.bulletSpeed = 420 * this.sandbox.bulletSpeedMultiplier;
+    this.player.chargePower = this.sandbox.chargeSensitivity;
+
+    this.enemy.fireRate = this.sandbox.blueFireRate;
+    this.enemy.multishot = this.sandbox.blueMultishot;
+    this.enemy.bulletSpeed = 420 * this.sandbox.bulletSpeedMultiplier;
+    this.enemy.chargePower = this.sandbox.chargeSensitivity;
+  }
+
+  public selectUpgrade(cardId: string) {
+    this.acquiredCards[cardId] = (this.acquiredCards[cardId] || 0) + 1;
+    applyUpgradeCard(cardId, this.player, this.boxes);
+    // Sync box charges array bounds
+    for (let i = 0; i < this.boxes.length; i++) {
+      this.boxCharges[i].yellow = this.boxes[i].charge;
+    }
+    if (this.pendingLevelUps > 0) {
+      this.pendingLevelUps--;
+    }
+    sound.playCardSelect();
+  }
+
+  public setBoxPreset(boxId: number, kind: 'add' | 'multiply', value: number) {
+    const b = this.boxes.find((x) => x.id === boxId);
+    if (!b) return;
+    b.kind = kind;
+    b.value = value;
+    b.tier = tierForBox(kind, value);
+    b.maxCharge = maxChargeForBox(kind, value);
+    b.charge = 0;
+    this.boxCharges[boxId] = { yellow: 0, blue: 0 };
+    b.triggerPulse = 1;
+    sound.playCardSelect();
+  }
+
+  public hitTestBox(canvasX: number, canvasY: number): SideBox | null {
+    for (const b of this.boxes) {
+      if (
+        canvasX >= b.x &&
+        canvasX <= b.x + b.width &&
+        canvasY >= b.y &&
+        canvasY <= b.y + b.height
+      ) {
+        return b;
+      }
+    }
+    return null;
+  }
+
+  public hitTestMuteButton(canvasX: number, canvasY: number): boolean {
+    const mx = CANVAS_W - 40;
+    const my = CANVAS_H - 42;
+    return Math.hypot(canvasX - mx, canvasY - my) <= 24;
+  }
+
+  public step(dt: number) {
+    if (this.paused || this.outcome !== 'playing') return;
+    if (this.mode === 'roguelike' && this.pendingLevelUps > 0) return;
+
+    const clampedDt = Math.min(0.033, dt);
+    const steps = this.speedMultiplier;
+    for (let s = 0; s < steps; s++) {
+      this.stepSingle(clampedDt);
+      if (this.outcome !== 'playing') break;
+    }
+  }
+
+  private stepSingle(dt: number) {
+    this.updateCannonAimAndFire(this.player, dt, true);
+    this.updateCannonAimAndFire(this.enemy, dt, false);
+    this.updateBullets(dt);
+    this.updateEffects(dt);
+    this.checkOutcome();
+  }
+
+  private updateCannonAimAndFire(c: CannonState, dt: number, isPlayer: boolean) {
+    const baseAngle = isPlayer ? -Math.PI / 2 : Math.PI / 2;
+    const maxSpread = 0.92; // ~53 deg sweep so shots hit both walls AND center!
+
+    if (isPlayer && (this.pointerActive || !this.autoSweep)) {
+      const targetAngle = Math.atan2(this.pointerY - c.y, this.pointerX - c.x);
+      // Clamp upward cone
+      let diff = targetAngle - baseAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      diff = Math.max(-1.22, Math.min(1.22, diff));
+      c.angle = baseAngle + diff;
+    } else {
+      // Smooth pendulum sweep (AI slightly biases toward high-value walls or threatening breakthroughs!)
+      const sweepSpeed = isPlayer ? 1.45 : 1.35 + Math.min(0.8, (this.wave - 1) * 0.1);
+      let nextDiff = c.angle - baseAngle + c.sweepDir * sweepSpeed * dt;
+      if (nextDiff > maxSpread) {
+        nextDiff = maxSpread;
+        c.sweepDir = -1;
+      } else if (nextDiff < -maxSpread) {
+        nextDiff = -maxSpread;
+        c.sweepDir = 1;
+      }
+      c.angle = baseAngle + nextDiff;
+    }
+
+    c.recoil = Math.max(0, c.recoil - dt * 6);
+
+    // Normal volley firing
+    c.fireCooldown -= dt;
+    if (c.fireCooldown <= 0) {
+      c.fireCooldown = 1 / Math.max(0.5, c.fireRate);
+      this.fireVolley(c, c.multishot, false, 0.34);
+
+      // Optional auxiliary side wall-farming turrets!
+      if (c.sideTurrets >= 1) {
+        this.spawnBullet(c, baseAngle + 0.72, false);
+        this.spawnBullet(c, baseAngle - 0.72, false);
+      }
+      if (c.sideTurrets >= 2) {
+        this.spawnBullet(c, baseAngle + 0.86, false);
+        this.spawnBullet(c, baseAngle - 0.86, false);
+      }
+    }
+
+    // Overdrive bonus volley queue (fires concentric sweeping fan waves)
+    if (c.bonusAmmoQueue > 0) {
+      c.overdriveCooldown -= dt;
+      if (c.overdriveCooldown <= 0) {
+        const batch = Math.min(c.bonusAmmoQueue, c.bonusAmmoQueue > 60 ? 11 : 9);
+        c.bonusAmmoQueue -= batch;
+        c.overdriveCooldown = 0.072;
+        this.fireVolley(c, batch, true, 0.68);
+      }
+    }
+  }
+
+  private fireVolley(c: CannonState, count: number, isBonus: boolean, arcSpread: number) {
+    if (this.bullets.length >= this.maxBullets) return;
+    c.recoil = 1;
+    if (c.team === 1) {
+      sound.playShoot(isBonus);
+    }
+
+    if (count <= 1) {
+      this.spawnBullet(c, c.angle, isBonus);
+      return;
+    }
+    const effectiveArc = Math.min(1.05, arcSpread * Math.min(1.5, 0.6 + count * 0.08));
+    for (let i = 0; i < count; i++) {
+      const t = count === 1 ? 0 : i / (count - 1) - 0.5;
+      this.spawnBullet(c, c.angle + t * effectiveArc, isBonus);
+    }
+  }
+
+  private spawnBullet(c: CannonState, angle: number, isBonus: boolean) {
+    if (this.bullets.length >= this.maxBullets) return;
+    const muzzleDist = CANNON_BASE_R + 14;
+    const bx = c.x + Math.cos(angle) * muzzleDist;
+    const by = c.y + Math.sin(angle) * muzzleDist;
+    this.bullets.push({
+      x: bx,
+      y: by,
+      vx: Math.cos(angle) * c.bulletSpeed,
+      vy: Math.sin(angle) * c.bulletSpeed,
+      team: c.team,
+      bouncesLeft: c.maxBounces,
+      pierceLeft: c.pierce,
+      splashRadius: c.splashRadius,
+      speed: c.bulletSpeed,
+      isBonus,
+    });
+  }
+
+  private updateBullets(dt: number) {
+    const subSteps = 3; // 3 substeps prevents tunneling across 9px cells
+    const subDt = dt / subSteps;
+
+    for (let i = this.bullets.length - 1; i >= 0; i--) {
+      const b = this.bullets[i];
+      let alive = true;
+
+      for (let s = 0; s < subSteps; s++) {
+        const nx = b.x + b.vx * subDt;
+        const ny = b.y + b.vy * subDt;
+
+        // 1. Check outer wall collision & reflection
+        const wallHit = this.resolveWallCollision(b, nx, ny);
+        if (!wallHit.alive) {
+          alive = false;
+          break;
+        }
+
+        // 2. Check enemy cannon core hit!
+        const targetCannon = b.team === 1 ? this.enemy : this.player;
+        const distToCore = Math.hypot(b.x - targetCannon.x, b.y - targetCannon.y);
+        if (distToCore <= CANNON_BASE_R + 4) {
+          targetCannon.coreHp = Math.max(0, targetCannon.coreHp - 1.25);
+          this.spawnSparks(b.x, b.y, b.team === 1 ? '#fde047' : '#38bdf8', 5);
+          alive = false;
+          break;
+        }
+
+        // 3. Check fine territory cell ownership
+        const gx = Math.floor(b.x / CELL_SIZE);
+        const gy = Math.floor(b.y / CELL_SIZE);
+        if (gx >= 0 && gx < GRID_W && gy >= 0 && gy < GRID_H) {
+          const idx = gy * GRID_W + gx;
+          const owner = this.grid[idx];
+          if (owner !== 0 && owner !== b.team) {
+            this.captureAt(gx, gy, b.team, b.splashRadius);
+            this.spawnSparks(
+              b.x,
+              b.y,
+              b.team === 1 ? '#fef08a' : '#7dd3fc',
+              2
+            );
+            if (b.team === 1) {
+              sound.playCapture();
+            }
+            b.pierceLeft--;
+            if (b.pierceLeft <= 0) {
+              alive = false;
+              break;
+            }
+          }
+        }
+      }
+
+      if (!alive) {
+        // Fast swap-remove
+        const last = this.bullets.pop()!;
+        if (i < this.bullets.length) {
+          this.bullets[i] = last;
+        }
+      }
+    }
+  }
+
+  private resolveWallCollision(
+    b: Bullet,
+    nx: number,
+    ny: number
+  ): { alive: boolean } {
+    // Top / Bottom canvas boundaries
+    if (ny <= 6) {
+      b.y = 6;
+      b.vy = Math.abs(b.vy);
+      b.bouncesLeft--;
+      return { alive: b.bouncesLeft >= 0 };
+    }
+    if (ny >= CANVAS_H - 6) {
+      b.y = CANVAS_H - 6;
+      b.vy = -Math.abs(b.vy);
+      b.bouncesLeft--;
+      return { alive: b.bouncesLeft >= 0 };
+    }
+    if (nx <= 4) {
+      b.x = 4;
+      b.vx = Math.abs(b.vx);
+      b.bouncesLeft--;
+      return { alive: b.bouncesLeft >= 0 };
+    }
+    if (nx >= CANVAS_W - 4) {
+      b.x = CANVAS_W - 4;
+      b.vx = -Math.abs(b.vx);
+      b.bouncesLeft--;
+      return { alive: b.bouncesLeft >= 0 };
+    }
+
+    // Central Corridor straight walls (252 <= ny <= 612)
+    if (ny >= Y_CORR_TOP && ny <= Y_CORR_BOT) {
+      if (nx <= X_LEFT + 3 && b.vx < 0) {
+        b.x = X_LEFT + 3.2;
+        b.y = ny;
+        b.vx = Math.abs(b.vx);
+        b.bouncesLeft--;
+        this.onCorridorWallHit('left', ny, b.team);
+        return { alive: b.bouncesLeft >= 0 };
+      }
+      if (nx >= X_RIGHT - 3 && b.vx > 0) {
+        b.x = X_RIGHT - 3.2;
+        b.y = ny;
+        b.vx = -Math.abs(b.vx);
+        b.bouncesLeft--;
+        this.onCorridorWallHit('right', ny, b.team);
+        return { alive: b.bouncesLeft >= 0 };
+      }
+      b.x = nx;
+      b.y = ny;
+      return { alive: true };
+    }
+
+    // Top Dome circular arc: center (288, 0), radius DOME_R
+    if (ny < Y_CORR_TOP) {
+      const dx = nx - 288;
+      const dy = ny - 0;
+      const distSq = dx * dx + dy * dy;
+      const limitR = DOME_R - 3;
+      if (distSq > limitR * limitR) {
+        const dist = Math.sqrt(distSq) || 1;
+        // Inward normal points toward (288, 0)
+        const normX = -dx / dist;
+        const normY = -dy / dist;
+        const dot = b.vx * normX + b.vy * normY;
+        if (dot < 0) {
+          b.vx -= 2 * dot * normX;
+          b.vy -= 2 * dot * normY;
+          b.bouncesLeft--;
+        }
+        b.x = 288 + (dx / dist) * (limitR - 0.5);
+        b.y = (dy / dist) * (limitR - 0.5);
+        return { alive: b.bouncesLeft >= 0 };
+      }
+      b.x = nx;
+      b.y = ny;
+      return { alive: true };
+    }
+
+    // Bottom Dome circular arc: center (288, CANVAS_H), radius DOME_R
+    const dx = nx - 288;
+    const dy = ny - CANVAS_H;
+    const distSq = dx * dx + dy * dy;
+    const limitR = DOME_R - 3;
+    if (distSq > limitR * limitR) {
+      const dist = Math.sqrt(distSq) || 1;
+      const normX = -dx / dist;
+      const normY = -dy / dist;
+      const dot = b.vx * normX + b.vy * normY;
+      if (dot < 0) {
+        b.vx -= 2 * dot * normX;
+        b.vy -= 2 * dot * normY;
+        b.bouncesLeft--;
+      }
+      b.x = 288 + (dx / dist) * (limitR - 0.5);
+      b.y = CANVAS_H + (dy / dist) * (limitR - 0.5);
+      return { alive: b.bouncesLeft >= 0 };
+    }
+
+    b.x = nx;
+    b.y = ny;
+    return { alive: true };
+  }
+
+  private onCorridorWallHit(side: 'left' | 'right', y: number, team: Team) {
+    const cannon = team === 1 ? this.player : this.enemy;
+    for (let i = 0; i < this.boxes.length; i++) {
+      const box = this.boxes[i];
+      if (box.side !== side) continue;
+      if (y >= box.wallYMin && y <= box.wallYMax) {
+        const dual = this.boxCharges[i];
+        if (team === 1) {
+          dual.yellow += cannon.chargePower;
+          box.lastTeam = 1;
+          box.charge = dual.yellow;
+        } else {
+          dual.blue += cannon.chargePower;
+          box.lastTeam = 2;
+          box.charge = dual.blue;
+        }
+        box.flashTimer = 0.12;
+
+        const wallX = side === 'left' ? X_LEFT : X_RIGHT;
+        this.spawnSparks(
+          wallX,
+          y,
+          box.tier === 'purple' ? '#e879f9' : team === 1 ? '#fde047' : '#38bdf8',
+          2
+        );
+
+        if (team === 1) {
+          sound.playWallCharge(box.charge / box.maxCharge, box.tier === 'purple');
+        }
+
+        const currentCharge = team === 1 ? dual.yellow : dual.blue;
+        if (currentCharge >= box.maxCharge) {
+          if (team === 1) dual.yellow = 0;
+          else dual.blue = 0;
+          box.charge = team === 1 ? dual.blue : dual.yellow;
+          box.triggerPulse = 1.0;
+
+          let added = 0;
+          if (box.kind === 'multiply') {
+            added = Math.max(40, cannon.bonusAmmoQueue * (box.value - 1) + 40);
+            cannon.bonusAmmoQueue = Math.min(999, cannon.bonusAmmoQueue + added);
+          } else {
+            added = box.value;
+            cannon.bonusAmmoQueue = Math.min(999, cannon.bonusAmmoQueue + added);
+          }
+
+          if (team === 1) {
+            sound.playBoxTrigger(added);
+          }
+
+          this.floatingTexts.push({
+            x: box.x + box.width * 0.5,
+            y: box.y + box.height * 0.4,
+            vy: -48,
+            text: box.kind === 'multiply' ? `×${box.value} 狂暴!` : `+${box.value}!`,
+            color:
+              team === 1
+                ? box.tier === 'purple'
+                  ? '#f0abfc'
+                  : '#fef08a'
+                : '#7dd3fc',
+            life: 0.85,
+            maxLife: 0.85,
+            scale: added >= 50 ? 1.35 : 1.0,
+          });
+        }
+        break;
+      }
+    }
+  }
+
+  private captureAt(gx: number, gy: number, team: Team, splashRadius: number) {
+    let capturedForPlayer = 0;
+
+    const flipCell = (cx: number, cy: number) => {
+      if (cx < 0 || cx >= GRID_W || cy < 0 || cy >= GRID_H) return;
+      const idx = cy * GRID_W + cx;
+      if (!this.inArena[idx]) return;
+      const prev = this.grid[idx];
+      if (prev === team) return;
+      this.grid[idx] = team;
+      if (team === 1) {
+        this.yellowCells++;
+        if (prev === 2) this.blueCells--;
+        capturedForPlayer++;
+      } else {
+        this.blueCells++;
+        if (prev === 1) this.yellowCells--;
+      }
+    };
+
+    flipCell(gx, gy);
+    if (splashRadius >= 1) {
+      flipCell(gx - 1, gy);
+      flipCell(gx + 1, gy);
+      flipCell(gx, gy - 1);
+      flipCell(gx, gy + 1);
+    }
+    if (splashRadius >= 2) {
+      flipCell(gx - 1, gy - 1);
+      flipCell(gx + 1, gy - 1);
+      flipCell(gx - 1, gy + 1);
+      flipCell(gx + 1, gy + 1);
+      flipCell(gx, gy - 2);
+      flipCell(gx, gy + 2);
+    }
+
+    if (capturedForPlayer > 0) {
+      this.totalCaptures += capturedForPlayer;
+      if (this.mode === 'roguelike') {
+        this.xp += capturedForPlayer;
+        while (this.xp >= this.xpToNext) {
+          this.xp -= this.xpToNext;
+          this.level++;
+          this.xpToNext = Math.round(this.xpToNext * 1.28 + 30);
+          this.pendingLevelUps++;
+        }
+      }
+    }
+  }
+
+  private spawnSparks(x: number, y: number, color: string, count: number) {
+    if (this.sparks.length > 260) return;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 40 + Math.random() * 110;
+      const life = 0.16 + Math.random() * 0.18;
+      this.sparks.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life,
+        maxLife: life,
+        color,
+        size: 1.8 + Math.random() * 2.0,
+      });
+    }
+  }
+
+  private updateEffects(dt: number) {
+    for (const box of this.boxes) {
+      if (box.flashTimer > 0) box.flashTimer = Math.max(0, box.flashTimer - dt);
+      if (box.triggerPulse > 0) box.triggerPulse = Math.max(0, box.triggerPulse - dt * 2.8);
+    }
+
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const sp = this.sparks[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.life -= dt;
+      if (sp.life <= 0) {
+        const last = this.sparks.pop()!;
+        if (i < this.sparks.length) this.sparks[i] = last;
+      }
+    }
+
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = this.floatingTexts[i];
+      ft.y += ft.vy * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        this.floatingTexts.splice(i, 1);
+      }
+    }
+  }
+
+  private checkOutcome() {
+    const yellowPct = (this.yellowCells / Math.max(1, this.totalArenaCells)) * 100;
+    const bluePct = 100 - yellowPct;
+
+    if (this.enemy.coreHp <= 0 || yellowPct >= 95) {
+      this.outcome = 'victory';
+      sound.playVictory();
+    } else if (this.player.coreHp <= 0 || bluePct >= 95) {
+      this.outcome = 'defeat';
+    }
+  }
+
+  public getSnapshot(): GameSnapshot {
+    const yellowRatio = (this.yellowCells / Math.max(1, this.totalArenaCells)) * 100;
+    return {
+      mode: this.mode,
+      wave: this.wave,
+      paused: this.paused,
+      speedMultiplier: this.speedMultiplier,
+      autoSweep: this.autoSweep,
+      muted: sound.muted,
+      yellowRatio,
+      blueRatio: 100 - yellowRatio,
+      yellowAmmoQueue: this.player.bonusAmmoQueue,
+      blueAmmoQueue: this.enemy.bonusAmmoQueue,
+      yellowCoreHp: Math.ceil(this.player.coreHp),
+      yellowMaxCoreHp: this.player.maxCoreHp,
+      blueCoreHp: Math.ceil(this.enemy.coreHp),
+      blueMaxCoreHp: this.enemy.maxCoreHp,
+      activeBullets: this.bullets.length,
+      xp: this.xp,
+      xpToNext: this.xpToNext,
+      level: this.level,
+      totalCaptures: this.totalCaptures,
+      pendingLevelUps: this.pendingLevelUps,
+      outcome: this.outcome,
+      acquiredCards: { ...this.acquiredCards },
+      selectedBoxId: this.selectedBoxId,
+    };
+  }
+
+  // =========================================================================
+  // 1:1 Neon Canvas Renderer
+  // =========================================================================
+  public render(ctx: CanvasRenderingContext2D) {
+    ctx.save();
+
+    // 1. Pitch-black outer background
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // 2 & 3. Render fine territory grid + Major 36px Grid Lines smoothly clipped inside the Arena
+    ctx.save();
+    this.clipArenaPath(ctx);
+
+    for (let gy = 0; gy < GRID_H; gy++) {
+      const py = gy * CELL_SIZE;
+      let gx = 0;
+      while (gx < GRID_W) {
+        const owner = this.grid[gy * GRID_W + gx];
+        if (owner === 0) {
+          gx++;
+          continue;
+        }
+        let endGx = gx + 1;
+        while (endGx < GRID_W && this.grid[gy * GRID_W + endGx] === owner) {
+          endGx++;
+        }
+        ctx.fillStyle = owner === 1 ? '#574916' : '#05143a';
+        ctx.fillRect(gx * CELL_SIZE, py, (endGx - gx) * CELL_SIZE, CELL_SIZE);
+        gx = endGx;
+      }
+    }
+
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(10, 14, 26, 0.52)';
+    ctx.beginPath();
+    for (let x = MAJOR_GRID; x < CANVAS_W; x += MAJOR_GRID) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, CANVAS_H);
+    }
+    for (let y = MAJOR_GRID; y < CANVAS_H; y += MAJOR_GRID) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(CANVAS_W, y);
+    }
+    ctx.stroke();
+
+    // Subtle electric blue grid highlight over upper arena
+    ctx.strokeStyle = 'rgba(56, 130, 246, 0.16)';
+    ctx.beginPath();
+    for (let x = MAJOR_GRID; x < CANVAS_W; x += MAJOR_GRID) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, Y_MID);
+    }
+    for (let y = MAJOR_GRID; y < Y_MID; y += MAJOR_GRID) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(CANVAS_W, y);
+    }
+    ctx.stroke();
+
+    // 6. Glowing White Jagged Territory Boundary Contour (also clipped cleanly inside arena!)
+    this.renderTerritoryContour(ctx);
+    ctx.restore();
+
+    // 4. Horizontal grey divider bar in left/right margins
+    ctx.fillStyle = '#2c2f38';
+    ctx.fillRect(0, Y_MID - 5, X_LEFT - 2, 10);
+    ctx.fillRect(X_RIGHT + 2, Y_MID - 5, CANVAS_W - X_RIGHT - 2, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.09)';
+    ctx.fillRect(0, Y_MID - 5, X_LEFT - 2, 1.5);
+    ctx.fillRect(X_RIGHT + 2, Y_MID - 5, CANVAS_W - X_RIGHT - 2, 1.5);
+
+    // 5. Render the 8 Side Wall Multiplier Boxes (+1 / +99)
+    this.renderSideBoxes(ctx);
+
+    // 7. Dynamic Neon Outer Arena Border (Gold on Yellow cells, Cyan on Blue cells)
+    this.renderArenaOuterWalls(ctx);
+
+    // 8. Aiming laser guide when player manually aims
+    if (this.pointerActive || !this.autoSweep) {
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.32)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(this.player.x, this.player.y);
+      ctx.lineTo(
+        this.player.x + Math.cos(this.player.angle) * 260,
+        this.player.y + Math.sin(this.player.angle) * 260
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 9. Render Glowing Capsule Bullets
+    this.renderBullets(ctx);
+
+    // 10. Render Top (Blue) & Bottom (Yellow) Neon Cannons
+    this.renderCannon(ctx, this.enemy, false);
+    this.renderCannon(ctx, this.player, true);
+
+    // 11. Sparks & Floating "+99!" Popups
+    this.renderEffects(ctx);
+
+    // 12. Bottom-right Mute Button inside Arena
+    this.renderCanvasMuteButton(ctx);
+
+    ctx.restore();
+  }
+
+  private clipArenaPath(ctx: CanvasRenderingContext2D) {
+    ctx.beginPath();
+    const topLeftStart = Math.atan2(36, -288);
+    const topLeftEnd = Math.atan2(Y_CORR_TOP, X_LEFT - 288);
+    const topRightStart = Math.atan2(Y_CORR_TOP, X_RIGHT - 288);
+    const topRightEnd = Math.atan2(36, 288);
+
+    const botRightStart = Math.atan2(-36, 288);
+    const botRightEnd = Math.atan2(Y_CORR_BOT - CANVAS_H, X_RIGHT - 288);
+    const botLeftStart = Math.atan2(Y_CORR_BOT - CANVAS_H, X_LEFT - 288);
+    const botLeftEnd = Math.atan2(-36, -288);
+
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 36);
+    ctx.arc(288, 0, DOME_R, topLeftStart, topLeftEnd, true);
+    ctx.lineTo(X_LEFT, Y_CORR_BOT);
+    ctx.arc(288, CANVAS_H, DOME_R, botLeftStart, botLeftEnd, true);
+    ctx.lineTo(0, CANVAS_H);
+    ctx.lineTo(CANVAS_W, CANVAS_H);
+    ctx.lineTo(CANVAS_W, CANVAS_H - 36);
+    ctx.arc(288, CANVAS_H, DOME_R, botRightStart, botRightEnd, true);
+    ctx.lineTo(X_RIGHT, Y_CORR_TOP);
+    ctx.arc(288, 0, DOME_R, topRightStart, topRightEnd, true);
+    ctx.lineTo(CANVAS_W, 0);
+    ctx.closePath();
+    ctx.clip();
+  }
+
+  private renderSideBoxes(ctx: CanvasRenderingContext2D) {
+    for (let i = 0; i < this.boxes.length; i++) {
+      const b = this.boxes[i];
+      const dual = this.boxCharges[i];
+      const activeCharge = Math.max(dual.yellow, dual.blue);
+      const fillRatio = Math.min(1, activeCharge / Math.max(1, b.maxCharge));
+
+      const palette = this.getBoxPalette(b.tier);
+      const isSelected = this.mode === 'sandbox' && this.selectedBoxId === b.id;
+
+      ctx.save();
+      const cx = b.x + b.width * 0.5;
+      const cy = b.y + b.height * 0.5;
+      if (b.triggerPulse > 0) {
+        const s = 1 + b.triggerPulse * 0.08;
+        ctx.translate(cx, cy);
+        ctx.scale(s, s);
+        ctx.translate(-cx, -cy);
+      }
+
+      // Base dark card fill
+      ctx.fillStyle = palette.bg;
+      ctx.beginPath();
+      ctx.roundRect(b.x, b.y, b.width, b.height, 4);
+      ctx.fill();
+
+      // Rising neon progress fill from bottom
+      if (fillRatio > 0.01) {
+        const fillH = b.height * fillRatio;
+        const fy = b.y + b.height - fillH;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(b.x + 1, b.y + 1, b.width - 2, b.height - 2, 3);
+        ctx.clip();
+
+        const grad = ctx.createLinearGradient(b.x, fy, b.x, b.y + b.height);
+        grad.addColorStop(0, palette.fillTop);
+        grad.addColorStop(1, palette.fillBottom);
+        ctx.fillStyle = grad;
+        ctx.fillRect(b.x, fy, b.width, fillH);
+
+        // Glowing top lip of charge bar
+        ctx.fillStyle = palette.lip;
+        ctx.fillRect(b.x, fy, b.width, 2.5);
+        ctx.restore();
+      }
+
+      // Hit flash overlay
+      if (b.flashTimer > 0) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${b.flashTimer * 1.6})`;
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y, b.width, b.height, 4);
+        ctx.fill();
+      }
+
+      // Neon border
+      ctx.shadowColor = palette.glow;
+      ctx.shadowBlur = b.triggerPulse > 0 ? 18 : isSelected ? 14 : 6;
+      ctx.strokeStyle = isSelected ? '#ffffff' : palette.border;
+      ctx.lineWidth = isSelected ? 2.8 : 2;
+      ctx.beginPath();
+      ctx.roundRect(b.x, b.y, b.width, b.height, 4);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Bold centered label (+1, +99, x2)
+      const label = b.kind === 'multiply' ? `×${b.value}` : `+${b.value}`;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 31px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, cx, cy + 1);
+
+      if (this.mode === 'sandbox') {
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.font = '600 10px system-ui, sans-serif';
+        ctx.fillText('點擊調整', cx, b.y + b.height - 9);
+      }
+
+      ctx.restore();
+    }
+  }
+
+  private getBoxPalette(tier: SideBox['tier']) {
+    switch (tier) {
+      case 'purple':
+        return {
+          bg: '#2c0b3f',
+          fillTop: '#c026d3',
+          fillBottom: '#9333ea',
+          lip: '#f5d0fe',
+          border: '#a855f7',
+          glow: '#d946ef',
+        };
+      case 'gold':
+        return {
+          bg: '#3b2506',
+          fillTop: '#f59e0b',
+          fillBottom: '#b45309',
+          lip: '#fef08a',
+          border: '#fbbf24',
+          glow: '#f59e0b',
+        };
+      case 'cyan':
+        return {
+          bg: '#083344',
+          fillTop: '#06b6d4',
+          fillBottom: '#0369a1',
+          lip: '#a5f3fc',
+          border: '#22d3ee',
+          glow: '#06b6d4',
+        };
+      case 'mythic':
+        return {
+          bg: '#450a26',
+          fillTop: '#f43f5e',
+          fillBottom: '#be185d',
+          lip: '#fde047',
+          border: '#fbbf24',
+          glow: '#f43f5e',
+        };
+      case 'blue':
+      default:
+        return {
+          bg: '#132a4e',
+          fillTop: '#2563eb',
+          fillBottom: '#1d4ed8',
+          lip: '#93c5fd',
+          border: '#3b82f6',
+          glow: '#3b82f6',
+        };
+    }
+  }
+
+  private renderTerritoryContour(ctx: CanvasRenderingContext2D) {
+    const path = new Path2D();
+
+    for (let gy = 0; gy < GRID_H; gy++) {
+      const py = gy * CELL_SIZE;
+      for (let gx = 0; gx < GRID_W; gx++) {
+        const idx = gy * GRID_W + gx;
+        const owner = this.grid[idx];
+        if (owner === 0) continue;
+
+        // Check right neighbor
+        if (gx + 1 < GRID_W) {
+          const rightOwner = this.grid[idx + 1];
+          if (rightOwner !== 0 && rightOwner !== owner) {
+            const x = (gx + 1) * CELL_SIZE;
+            path.moveTo(x, py);
+            path.lineTo(x, py + CELL_SIZE);
+          }
+        }
+        // Check bottom neighbor
+        if (gy + 1 < GRID_H) {
+          const botOwner = this.grid[idx + GRID_W];
+          if (botOwner !== 0 && botOwner !== owner) {
+            const px = gx * CELL_SIZE;
+            const y = py + CELL_SIZE;
+            path.moveTo(px, y);
+            path.lineTo(px + CELL_SIZE, y);
+          }
+        }
+      }
+    }
+
+    ctx.save();
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
+
+    // Outer electric blue-white bloom
+    ctx.strokeStyle = 'rgba(147, 197, 253, 0.72)';
+    ctx.lineWidth = 6.5;
+    ctx.shadowColor = '#60a5fa';
+    ctx.shadowBlur = 12;
+    ctx.stroke(path);
+
+    // Crisp pure white neon core
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.6;
+    ctx.shadowColor = '#ffffff';
+    ctx.shadowBlur = 6;
+    ctx.stroke(path);
+
+    ctx.restore();
+  }
+
+  private renderArenaOuterWalls(ctx: CanvasRenderingContext2D) {
+    const yellowPath = new Path2D();
+    const bluePath = new Path2D();
+
+    for (const seg of this.wallSegments) {
+      const owner = this.grid[seg.sampleGy * GRID_W + seg.sampleGx];
+      const target = owner === 2 ? bluePath : yellowPath;
+      target.moveTo(seg.x1, seg.y1);
+      target.lineTo(seg.x2, seg.y2);
+    }
+
+    ctx.save();
+    ctx.lineCap = 'round';
+
+    // Blue perimeter glow
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.lineWidth = 5.5;
+    ctx.shadowColor = '#0284c7';
+    ctx.shadowBlur = 14;
+    ctx.stroke(bluePath);
+
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 2.4;
+    ctx.shadowBlur = 4;
+    ctx.stroke(bluePath);
+
+    // Yellow perimeter glow
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 5.5;
+    ctx.shadowColor = '#fbbf24';
+    ctx.shadowBlur = 14;
+    ctx.stroke(yellowPath);
+
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2.6;
+    ctx.shadowBlur = 4;
+    ctx.stroke(yellowPath);
+
+    ctx.restore();
+  }
+
+  private renderBullets(ctx: CanvasRenderingContext2D) {
+    ctx.save();
+    ctx.lineCap = 'round';
+
+    // Batch by team for minimal canvas state switches & blazing performance!
+    for (const team of [1, 2] as const) {
+      const outerPath = new Path2D();
+      for (let i = 0; i < this.bullets.length; i++) {
+        const b = this.bullets[i];
+        if (b.team !== team) continue;
+        const spd = Math.hypot(b.vx, b.vy) || 1;
+        const dx = (b.vx / spd) * 6.5;
+        const dy = (b.vy / spd) * 6.5;
+        outerPath.moveTo(b.x - dx, b.y - dy);
+        outerPath.lineTo(b.x + dx, b.y + dy);
+      }
+
+      if (team === 1) {
+        // Golden neon outer glow
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+        ctx.lineWidth = 8.5;
+        ctx.shadowColor = '#f59e0b';
+        ctx.shadowBlur = 10;
+        ctx.stroke(outerPath);
+
+        // Hot lemon-white capsule core
+        ctx.strokeStyle = '#fef9c3';
+        ctx.lineWidth = 4.2;
+        ctx.shadowBlur = 0;
+        ctx.stroke(outerPath);
+      } else {
+        // Electric cyan outer glow
+        ctx.strokeStyle = 'rgba(14, 165, 233, 0.85)';
+        ctx.lineWidth = 8.5;
+        ctx.shadowColor = '#0284c7';
+        ctx.shadowBlur = 10;
+        ctx.stroke(outerPath);
+
+        // Hot ice-blue capsule core
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 4.2;
+        ctx.shadowBlur = 0;
+        ctx.stroke(outerPath);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  private renderCannon(ctx: CanvasRenderingContext2D, c: CannonState, isPlayer: boolean) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+
+    const borderGlow = isPlayer ? '#f59e0b' : '#0284c7';
+    const borderCore = isPlayer ? '#fde047' : '#38bdf8';
+    const bodyFill = isPlayer ? '#3b1506' : '#061a40';
+
+    // 1. Rotating rectangular nozzle / barrel
+    ctx.save();
+    ctx.rotate(c.angle);
+    const kick = c.recoil * 5;
+    const barrelLen = CANNON_BASE_R + 15 - kick;
+    const barrelHalfW = 13;
+
+    ctx.shadowColor = borderGlow;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = bodyFill;
+    ctx.strokeStyle = borderCore;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.roundRect(14, -barrelHalfW, barrelLen - 14, barrelHalfW * 2, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Auxiliary side-turret barrels if unlocked
+    if (c.sideTurrets > 0) {
+      ctx.lineWidth = 2;
+      for (const sign of [-1, 1]) {
+        ctx.save();
+        ctx.rotate(sign * 0.65);
+        ctx.fillStyle = bodyFill;
+        ctx.beginPath();
+        ctx.roundRect(22, -6, 26, 12, 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+
+    // 2. Circular base dome
+    ctx.shadowColor = borderGlow;
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = bodyFill;
+    ctx.strokeStyle = borderCore;
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, CANNON_BASE_R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 3. Core HP arc ring & Bonus Queue counter right inside cannon dome
+    const hpRatio = Math.max(0, Math.min(1, c.coreHp / Math.max(1, c.maxCoreHp)));
+    if (hpRatio < 0.999) {
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = isPlayer ? '#ef4444' : '#22d3ee';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, CANNON_BASE_R - 7, -Math.PI, -Math.PI + Math.PI * 2 * hpRatio);
+      ctx.stroke();
+    }
+
+    if (c.bonusAmmoQueue > 0) {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = isPlayer ? '#fef08a' : '#bae6fd';
+      ctx.font = '800 15px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        `+${c.bonusAmmoQueue}`,
+        0,
+        isPlayer ? -15 : 15
+      );
+    }
+
+    ctx.restore();
+  }
+
+  private renderEffects(ctx: CanvasRenderingContext2D) {
+    // Sparks
+    for (const sp of this.sparks) {
+      const alpha = Math.max(0, sp.life / sp.maxLife);
+      ctx.fillStyle = sp.color;
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating "+99!" popups
+    for (const ft of this.floatingTexts) {
+      const alpha = Math.max(0, Math.min(1, (ft.life / ft.maxLife) * 1.4));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `900 ${Math.round(20 * ft.scale)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = '#000000';
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+  }
+
+  private renderCanvasMuteButton(ctx: CanvasRenderingContext2D) {
+    const mx = CANVAS_W - 40;
+    const my = CANVAS_H - 42;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(20, 20, 24, 0.72)';
+    ctx.beginPath();
+    ctx.arc(mx, my, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.fillStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Speaker icon
+    ctx.beginPath();
+    ctx.moveTo(mx - 8, my - 3);
+    ctx.lineTo(mx - 4, my - 3);
+    ctx.lineTo(mx + 1, my - 8);
+    ctx.lineTo(mx + 1, my + 8);
+    ctx.lineTo(mx - 4, my + 3);
+    ctx.lineTo(mx - 8, my + 3);
+    ctx.closePath();
+    ctx.fill();
+
+    if (sound.muted) {
+      // Mute slash indicator
+      ctx.beginPath();
+      ctx.moveTo(mx + 5, my - 4);
+      ctx.lineTo(mx + 11, my + 4);
+      ctx.moveTo(mx + 11, my - 4);
+      ctx.lineTo(mx + 5, my + 4);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(mx - 10, my - 10);
+      ctx.lineTo(mx + 10, my + 10);
+      ctx.stroke();
+    } else {
+      // Sound waves
+      ctx.beginPath();
+      ctx.arc(mx + 2, my, 5, -0.7, 0.7);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(mx + 2, my, 9, -0.75, 0.75);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
