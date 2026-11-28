@@ -32,12 +32,12 @@ const CHARACTER_SPECS: Record<CharacterId, CharacterVisualSpec> = {
   commander_lin: {
     seed: 'CommanderLin11501',
     hair: ['long14'],
-    hairColor: ['1e293b'],
+    hairColor: ['2c1e16'],
     skinColor: ['f2d3b1'],
     glasses: ['variant02'],
     glassesProbability: 100,
-    bgGradient: 'from-cyan-950 via-slate-900 to-blue-950',
-    accentBorder: 'border-cyan-400/70',
+    bgGradient: 'from-[#f6ead3] via-[#ead4ae] to-[#d5b37c]',
+    accentBorder: 'border-[#d49b3b]',
   },
   admin_chen: {
     seed: 'SysAdminChen',
@@ -46,32 +46,32 @@ const CHARACTER_SPECS: Record<CharacterId, CharacterVisualSpec> = {
     skinColor: ['ecad80'],
     glasses: ['variant01'],
     glassesProbability: 100,
-    bgGradient: 'from-emerald-950 via-slate-900 to-teal-950',
-    accentBorder: 'border-emerald-400/70',
+    bgGradient: 'from-[#eef2e6] via-[#dce5cc] to-[#b9c9a2]',
+    accentBorder: 'border-[#8da468]',
   },
   student_boy: {
     seed: 'CuriousBoy801',
     hair: ['short02'],
     hairColor: ['3f2a1d'],
     skinColor: ['f2d3b1'],
-    bgGradient: 'from-amber-950 via-slate-900 to-slate-950',
-    accentBorder: 'border-amber-400/70',
+    bgGradient: 'from-[#faeed7] via-[#efd8b0] to-[#dcba82]',
+    accentBorder: 'border-[#c89646]',
   },
   liru: {
     seed: 'LiruNetiquette',
     hair: ['long08'],
     hairColor: ['581c87'],
     skinColor: ['f2d3b1'],
-    bgGradient: 'from-fuchsia-950 via-slate-900 to-purple-950',
-    accentBorder: 'border-fuchsia-400/70',
+    bgGradient: 'from-[#f9e8ee] via-[#edd1dc] to-[#d9adc0]',
+    accentBorder: 'border-[#c27896]',
   },
   dazhi: {
     seed: 'DazhiGamer',
     hair: ['short07'],
     hairColor: ['78350f'],
     skinColor: ['ecad80'],
-    bgGradient: 'from-orange-950 via-slate-900 to-amber-950',
-    accentBorder: 'border-orange-400/70',
+    bgGradient: 'from-[#fbead6] via-[#f1d0ac] to-[#dfb07c]',
+    accentBorder: 'border-[#d97706]',
   },
   xiaobo: {
     seed: 'XiaoboCreator',
@@ -80,40 +80,40 @@ const CHARACTER_SPECS: Record<CharacterId, CharacterVisualSpec> = {
     skinColor: ['f2d3b1'],
     glasses: ['variant04'],
     glassesProbability: 100,
-    bgGradient: 'from-rose-950 via-slate-900 to-amber-950',
-    accentBorder: 'border-rose-400/70',
+    bgGradient: 'from-[#fce8e6] via-[#f3cbc7] to-[#e0a39d]',
+    accentBorder: 'border-[#dc2626]',
   },
   aqiang: {
     seed: 'AqiangSkinBuyer',
     hair: ['short16'],
     hairColor: ['451a03'],
     skinColor: ['ecad80'],
-    bgGradient: 'from-red-950 via-slate-900 to-slate-950',
-    accentBorder: 'border-rose-500/70',
+    bgGradient: 'from-[#f9e4df] via-[#ecc4ba] to-[#d99d8f]',
+    accentBorder: 'border-[#b91c1c]',
   },
   xiaomei: {
     seed: 'XiaomeiCopycat',
     hair: ['long01'],
     hairColor: ['1e1b4b'],
     skinColor: ['f2d3b1'],
-    bgGradient: 'from-pink-950 via-slate-900 to-slate-950',
-    accentBorder: 'border-pink-400/70',
+    bgGradient: 'from-[#faebf0] via-[#efd0da] to-[#dbb0bf]',
+    accentBorder: 'border-[#be185d]',
   },
   xiaohua: {
     seed: 'XiaohuaMonitor',
     hair: ['long04'],
     hairColor: ['3b0764'],
     skinColor: ['f2d3b1'],
-    bgGradient: 'from-sky-950 via-slate-900 to-indigo-950',
-    accentBorder: 'border-sky-400/70',
+    bgGradient: 'from-[#e9eff8] via-[#d2dff2] to-[#b0c6e4]',
+    accentBorder: 'border-[#6488bc]',
   },
   lingling: {
     seed: 'LinglingSeller',
     hair: ['long08'],
     hairColor: ['7c2d12'],
     skinColor: ['f2d3b1'],
-    bgGradient: 'from-amber-950 via-slate-900 to-rose-950',
-    accentBorder: 'border-amber-400/70',
+    bgGradient: 'from-[#fcf0d9] via-[#f3daaf] to-[#e2be82]',
+    accentBorder: 'border-[#d97706]',
   },
   toby: {
     seed: 'TobyTelecomStaff',
@@ -122,28 +122,28 @@ const CHARACTER_SPECS: Record<CharacterId, CharacterVisualSpec> = {
     skinColor: ['ecad80'],
     glasses: ['variant03'],
     glassesProbability: 100,
-    bgGradient: 'from-violet-950 via-slate-900 to-slate-950',
-    accentBorder: 'border-violet-400/70',
+    bgGradient: 'from-[#eeeaf7] via-[#dad2ec] to-[#bfb2dc]',
+    accentBorder: 'border-[#8b73b8]',
   },
   coach_wu: {
     seed: 'CoachWuPE',
     hair: ['short01'],
     hairColor: ['111827'],
     skinColor: ['d08b5b'],
-    bgGradient: 'from-emerald-950 via-slate-900 to-cyan-950',
-    accentBorder: 'border-emerald-400/70',
+    bgGradient: 'from-[#eaf4ec] via-[#cee4d4] to-[#a9ccb3]',
+    accentBorder: 'border-[#4d8b63]',
   },
   hacker_zero: {
     seed: 'PhantomZeroHacker11501',
     isBot: true,
-    bgGradient: 'from-rose-950 via-purple-950 to-slate-950',
-    accentBorder: 'border-rose-500/80',
+    bgGradient: 'from-[#4a1c24] via-[#321319] to-[#1f0b0f]',
+    accentBorder: 'border-[#e11d48]',
   },
   judge_ai: {
     seed: 'CyberJudgeCoreAI',
     isBot: true,
-    bgGradient: 'from-cyan-950 via-indigo-950 to-slate-950',
-    accentBorder: 'border-cyan-300/80',
+    bgGradient: 'from-[#f8edd6] via-[#e7d1a7] to-[#cbb07c]',
+    accentBorder: 'border-[#d97706]',
   },
 };
 
@@ -161,36 +161,36 @@ const EXPRESSION_MAP: Record<
     eyes: ['variant02'],
     eyebrows: ['variant03'],
     mouth: ['variant11'],
-    badgeText: '嚴肅審理',
-    badgeClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40',
+    badgeText: '⚖️ 嚴肅審理',
+    badgeClass: 'bg-[#3d291a] text-amber-200 border-amber-500/50',
   },
   confident: {
     eyes: ['variant01'],
     eyebrows: ['variant01'],
     mouth: ['variant01'],
-    badgeText: '自信陳述',
-    badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/40',
+    badgeText: '💬 自信陳述',
+    badgeClass: 'bg-amber-500/25 text-amber-200 border-amber-400/50',
   },
   nervous: {
     eyes: ['variant14'],
     eyebrows: ['variant09'],
     mouth: ['variant16'],
-    badgeText: '💧 心虛流汗',
-    badgeClass: 'bg-sky-500/25 text-sky-200 border-sky-400/50',
+    badgeText: '💧 心虛冒汗',
+    badgeClass: 'bg-sky-900/70 text-sky-100 border-sky-400/50',
   },
   shocked: {
     eyes: ['variant23'],
     eyebrows: ['variant12'],
     mouth: ['variant28'],
-    badgeText: '⚡ 驚慌破防',
-    badgeClass: 'bg-rose-500/30 text-rose-200 border-rose-400/60',
+    badgeText: '💥 證言破防',
+    badgeClass: 'bg-rose-700/80 text-white border-rose-300/70',
   },
   happy: {
     eyes: ['variant09'],
     eyebrows: ['variant06'],
     mouth: ['variant05'],
-    badgeText: '✨ 任務嘉許',
-    badgeClass: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50',
+    badgeText: '✨ 結案嘉許',
+    badgeClass: 'bg-emerald-800/75 text-emerald-100 border-emerald-400/50',
   },
 };
 
@@ -251,7 +251,7 @@ export const CharacterPortrait: React.FC<CharacterPortraitProps> = ({
             ? { x: -10, scale: 1.08 }
             : expression === 'nervous'
             ? { y: -3 }
-            : { scale: 0.96, opacity: 0.85 }
+            : { scale: 0.96, opacity: 0.9 }
         }
         animate={
           expression === 'shocked'
@@ -261,9 +261,8 @@ export const CharacterPortrait: React.FC<CharacterPortraitProps> = ({
             : { scale: 1, opacity: 1 }
         }
         transition={{ duration: 0.35 }}
-        className={`relative ${dimClass} rounded-2xl border-2 ${spec.accentBorder} bg-gradient-to-b ${spec.bgGradient} overflow-hidden shadow-lg shadow-black/50`}
+        className={`relative ${dimClass} rounded-2xl border-[3px] ${spec.accentBorder} bg-gradient-to-b ${spec.bgGradient} overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.45)] ring-1 ring-amber-200/30`}
       >
-        <div className="absolute inset-0 hud-scanlines pointer-events-none opacity-60" />
         <img
           src={svgDataUri}
           alt={name || characterId}
@@ -273,7 +272,7 @@ export const CharacterPortrait: React.FC<CharacterPortraitProps> = ({
           <span className="absolute top-1.5 right-1.5 text-base animate-bounce drop-shadow">💧</span>
         )}
         {expression === 'shocked' && size !== 'sm' && (
-          <span className="absolute top-1 right-1 text-lg animate-ping">⚡</span>
+          <span className="absolute top-1 right-1 text-lg animate-ping">💥</span>
         )}
         {expression === 'happy' && size !== 'sm' && (
           <span className="absolute top-1 right-1.5 text-base">✨</span>
@@ -282,10 +281,10 @@ export const CharacterPortrait: React.FC<CharacterPortraitProps> = ({
 
       {size !== 'sm' && (name || role) && (
         <div className="mt-2 text-center">
-          {name && <div className="text-xs md:text-sm font-bold text-white tracking-wide">{name}</div>}
-          {role && <div className="text-[11px] text-slate-400">{role}</div>}
+          {name && <div className="text-xs md:text-sm font-extrabold text-amber-100 tracking-wide">{name}</div>}
+          {role && <div className="text-[11px] text-amber-200/70">{role}</div>}
           <span
-            className={`inline-block mt-1 px-2 py-0.5 text-[10px] font-semibold rounded-full border ${exp.badgeClass}`}
+            className={`inline-block mt-1 px-2.5 py-0.5 text-[10px] font-bold rounded-full border ${exp.badgeClass}`}
           >
             {exp.badgeText}
           </span>

@@ -31,18 +31,18 @@ export const LawHandbookDrawer: React.FC<LawHandbookDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm">
-      <div className="w-full max-w-2xl h-full bg-[#091326] border-l border-cyan-500/40 shadow-2xl flex flex-col">
+      <div className="w-full max-w-2xl h-full bg-[#211915] border-l-2 border-[#c89646] shadow-2xl flex flex-col">
         {/* Header */}
-        <div className="px-5 py-4 bg-gradient-to-r from-cyan-950/90 to-slate-900 border-b border-cyan-500/30 flex items-center justify-between">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#3d291a] to-[#261b14] border-b border-[#c89646]/50 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-300">
+            <div className="p-2 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300">
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base md:text-lg font-bold text-white">
-                📘 特勤法規與課本基準小本本
+              <h3 className="text-base md:text-lg font-bold text-amber-50">
+                📘 特勤六法與課本基準小本本
               </h3>
-              <p className="text-xs text-cyan-300/80">
+              <p className="text-xs text-amber-200/80">
                 11601 資訊科技（p.136–237）｜隨時翻閱比對證言與法條！
               </p>
             </div>
@@ -52,14 +52,14 @@ export const LawHandbookDrawer: React.FC<LawHandbookDrawerProps> = ({
               soundEngine.playSfx('click');
               onClose();
             }}
-            className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+            className="p-2 rounded-lg bg-[#3a2a20] hover:bg-rose-900 text-amber-100 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-1.5 p-3 bg-slate-950/80 border-b border-slate-800">
+        <div className="flex flex-wrap gap-1.5 p-3 bg-[#18120f] border-b border-[#78592b]/40">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.id;
@@ -70,10 +70,10 @@ export const LawHandbookDrawer: React.FC<LawHandbookDrawerProps> = ({
                   soundEngine.playSfx('switch');
                   setActiveTab(t.id);
                 }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                   active
-                    ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/30'
-                    : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
+                    ? 'bg-amber-400 text-[#26180d] shadow-md'
+                    : 'bg-[#2c2019] text-amber-100/80 hover:bg-[#3d2d23]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />

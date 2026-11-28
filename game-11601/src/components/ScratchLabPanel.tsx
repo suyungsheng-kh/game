@@ -143,12 +143,12 @@ export const ScratchLabPanel: React.FC<ScratchLabPanelProps> = ({
         className="cyber-panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
       >
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
-            <Cpu className="w-4 h-4" />
-            特勤程式除錯實驗室（Scratch 3.0 ＆ 模擬沙盒）
+          <div className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+            <Cpu className="w-4 h-4 text-amber-400" />
+            特勤機關證物鑑定室（Scratch 3.0 ＆ 模擬舞台）
           </div>
-          <h3 className="text-base md:text-lg font-extrabold text-white mt-0.5">{step.title}</h3>
-          <p className="text-xs md:text-sm text-slate-300 mt-0.5">{step.instruction}</p>
+          <h3 className="text-base md:text-lg font-extrabold text-amber-50 mt-0.5">{step.title}</h3>
+          <p className="text-xs md:text-sm text-amber-100/80 mt-0.5">{step.instruction}</p>
         </div>
 
         <button
@@ -211,10 +211,10 @@ export const ScratchLabPanel: React.FC<ScratchLabPanelProps> = ({
       {/* Split Panel: Left Stage + Right Scratch Block Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left: Live Visual Stage */}
-        <div className="lg:col-span-5 p-4 rounded-2xl bg-slate-900/95 border border-cyan-500/30 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-            <span className="text-xs font-extrabold text-cyan-300">🖥️ 即時視覺模擬舞台</span>
-            <span className="px-2 py-0.5 rounded bg-slate-800 text-[11px] text-amber-300 font-bold">
+        <div className="lg:col-span-5 p-4 rounded-2xl bg-[#261c17] border-2 border-[#b8863b]/55 space-y-3 shadow-lg">
+          <div className="flex items-center justify-between border-b border-[#78592b]/40 pb-2">
+            <span className="text-xs font-extrabold text-amber-200">🎭 即時證物模擬舞台</span>
+            <span className="px-2 py-0.5 rounded bg-[#3b2a1e] text-[11px] text-amber-300 font-bold">
               角色：{step.spriteBadge}
             </span>
           </div>
@@ -250,15 +250,15 @@ export const ScratchLabPanel: React.FC<ScratchLabPanelProps> = ({
         </div>
 
         {/* Right: Scratch 3.0 Block Assembler */}
-        <div className="lg:col-span-7 p-4 rounded-2xl bg-[#0b1528] border border-slate-700 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div className="lg:col-span-7 p-4 rounded-2xl bg-[#221915] border-2 border-[#b8863b]/55 space-y-4 shadow-lg">
+          <div className="flex items-center justify-between border-b border-[#78592b]/40 pb-2">
             <span className="text-xs font-extrabold text-amber-300">
-              🧩 Scratch 3.0 積木組裝槽（點選空格填入參數）
+              🧩 Scratch 3.0 積木組裝台（點選空格填入參數）
             </span>
             <button
               type="button"
               onClick={handleClearSlots}
-              className="flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#38281e] hover:bg-[#4a3528] text-xs text-amber-100 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               重置空格
@@ -266,7 +266,7 @@ export const ScratchLabPanel: React.FC<ScratchLabPanelProps> = ({
           </div>
 
           {/* Blocks Stack */}
-          <div className="space-y-1.5 p-3 rounded-xl bg-slate-950/90 border border-slate-800 overflow-x-auto">
+          <div className="space-y-1.5 p-3.5 rounded-xl bg-[#f7efe0] border-2 border-[#caa468] overflow-x-auto shadow-inner">
             {step.blocks.map((line) => (
               <div
                 key={line.id}

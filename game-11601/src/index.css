@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "augmented-ui/augmented-ui.min.css";
 
 :root {
   color-scheme: dark;
@@ -8,58 +7,38 @@
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, -apple-system, sans-serif;
-  background-color: #040812;
+  font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", Georgia, serif;
+  background-color: #1c2233;
   background-image:
-    radial-gradient(circle at 20% 18%, rgba(6, 182, 212, 0.16), transparent 38%),
-    radial-gradient(circle at 82% 22%, rgba(244, 63, 94, 0.12), transparent 36%),
-    radial-gradient(circle at 50% 90%, rgba(245, 158, 11, 0.1), transparent 42%),
-    linear-gradient(rgba(14, 165, 233, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(14, 165, 233, 0.055) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+    radial-gradient(ellipse at 50% 0%, rgba(245, 158, 11, 0.2) 0%, transparent 55%),
+    radial-gradient(circle at 15% 80%, rgba(153, 27, 27, 0.18) 0%, transparent 45%),
+    radial-gradient(circle at 85% 75%, rgba(120, 53, 15, 0.22) 0%, transparent 45%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(217, 169, 98, 0.03) 0px,
+      rgba(217, 169, 98, 0.03) 1px,
+      transparent 1px,
+      transparent 48px
+    );
 }
 
-/* 3D Perspective Cyber Grid Floor for Game Title Screen */
-.cyber-grid-floor {
+/* Classic Courtroom Checkered Marble Floor on Title Screen */
+.courtroom-marble-floor {
   position: absolute;
   inset-inline: -20%;
-  bottom: -18%;
-  height: 58%;
+  bottom: -22%;
+  height: 55%;
   background-image:
-    linear-gradient(to right, rgba(34, 211, 238, 0.22) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(34, 211, 238, 0.22) 1px, transparent 1px);
-  background-size: 56px 56px;
-  transform: perspective(460px) rotateX(68deg);
-  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 10%, transparent 92%);
-  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 10%, transparent 92%);
-  animation: gridMove 10s linear infinite;
+    linear-gradient(45deg, rgba(217, 169, 98, 0.12) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(217, 169, 98, 0.12) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(217, 169, 98, 0.12) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(217, 169, 98, 0.12) 75%);
+  background-size: 72px 72px;
+  background-position: 0 0, 0 36px, 36px -36px, -36px 0;
+  transform: perspective(500px) rotateX(64deg);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85) 12%, transparent 92%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85) 12%, transparent 92%);
   pointer-events: none;
-}
-
-@keyframes gridMove {
-  0% {
-    background-position: 0 0;
-  }
-  100% {
-    background-position: 0 56px;
-  }
-}
-
-@keyframes radarSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-radar-slow {
-  animation: radarSpin 24s linear infinite;
-}
-
-.animate-radar-reverse {
-  animation: radarSpin 34s linear infinite reverse;
 }
 
 @keyframes floatSlow {
@@ -67,7 +46,7 @@ body {
     transform: translateY(0px);
   }
   50% {
-    transform: translateY(-8px);
+    transform: translateY(-7px);
   }
 }
 
@@ -75,71 +54,93 @@ body {
   animation: floatSlow 4.2s ease-in-out infinite;
 }
 
+/* Classic Ace Attorney Gold-Trimmed Title Shadow */
 .game-title-glow {
   text-shadow:
-    0 0 18px rgba(34, 211, 238, 0.55),
-    0 0 42px rgba(14, 165, 233, 0.35),
-    0 4px 0 rgba(2, 6, 23, 0.95);
+    0 3px 0 #3b1d0a,
+    0 6px 18px rgba(0, 0, 0, 0.65),
+    0 0 28px rgba(245, 158, 11, 0.38);
 }
 
+/* Primary Crimson & Brass Objection-Style Game Button */
 .game-btn-primary {
-  --aug-tl: 14px;
-  --aug-br: 14px;
-  --aug-border-all: 2px;
-  --aug-border-bg: linear-gradient(90deg, #67e8f9, #fbbf24, #38bdf8);
-  background: linear-gradient(90deg, rgba(6, 182, 212, 0.95) 0%, rgba(37, 99, 235, 0.95) 100%);
-  box-shadow: 0 0 28px rgba(34, 211, 238, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  border-radius: 14px;
+  border: 2px solid #fbbf24;
+  background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+  box-shadow:
+    0 6px 0 #5c1111,
+    0 10px 24px rgba(153, 27, 27, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .game-btn-primary:hover {
-  filter: brightness(1.1);
-  box-shadow: 0 0 38px rgba(34, 211, 238, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
 }
 
+.game-btn-primary:active {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 #5c1111, 0 5px 12px rgba(153, 27, 27, 0.4);
+}
+
+/* Secondary Walnut & Antique Brass Button */
 .game-btn-secondary {
-  --aug-tl: 10px;
-  --aug-br: 10px;
-  --aug-border-all: 1.5px;
-  --aug-border-bg: linear-gradient(135deg, rgba(251, 191, 36, 0.75), rgba(34, 211, 238, 0.45));
-  background: linear-gradient(180deg, rgba(15, 28, 54, 0.92) 0%, rgba(9, 17, 34, 0.96) 100%);
+  border-radius: 14px;
+  border: 2px solid #d97706;
+  background: linear-gradient(180deg, #432b1d 0%, #2a1a11 100%);
+  box-shadow:
+    0 5px 0 #170d08,
+    0 8px 20px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(253, 230, 138, 0.22);
 }
 
-/* Augmented-UI Cyber Bureau Panel Presets */
+.game-btn-secondary:hover {
+  border-color: #fbbf24;
+  filter: brightness(1.1);
+}
+
+/* Walnut & Royal Navy Courtroom Wood Frame (replaces cold sci-fi cyber-panel) */
 .cyber-panel {
-  --aug-tl: 14px;
-  --aug-br: 14px;
-  --aug-border-all: 1.5px;
-  --aug-border-bg: linear-gradient(135deg, rgba(34, 211, 238, 0.6), rgba(59, 130, 246, 0.28), rgba(245, 158, 11, 0.45));
-  --aug-inlay-all: 0px;
-  background: linear-gradient(180deg, rgba(12, 23, 44, 0.94) 0%, rgba(8, 15, 30, 0.97) 100%);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-radius: 18px;
+  border: 2px solid #c89646;
+  background: linear-gradient(180deg, #2b2320 0%, #1e1918 100%);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(253, 230, 138, 0.18),
+    inset 0 0 0 3px rgba(200, 150, 70, 0.12);
 }
 
+/* Honor Gold / Brass Frame for Bonus Case Files */
 .cyber-panel-gold {
-  --aug-tl: 12px;
-  --aug-br: 12px;
-  --aug-border-all: 1.5px;
-  --aug-border-bg: linear-gradient(135deg, rgba(251, 191, 36, 0.85), rgba(245, 158, 11, 0.35));
-  background: linear-gradient(180deg, rgba(36, 26, 10, 0.93) 0%, rgba(18, 14, 10, 0.97) 100%);
+  border-radius: 18px;
+  border: 2px solid #f59e0b;
+  background: linear-gradient(180deg, #3f2b15 0%, #271a0c 100%);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(254, 243, 199, 0.25);
 }
 
 .cyber-panel-crimson {
-  --aug-tl: 12px;
-  --aug-br: 12px;
-  --aug-border-all: 1.5px;
-  --aug-border-bg: linear-gradient(135deg, rgba(244, 63, 94, 0.85), rgba(245, 158, 11, 0.45));
-  background: linear-gradient(180deg, rgba(38, 13, 24, 0.93) 0%, rgba(18, 9, 18, 0.97) 100%);
+  border-radius: 18px;
+  border: 2px solid #e11d48;
+  background: linear-gradient(180deg, #3b1820 0%, #240f15 100%);
 }
 
-/* Subtle CRT / HUD scanline overlay */
+/* Warm Cream Parchment Paper Box for Dialogue & Case Dossiers */
+.parchment-card {
+  border-radius: 14px;
+  border: 2px solid #caa468;
+  background: linear-gradient(180deg, #fdf9ef 0%, #f5ead2 100%);
+  color: #2c1e12;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 #ffffff;
+}
+
+/* Subtle warm paper grain (replaces cold CRT scanlines) */
 .hud-scanlines {
-  background-image: repeating-linear-gradient(
-    0deg,
-    rgba(255, 255, 255, 0.022) 0px,
-    rgba(255, 255, 255, 0.022) 1px,
-    transparent 1px,
-    transparent 3px
-  );
+  background-image: radial-gradient(rgba(217, 169, 98, 0.06) 1px, transparent 0);
+  background-size: 16px 16px;
 }
 
 /* Scratch 3.0 Puzzle Block Styling */
@@ -178,20 +179,20 @@ body {
   display: none;
 }
 
-/* Custom Scrollbar */
+/* Warm Brass Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.7);
+  background: #1a1512;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(56, 189, 248, 0.35);
+  background: rgba(217, 155, 67, 0.48);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(56, 189, 248, 0.6);
+  background: rgba(245, 158, 11, 0.78);
 }
 
 @keyframes stampSlam {
