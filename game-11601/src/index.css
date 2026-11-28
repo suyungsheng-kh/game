@@ -1,0 +1,131 @@
+@import "tailwindcss";
+@import "augmented-ui/augmented-ui.min.css";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+  background-color: #060c18;
+  background-image:
+    radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.12), transparent 35%),
+    radial-gradient(circle at 85% 20%, rgba(245, 158, 11, 0.09), transparent 35%),
+    linear-gradient(rgba(14, 165, 233, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(14, 165, 233, 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+}
+
+/* Augmented-UI Cyber Bureau Panel Presets */
+.cyber-panel {
+  --aug-tl: 14px;
+  --aug-br: 14px;
+  --aug-border-all: 1.5px;
+  --aug-border-bg: linear-gradient(135deg, rgba(34, 211, 238, 0.55), rgba(59, 130, 246, 0.25), rgba(245, 158, 11, 0.4));
+  --aug-inlay-all: 0px;
+  background: linear-gradient(180deg, rgba(12, 23, 44, 0.94) 0%, rgba(8, 15, 30, 0.97) 100%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.cyber-panel-gold {
+  --aug-tl: 12px;
+  --aug-br: 12px;
+  --aug-border-all: 1.5px;
+  --aug-border-bg: linear-gradient(135deg, rgba(251, 191, 36, 0.8), rgba(245, 158, 11, 0.35));
+  background: linear-gradient(180deg, rgba(34, 25, 12, 0.92) 0%, rgba(18, 14, 10, 0.96) 100%);
+}
+
+.cyber-panel-crimson {
+  --aug-tl: 12px;
+  --aug-br: 12px;
+  --aug-border-all: 1.5px;
+  --aug-border-bg: linear-gradient(135deg, rgba(244, 63, 94, 0.85), rgba(245, 158, 11, 0.45));
+  background: linear-gradient(180deg, rgba(38, 13, 24, 0.93) 0%, rgba(18, 9, 18, 0.97) 100%);
+}
+
+/* Subtle CRT / HUD scanline overlay */
+.hud-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.02) 0px,
+    rgba(255, 255, 255, 0.02) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* Scratch 3.0 Puzzle Block Styling */
+.scratch-block {
+  position: relative;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 4px rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  user-select: none;
+}
+
+.scratch-block::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 14px;
+  width: 16px;
+  height: 4px;
+  background: inherit;
+  border-top-left-radius: 3px;
+  border-top-right-radius: 3px;
+}
+
+.scratch-hat {
+  border-top-left-radius: 20px 14px;
+  border-top-right-radius: 12px;
+  padding-top: 10px;
+}
+
+.scratch-hat::before {
+  display: none;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.7);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.6);
+}
+
+@keyframes stampSlam {
+  0% {
+    transform: scale(2.8) rotate(-18deg);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(0.92) rotate(-8deg);
+    opacity: 1;
+  }
+  82% {
+    transform: scale(1.05) rotate(-10deg);
+  }
+  100% {
+    transform: scale(1) rotate(-9deg);
+    opacity: 1;
+  }
+}
+
+.animate-stamp {
+  animation: stampSlam 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

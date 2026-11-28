@@ -1,0 +1,18 @@
+# Dependencies (never commit node_modules to GitHub)
+node_modules/
+
+# TypeScript incremental cache & logs
+*.tsbuildinfo
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Local env files
+.env
+.env.local
+.env.*.local
+
+# Note: dist/ is intentionally NOT ignored so that placing game-11601 inside
+# https://github.com/byte-core-su/cs-11608/tree/main/game/game-11601
+# works immediately on GitHub Pages without extra CI setup!

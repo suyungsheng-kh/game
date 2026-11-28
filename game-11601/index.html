@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>《資安特勤局：數位秩序防衛戰》｜11601 八年級上學期資訊科技闖關系統</title>
+  </head>
+  <body class="bg-[#060c18] text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+    <div id="root"></div>
+    <script>
+      // 若直接於 GitHub Pages 等純靜態空間開啟專案根目錄（未經 Vite 開發伺服器轉換），自動導向已編譯之 ./dist/
+      if (
+        !document.querySelector('script[src*="@vite/client"]') &&
+        location.protocol.startsWith('http') &&
+        !location.pathname.includes('/dist/')
+      ) {
+        window.addEventListener('DOMContentLoaded', function () {
+          if (document.querySelector('script[src*="src/main.tsx"]')) {
+            var base = location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';
+            location.replace(base + 'dist/' + location.search + location.hash);
+          }
+        });
+      }
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
