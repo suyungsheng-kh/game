@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import { createAvatar } from '@dicebear/core';
+import { adventurer } from '@dicebear/collection';
 import {
   Shield,
   Star,
@@ -12,6 +14,10 @@ import {
   Trophy,
   Sparkles,
   Unlock,
+  Crosshair,
+  Gavel,
+  Cpu,
+  Flame,
 } from 'lucide-react';
 import {
   ChapterId,
@@ -20,6 +26,7 @@ import {
   StudentProfile,
   TeacherConfig,
 } from '../types/game';
+import { CharacterPortrait } from './CharacterPortrait';
 import { soundEngine } from '../utils/sound';
 
 interface MissionHubProps {
@@ -37,12 +44,12 @@ interface MissionHubProps {
   onToggleMute: () => void;
 }
 
-const CHAPTER_TABS: { id: ChapterId | 'ALL'; label: string; desc: string }[] = [
-  { id: 'ALL', label: '全戰區總覽 (26關)', desc: '主線 M01～M20 ＋ 選修進階支線 S01～S06' },
-  { id: 'L01', label: '第 1 部曲：資訊倫理 (L01)', desc: '倫理規範、網路禮儀、PAPA 理論、數位包容與 AI 素養' },
-  { id: 'L02', label: '第 2 部曲：進階程式設計 (L02)', desc: 'Scratch 陣列清單、角色變數《戰車王》、分身《螞蟻與電子琴》' },
-  { id: 'L03', label: '第 3 部曲：資訊科技法律 (L03)', desc: '妨害電腦使用罪、藥事與詐欺、著作權與個資法、歐盟 AI 法案' },
-  { id: 'FINAL', label: '終局章：資安全面防衛', desc: 'M20 期末跨章節三階段 Boss 驗收戰' },
+const CHAPTER_TABS: { id: ChapterId | 'ALL'; code: string; label: string }[] = [
+  { id: 'ALL', code: 'ALL SECTORS', label: '全戰區星圖 (26)' },
+  { id: 'L01', code: 'ACT I', label: '資訊倫理搜查線' },
+  { id: 'L02', code: 'ACT II', label: 'Scratch 除錯實驗室' },
+  { id: 'L03', code: 'ACT III', label: '科技法律審判庭' },
+  { id: 'FINAL', code: 'FINAL BOSS', label: '終局全面防衛戰' },
 ];
 
 export const MissionHub: React.FC<MissionHubProps> = ({
@@ -77,8 +84,11 @@ export const MissionHub: React.FC<MissionHubProps> = ({
   const completedSide = sideMissions.filter((m) => !!records[m.id]);
   const sideBonus =
     Math.round(
-      completedSide.reduce((acc, m) => acc + ((records[m.id]?.score || 0) / 50), 0) * 10
+      completedSide.reduce((acc, m) => acc + (records[m.id]?.score || 0) / 50, 0) * 10
     ) / 10;
+
+  const totalStars = missions.reduce((acc, m) => acc + (records[m.id]?.stars || 0), 0);
+  const playerLevel = 1 + completedMain.length + completedSide.length;
 
   const rankTitle =
     completedMain.length >= 20
@@ -89,107 +99,163 @@ export const MissionHub: React.FC<MissionHubProps> = ({
       ? '🛡️ 正式行動探員'
       : '🔰 見習特勤探員';
 
+  const agentAvatarUri = useMemo(() => {
+    const seed = `Agent_${profile.classId}_${profile.seatNo}_${profile.studentName}`;
+    return createAvatar(adventurer, {
+      seed,
+      size: 96,
+      skinColor: ['f2d3b1', 'ecad80'],
+    }).toDataUri();
+  }, [profile]);
+
   const isMissionUnlocked = (m: MissionDefinition): { unlocked: boolean; reason?: string } => {
     if (config.freePlayDemo) return { unlocked: true };
 
     if (m.type === 'MAIN') {
       const num = parseInt(m.id.replace('M', ''), 10);
       if (num > config.maxMainUnlocked) {
-        return { unlocked: false, reason: `教師目前開放至 M${String(config.maxMainUnlocked).padStart(2, '0')}` };
+        return {
+          unlocked: false,
+          reason: `教官目前開放至 M${String(config.maxMainUnlocked).padStart(2, '0')}`,
+        };
       }
       if (num === 1) return { unlocked: true };
       const prevId = `M${String(num - 1).padStart(2, '0')}`;
       if (!records[prevId]) {
-        return { unlocked: false, reason: `需先完成主線 ${prevId}` };
+        return { unlocked: false, reason: `需先突破 ${prevId}` };
       }
       return { unlocked: true };
     }
 
-    // Side Quest (never blocks main quests!)
     if (!config.enableSideQuests) {
-      return { unlocked: false, reason: '教師目前未開放選修支線' };
+      return { unlocked: false, reason: '教官未開放支線' };
     }
     if (m.unlockAfterMainId && !records[m.unlockAfterMainId]) {
-      return { unlocked: false, reason: `完成 ${m.unlockAfterMainId} 後解鎖` };
+      return { unlocked: false, reason: `突破 ${m.unlockAfterMainId} 後解鎖` };
     }
     return { unlocked: true };
   };
 
+  // Find current recommended next mission for the Hero Launchpad!
+  const nextRecommendedMission =
+    mainMissions.find((m) => !records[m.id] && isMissionUnlocked(m).unlocked) ||
+    sideMissions.find((s) => !records[s.id] && isMissionUnlocked(s).unlocked) ||
+    mainMissions[mainMissions.length - 1];
+
   const visibleChapters: ChapterId[] =
     chapterFilter === 'ALL' ? ['L01', 'L02', 'L03', 'FINAL'] : [chapterFilter];
 
-  const chapterMeta: Record<ChapterId, { title: string; badge: string; accent: string }> = {
+  const chapterMeta: Record<
+    ChapterId,
+    { actCode: string; title: string; badge: string; accent: string }
+  > = {
     L01: {
-      title: '第 1 部曲：資訊倫理與數位包容（課本第 1 章 p.136–153）',
-      badge: '搜查調解庭',
-      accent: 'from-cyan-500/20 to-blue-900/20 border-cyan-500/40',
+      actCode: 'SECTOR 01 // ETHICS & INCLUSION',
+      title: '第 1 戰區：資訊倫理與數位包容（課本 p.136–153）',
+      badge: '逆轉搜查調解庭',
+      accent: 'from-cyan-500/25 via-slate-900/90 to-blue-950/40 border-cyan-400/50',
     },
     L02: {
-      title: '第 2 部曲：進階程式設計 (1) — 陣列、角色變數與分身（課本第 2 章 p.154–219）',
-      badge: 'Scratch 除錯實驗室',
-      accent: 'from-amber-500/20 to-orange-900/20 border-amber-500/40',
+      actCode: 'SECTOR 02 // ARRAYS, SCOPE & CLONES',
+      title: '第 2 戰區：進階程式設計 — 陣列、戰車王與分身電子琴（課本 p.154–219）',
+      badge: 'Scratch 戰術實驗室',
+      accent: 'from-amber-500/25 via-slate-900/90 to-orange-950/40 border-amber-400/50',
     },
     L03: {
-      title: '第 3 部曲：資訊科技與相關法律（課本第 3 章 p.220–237）',
-      badge: '刑事與法規審判庭',
-      accent: 'from-rose-500/20 to-purple-900/20 border-rose-500/40',
+      actCode: 'SECTOR 03 // CYBERCRIMES & AI LAW',
+      title: '第 3 戰區：資訊科技與相關法律（課本 p.220–237）',
+      badge: '最高刑事審判庭',
+      accent: 'from-rose-500/25 via-slate-900/90 to-purple-950/40 border-rose-400/50',
     },
     FINAL: {
-      title: '終局章：期末跨章節總驗收 Boss 戰（L01 × L02 × L03）',
-      badge: '最高防衛指令',
-      accent: 'from-emerald-500/25 to-cyan-900/25 border-emerald-400/50',
+      actCode: 'FINAL OPERATION // BOSS RAID',
+      title: '終局戰區：資安全面防衛總驗收（L01 × L02 × L03 三連戰）',
+      badge: '特勤最高防衛指令',
+      accent: 'from-emerald-500/30 via-slate-900/90 to-cyan-950/50 border-emerald-400/60',
     },
   };
 
   return (
-    <div className="min-h-screen p-4 md:p-6 max-w-7xl mx-auto space-y-6">
-      {/* Top Command HUD */}
+    <div className="min-h-screen p-3 sm:p-5 md:p-6 max-w-7xl mx-auto space-y-5">
+      {/* 1. RPG / Tactical Game Player Profile Top HUD */}
       <header
         data-augmented-ui="tl-clip br-clip border"
-        className="cyber-panel p-4 md:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        className="cyber-panel p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4"
       >
+        {/* Left: Agent Avatar + LV + EXP Bar */}
         <div className="flex items-center gap-3.5">
-          <div className="p-3 rounded-2xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-300">
-            <Shield className="w-7 h-7" />
+          <div className="relative w-14 h-14 rounded-2xl border-2 border-cyan-400 bg-slate-950 overflow-hidden shrink-0 shadow-[0_0_16px_rgba(34,211,238,0.35)]">
+            <img src={agentAvatarUri} alt={profile.studentName} className="w-full h-full object-cover" />
+            <span className="absolute bottom-0 inset-x-0 bg-cyan-500 text-slate-950 text-[10px] font-mono font-black text-center">
+              LV.{playerLevel}
+            </span>
           </div>
-          <div>
+
+          <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-lg md:text-xl font-black text-white">
-                《資安特勤局：數位秩序防衛戰》
+              <span className="text-base md:text-lg font-black text-white tracking-wide">
+                {profile.studentName}
               </span>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                  syncMode === 'CLOUD'
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                    : 'bg-amber-500/20 text-amber-300 border-amber-400/40'
-                }`}
-              >
-                {syncMode === 'CLOUD' ? '🟢 雲端試算表同步中' : '🟡 本機展示／離線快取'}
+              <span className="px-2 py-0.5 rounded bg-slate-800 border border-cyan-500/30 text-[11px] font-mono text-cyan-300">
+                {profile.classId}-{String(profile.seatNo).padStart(2, '0')}
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold">
+                {rankTitle}
               </span>
             </div>
-            <div className="text-xs md:text-sm text-slate-300 mt-0.5">
-              探員：<strong className="text-cyan-300">{profile.classId} 班 {profile.seatNo} 號 {profile.studentName}</strong> ｜ 官階：<span className="text-amber-300 font-bold">{rankTitle}</span>
+
+            {/* EXP Progress Bar + Star / Score Counters */}
+            <div className="flex items-center gap-3 flex-wrap text-xs">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-cyan-300 font-bold">
+                  主線 {completedMain.length}/20
+                </span>
+                <div className="w-28 sm:w-36 h-2 rounded-full bg-slate-800 overflow-hidden border border-slate-700">
+                  <div
+                    style={{ width: `${(completedMain.length / 20) * 100}%` }}
+                    className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all"
+                  />
+                </div>
+              </div>
+              <span className="text-amber-300 font-bold flex items-center gap-1">
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                {totalStars} / 78
+              </span>
+              <span className="text-emerald-300 font-bold">平均 {mainAvg} PT</span>
+              <span className="text-purple-300 font-bold flex items-center gap-1">
+                <Trophy className="w-3.5 h-3.5" />
+                榮譽 +{sideBonus}
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Action Buttons */}
+        {/* Right: Game System Toolbar */}
         <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-bold border ${
+              syncMode === 'CLOUD'
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40'
+                : 'bg-amber-500/15 text-amber-300 border-amber-400/40'
+            }`}
+          >
+            {syncMode === 'CLOUD' ? '🟢 CLOUD ONLINE' : '🟡 LOCAL DEMO'}
+          </span>
+
           <button
             type="button"
             onClick={() => {
               soundEngine.playSfx('switch');
               onToggleFreePlay();
             }}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
               config.freePlayDemo
-                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
                 : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400/50'
             }`}
-            title="切換是否免依序解鎖直接體驗任一關卡"
           >
             <Unlock className="w-3.5 h-3.5" />
-            {config.freePlayDemo ? '自由跳關預覽：開啟' : '自由跳關預覽：關閉'}
+            {config.freePlayDemo ? '全關卡解鎖：ON' : '全關卡解鎖：OFF'}
           </button>
 
           <button
@@ -198,10 +264,10 @@ export const MissionHub: React.FC<MissionHubProps> = ({
               soundEngine.playSfx('open');
               onOpenHandbook('ethics');
             }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-bold cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-bold cursor-pointer"
           >
             <BookOpen className="w-4 h-4" />
-            📘 特勤法規小本本
+            📘 法典圖鑑
           </button>
 
           <button
@@ -219,7 +285,7 @@ export const MissionHub: React.FC<MissionHubProps> = ({
               onOpenSettings();
             }}
             className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer"
-            title="教師設定"
+            title="教官設定"
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -230,61 +296,60 @@ export const MissionHub: React.FC<MissionHubProps> = ({
               soundEngine.playSfx('click');
               onLogout();
             }}
-            className="flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 hover:bg-rose-950/70 border border-slate-700 hover:border-rose-500/50 text-xs font-bold text-slate-300 hover:text-rose-200 cursor-pointer"
+            className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-rose-950/80 border border-slate-700 hover:border-rose-500/50 text-xs font-bold text-slate-300 hover:text-rose-200 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
-            切換帳號
+            標題畫面
           </button>
         </div>
       </header>
 
-      {/* Score & Progress Summary Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-2xl bg-slate-900/90 border border-cyan-500/30">
-          <div className="text-xs text-slate-400">必學主線完成進度</div>
-          <div className="text-2xl font-black text-white mt-1">
-            {completedMain.length} <span className="text-sm font-normal text-slate-400">/ 20 關</span>
-          </div>
-          <div className="w-full h-1.5 bg-slate-800 rounded-full mt-2 overflow-hidden">
-            <div
-              style={{ width: `${(completedMain.length / 20) * 100}%` }}
-              className="h-full bg-cyan-400 transition-all"
-            />
-          </div>
-        </div>
+      {/* 2. NEXT OPERATION HERO LAUNCHPAD (Tactical Briefing Deck) */}
+      {nextRecommendedMission && (
+        <section
+          data-augmented-ui="tl-clip tr-clip br-clip bl-clip border"
+          className="cyber-panel p-5 relative overflow-hidden bg-gradient-to-r from-cyan-950/60 via-slate-900/95 to-indigo-950/60"
+        >
+          <div className="flex flex-col md:flex-row items-center justify-between gap-5">
+            <div className="flex items-center gap-4">
+              <div className="hidden sm:block">
+                <CharacterPortrait
+                  characterId="commander_lin"
+                  expression="confident"
+                  size="md"
+                />
+              </div>
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[11px] font-mono font-black tracking-wider">
+                  <Flame className="w-3.5 h-3.5" />
+                  PRIORITY OPERATION // 當前優先出擊指令
+                </div>
+                <h2 className="text-xl md:text-2xl font-black text-white">
+                  {nextRecommendedMission.id}《{nextRecommendedMission.title}》
+                </h2>
+                <p className="text-xs md:text-sm text-cyan-100/85 max-w-2xl">
+                  {nextRecommendedMission.subtitle}（{nextRecommendedMission.bookPages}）
+                </p>
+              </div>
+            </div>
 
-        <div className="p-4 rounded-2xl bg-slate-900/90 border border-emerald-500/30">
-          <div className="text-xs text-slate-400">主線總平均（滿分 100）</div>
-          <div className="text-2xl font-black text-emerald-300 mt-1">
-            {mainAvg} <span className="text-sm font-normal text-slate-400">分</span>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playObjectionSting();
+                onSelectMission(nextRecommendedMission);
+              }}
+              data-augmented-ui="tl-clip br-clip border"
+              className="game-btn-primary px-7 py-3.5 text-white font-black text-sm md:text-base tracking-wider flex items-center gap-2.5 shrink-0 cursor-pointer transform hover:scale-105 transition"
+            >
+              <Crosshair className="w-5 h-5 text-amber-300" />
+              立即出擊 DEPLOY ➔
+            </button>
           </div>
-          <div className="text-[11px] text-slate-400 mt-1.5">重複闖關自動保留最高分</div>
-        </div>
+        </section>
+      )}
 
-        <div className="p-4 rounded-2xl bg-slate-900/90 border border-amber-500/35">
-          <div className="text-xs text-amber-300/90 flex items-center gap-1">
-            <Sparkles className="w-3.5 h-3.5" />
-            選修進階支線完成數
-          </div>
-          <div className="text-2xl font-black text-amber-300 mt-1">
-            {completedSide.length} <span className="text-sm font-normal text-slate-400">/ 6 關</span>
-          </div>
-          <div className="text-[11px] text-amber-200/70 mt-1.5">未完成支線絕不阻擋主線推進</div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-slate-900/90 border border-purple-500/35">
-          <div className="text-xs text-purple-300 flex items-center gap-1">
-            <Trophy className="w-3.5 h-3.5" />
-            支線榮譽加分累計
-          </div>
-          <div className="text-2xl font-black text-purple-300 mt-1">
-            +{sideBonus} <span className="text-sm font-normal text-slate-400">榮譽分</span>
-          </div>
-          <div className="text-[11px] text-slate-400 mt-1.5">獨立寫入成績總表支線加分欄</div>
-        </div>
-      </section>
-
-      {/* Chapter Filter Tabs */}
+      {/* 3. Sector Selector Tabs */}
       <nav className="flex flex-wrap gap-2">
         {CHAPTER_TABS.map((tab) => {
           const active = chapterFilter === tab.id;
@@ -296,20 +361,23 @@ export const MissionHub: React.FC<MissionHubProps> = ({
                 soundEngine.playSfx('switch');
                 setChapterFilter(tab.id);
               }}
-              className={`px-4 py-2 rounded-xl text-xs md:text-sm font-bold border transition cursor-pointer ${
+              className={`px-4 py-2 rounded-xl text-xs md:text-sm font-black border transition cursor-pointer flex items-center gap-2 ${
                 active
-                  ? 'bg-cyan-500 text-slate-950 border-cyan-300 shadow-lg shadow-cyan-500/20'
-                  : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:border-slate-600'
+                  ? 'bg-gradient-to-r from-cyan-400 to-sky-400 text-slate-950 border-white shadow-[0_0_20px_rgba(34,211,238,0.35)]'
+                  : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:border-cyan-500/50'
               }`}
             >
-              {tab.label}
+              <span className={`font-mono text-[10px] ${active ? 'text-slate-900' : 'text-cyan-400'}`}>
+                [{tab.code}]
+              </span>
+              <span>{tab.label}</span>
             </button>
           );
         })}
       </nav>
 
-      {/* Mission Timeline Sections */}
-      <div className="space-y-8">
+      {/* 4. Tactical Sector Stage Cards */}
+      <div className="space-y-8 pb-8">
         {visibleChapters.map((chId) => {
           const chMains = mainMissions.filter((m) => m.chapter === chId);
           const chSides = sideMissions.filter((m) => m.chapter === chId);
@@ -320,35 +388,64 @@ export const MissionHub: React.FC<MissionHubProps> = ({
               <div
                 className={`p-4 rounded-2xl bg-gradient-to-r ${meta.accent} border flex flex-col md:flex-row md:items-center justify-between gap-2`}
               >
-                <h2 className="text-base md:text-lg font-extrabold text-white">{meta.title}</h2>
-                <span className="px-3 py-1 rounded-full bg-slate-950/80 text-cyan-300 text-xs font-bold border border-cyan-500/30 self-start md:self-auto">
+                <div>
+                  <div className="text-[11px] font-mono font-bold tracking-widest text-cyan-300">
+                    {meta.actCode}
+                  </div>
+                  <h2 className="text-base md:text-lg font-black text-white">{meta.title}</h2>
+                </div>
+                <span className="px-3 py-1 rounded-lg bg-slate-950/85 text-amber-300 text-xs font-mono font-bold border border-amber-400/40 self-start md:self-auto">
                   {meta.badge}
                 </span>
               </div>
 
-              {/* Main Quests Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {/* Main Mission Stage Nodes */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {chMains.map((m) => {
                   const rec = records[m.id];
                   const status = isMissionUnlocked(m);
+                  const isCurrentTarget = nextRecommendedMission?.id === m.id && !rec;
+
                   return (
                     <div
                       key={m.id}
                       data-augmented-ui="tl-clip br-clip border"
-                      className={`cyber-panel p-4 flex flex-col justify-between transition ${
-                        status.unlocked ? 'hover:translate-y-[-2px]' : 'opacity-65'
-                      }`}
+                      className={`cyber-panel p-4 flex flex-col justify-between relative transition ${
+                        status.unlocked
+                          ? 'hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(34,211,238,0.18)]'
+                          : 'opacity-60 grayscale-[35%]'
+                      } ${isCurrentTarget ? 'ring-2 ring-amber-400/80' : ''}`}
                     >
+                      {rec && (
+                        <div className="absolute top-3 right-3 px-2 py-0.5 rounded border border-emerald-400/70 bg-emerald-950/90 text-emerald-300 font-mono text-[10px] font-black tracking-wider rotate-3">
+                          ✓ CLEAR
+                        </div>
+                      )}
+                      {isCurrentTarget && (
+                        <div className="absolute top-3 right-3 px-2 py-0.5 rounded border border-amber-400 bg-amber-500 text-slate-950 font-mono text-[10px] font-black animate-pulse">
+                          TARGET
+                        </div>
+                      )}
+
                       <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="px-2.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-mono text-xs font-black">
-                            {m.id} ｜ {m.sectionCode}
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-mono text-xs font-black">
+                            STAGE {m.id}
                           </span>
-                          <span className="text-[11px] text-slate-400">{m.bookPages}</span>
+                          <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
+                            {m.panelMode === 'SCRATCH_LAB' ? (
+                              <Cpu className="w-3.5 h-3.5 text-cyan-400" />
+                            ) : (
+                              <Gavel className="w-3.5 h-3.5 text-amber-400" />
+                            )}
+                            {m.bookPages}
+                          </span>
                         </div>
 
-                        <h3 className="text-base font-extrabold text-white mt-2">{m.title}</h3>
-                        <p className="text-xs text-slate-300 mt-1 line-clamp-2">{m.subtitle}</p>
+                        <h3 className="text-base font-black text-white mt-2.5">{m.title}</h3>
+                        <p className="text-xs text-slate-300 mt-1 line-clamp-2 leading-relaxed">
+                          {m.subtitle}
+                        </p>
                       </div>
 
                       <div className="mt-4 pt-3 border-t border-slate-800/90 flex items-center justify-between">
@@ -364,12 +461,14 @@ export const MissionHub: React.FC<MissionHubProps> = ({
                                 />
                               ))}
                             </div>
-                            <span className="text-xs font-extrabold text-emerald-300">
-                              {rec.score} 分
+                            <span className="text-xs font-mono font-black text-emerald-300">
+                              {rec.score} PT
                             </span>
                           </div>
                         ) : (
-                          <span className="text-xs text-slate-500">尚未執勤</span>
+                          <span className="text-[11px] font-mono text-slate-500">
+                            EST. 10 MIN
+                          </span>
                         )}
 
                         {status.unlocked ? (
@@ -379,13 +478,17 @@ export const MissionHub: React.FC<MissionHubProps> = ({
                               soundEngine.playSfx('confirm');
                               onSelectMission(m);
                             }}
-                            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs shadow cursor-pointer"
+                            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-black text-xs shadow cursor-pointer transition ${
+                              rec
+                                ? 'bg-slate-800 hover:bg-cyan-500 text-cyan-200 hover:text-slate-950 border border-cyan-500/40'
+                                : 'bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950'
+                            }`}
                           >
                             <Play className="w-3.5 h-3.5 fill-current" />
-                            {rec ? '再次挑戰' : '啟動任務'}
+                            {rec ? 'REPLAY' : 'DEPLOY'}
                           </button>
                         ) : (
-                          <span className="flex items-center gap-1 text-[11px] text-slate-400 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800">
+                          <span className="flex items-center gap-1 text-[11px] text-slate-400 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
                             <Lock className="w-3.5 h-3.5 text-slate-500" />
                             {status.reason}
                           </span>
@@ -396,12 +499,12 @@ export const MissionHub: React.FC<MissionHubProps> = ({
                 })}
               </div>
 
-              {/* Gold Side Quests Branch */}
+              {/* Gold EX-STAGE Side Quests */}
               {chSides.length > 0 && (
-                <div className="pl-3 md:pl-6 border-l-4 border-amber-400/60 space-y-2.5 pt-1">
-                  <div className="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
+                <div className="pl-3 md:pl-6 border-l-4 border-amber-400/70 space-y-2.5 pt-1">
+                  <div className="text-xs font-black text-amber-300 flex items-center gap-1.5 font-mono">
                     <Sparkles className="w-4 h-4" />
-                    ⭐ 本章進階支線分支（選修榮譽加分・未完成絕不影響主線推進）
+                    ★ EX-STAGE BONUS OPERATIONS // 進階榮譽支線（選修加分・不阻擋主線）
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                     {chSides.map((s) => {
@@ -412,28 +515,30 @@ export const MissionHub: React.FC<MissionHubProps> = ({
                           key={s.id}
                           data-augmented-ui="tl-clip br-clip border"
                           className={`cyber-panel-gold p-4 flex flex-col justify-between ${
-                            status.unlocked ? '' : 'opacity-65'
+                            status.unlocked ? 'hover:-translate-y-0.5 transition' : 'opacity-60'
                           }`}
                         >
                           <div>
                             <div className="flex items-center justify-between gap-2">
                               <span className="px-2.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/60 text-amber-200 font-mono text-xs font-black">
-                                ⭐ {s.id} 進階支線
+                                ★ EX-{s.id}
                               </span>
-                              <span className="text-[11px] text-amber-200/80">{s.bookPages}</span>
+                              <span className="text-[11px] font-mono text-amber-200/80">
+                                {s.bookPages}
+                              </span>
                             </div>
-                            <h3 className="text-base font-extrabold text-white mt-2">{s.title}</h3>
+                            <h3 className="text-base font-black text-white mt-2">{s.title}</h3>
                             <p className="text-xs text-amber-100/80 mt-1">{s.subtitle}</p>
                           </div>
 
-                          <div className="mt-4 pt-3 border-t border-amber-500/20 flex items-center justify-between">
+                          <div className="mt-4 pt-3 border-t border-amber-500/25 flex items-center justify-between">
                             {rec ? (
-                              <span className="text-xs font-extrabold text-amber-300">
-                                ★ {rec.stars} 星 ｜ 最高 {rec.score} 分
+                              <span className="text-xs font-mono font-black text-amber-300">
+                                ★ {rec.stars}/3 ｜ BEST {rec.score} PT
                               </span>
                             ) : (
-                              <span className="text-xs text-amber-200/60">
-                                建議解鎖點：{s.unlockAfterMainId} 後
+                              <span className="text-[11px] font-mono text-amber-200/70">
+                                UNLOCKS AFTER {s.unlockAfterMainId}
                               </span>
                             )}
 
@@ -444,13 +549,13 @@ export const MissionHub: React.FC<MissionHubProps> = ({
                                   soundEngine.playSfx('confirm');
                                   onSelectMission(s);
                                 }}
-                                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow cursor-pointer"
+                                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow cursor-pointer"
                               >
                                 <Play className="w-3.5 h-3.5 fill-current" />
-                                {rec ? '刷新紀錄' : '榮譽挑戰'}
+                                {rec ? 'REPLAY' : 'CHALLENGE'}
                               </button>
                             ) : (
-                              <span className="flex items-center gap-1 text-[11px] text-amber-200/70 bg-black/40 px-2.5 py-1 rounded-lg border border-amber-500/30">
+                              <span className="flex items-center gap-1 text-[11px] text-amber-200/70 bg-black/45 px-2.5 py-1 rounded-lg border border-amber-500/30">
                                 <Lock className="w-3.5 h-3.5" />
                                 {status.reason}
                               </span>

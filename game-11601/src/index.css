@@ -9,13 +9,99 @@ body {
   margin: 0;
   min-height: 100vh;
   font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, -apple-system, sans-serif;
-  background-color: #060c18;
+  background-color: #040812;
   background-image:
-    radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.12), transparent 35%),
-    radial-gradient(circle at 85% 20%, rgba(245, 158, 11, 0.09), transparent 35%),
-    linear-gradient(rgba(14, 165, 233, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(14, 165, 233, 0.05) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    radial-gradient(circle at 20% 18%, rgba(6, 182, 212, 0.16), transparent 38%),
+    radial-gradient(circle at 82% 22%, rgba(244, 63, 94, 0.12), transparent 36%),
+    radial-gradient(circle at 50% 90%, rgba(245, 158, 11, 0.1), transparent 42%),
+    linear-gradient(rgba(14, 165, 233, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(14, 165, 233, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+}
+
+/* 3D Perspective Cyber Grid Floor for Game Title Screen */
+.cyber-grid-floor {
+  position: absolute;
+  inset-inline: -20%;
+  bottom: -18%;
+  height: 58%;
+  background-image:
+    linear-gradient(to right, rgba(34, 211, 238, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 211, 238, 0.22) 1px, transparent 1px);
+  background-size: 56px 56px;
+  transform: perspective(460px) rotateX(68deg);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 10%, transparent 92%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 10%, transparent 92%);
+  animation: gridMove 10s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes gridMove {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 0 56px;
+  }
+}
+
+@keyframes radarSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-radar-slow {
+  animation: radarSpin 24s linear infinite;
+}
+
+.animate-radar-reverse {
+  animation: radarSpin 34s linear infinite reverse;
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.2s ease-in-out infinite;
+}
+
+.game-title-glow {
+  text-shadow:
+    0 0 18px rgba(34, 211, 238, 0.55),
+    0 0 42px rgba(14, 165, 233, 0.35),
+    0 4px 0 rgba(2, 6, 23, 0.95);
+}
+
+.game-btn-primary {
+  --aug-tl: 14px;
+  --aug-br: 14px;
+  --aug-border-all: 2px;
+  --aug-border-bg: linear-gradient(90deg, #67e8f9, #fbbf24, #38bdf8);
+  background: linear-gradient(90deg, rgba(6, 182, 212, 0.95) 0%, rgba(37, 99, 235, 0.95) 100%);
+  box-shadow: 0 0 28px rgba(34, 211, 238, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.game-btn-primary:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 0 38px rgba(34, 211, 238, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.game-btn-secondary {
+  --aug-tl: 10px;
+  --aug-br: 10px;
+  --aug-border-all: 1.5px;
+  --aug-border-bg: linear-gradient(135deg, rgba(251, 191, 36, 0.75), rgba(34, 211, 238, 0.45));
+  background: linear-gradient(180deg, rgba(15, 28, 54, 0.92) 0%, rgba(9, 17, 34, 0.96) 100%);
 }
 
 /* Augmented-UI Cyber Bureau Panel Presets */
@@ -23,7 +109,7 @@ body {
   --aug-tl: 14px;
   --aug-br: 14px;
   --aug-border-all: 1.5px;
-  --aug-border-bg: linear-gradient(135deg, rgba(34, 211, 238, 0.55), rgba(59, 130, 246, 0.25), rgba(245, 158, 11, 0.4));
+  --aug-border-bg: linear-gradient(135deg, rgba(34, 211, 238, 0.6), rgba(59, 130, 246, 0.28), rgba(245, 158, 11, 0.45));
   --aug-inlay-all: 0px;
   background: linear-gradient(180deg, rgba(12, 23, 44, 0.94) 0%, rgba(8, 15, 30, 0.97) 100%);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -33,8 +119,8 @@ body {
   --aug-tl: 12px;
   --aug-br: 12px;
   --aug-border-all: 1.5px;
-  --aug-border-bg: linear-gradient(135deg, rgba(251, 191, 36, 0.8), rgba(245, 158, 11, 0.35));
-  background: linear-gradient(180deg, rgba(34, 25, 12, 0.92) 0%, rgba(18, 14, 10, 0.96) 100%);
+  --aug-border-bg: linear-gradient(135deg, rgba(251, 191, 36, 0.85), rgba(245, 158, 11, 0.35));
+  background: linear-gradient(180deg, rgba(36, 26, 10, 0.93) 0%, rgba(18, 14, 10, 0.97) 100%);
 }
 
 .cyber-panel-crimson {
@@ -49,8 +135,8 @@ body {
 .hud-scanlines {
   background-image: repeating-linear-gradient(
     0deg,
-    rgba(255, 255, 255, 0.02) 0px,
-    rgba(255, 255, 255, 0.02) 1px,
+    rgba(255, 255, 255, 0.022) 0px,
+    rgba(255, 255, 255, 0.022) 1px,
     transparent 1px,
     transparent 3px
   );

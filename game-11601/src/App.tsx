@@ -107,6 +107,7 @@ export const App: React.FC = () => {
           loading={loadingLogin}
           errorMsg={loginError}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenHandbook={handleOpenHandbook}
           muted={muted}
           onToggleMute={handleToggleMute}
         />
