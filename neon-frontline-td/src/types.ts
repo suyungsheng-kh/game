@@ -18,6 +18,8 @@ export interface SideBox {
   wallYMax: number;
   kind: BoxEffectKind;
   value: number; // e.g. 1, 5, 25, 99, or 2 (for x2 multiply)
+  enemyBaseValue: number; // un-upgraded value used by AI in roguelike mode so player upgrades never buff AI
+  owner: Team | 0; // 1 = Yellow frontline, 2 = Blue frontline, 0 = contested
   tier: BoxTier;
   charge: number; // current charge progress (0 .. maxCharge)
   maxCharge: number; // primary wall hits required to trigger
@@ -112,6 +114,8 @@ export interface SandboxConfig {
 export interface GameSnapshot {
   mode: GameMode;
   wave: number;
+  enemyTitle: string;
+  lastStandActive: boolean;
   paused: boolean;
   speedMultiplier: 1 | 2 | 3;
   autoSweep: boolean;

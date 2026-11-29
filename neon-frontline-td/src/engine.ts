@@ -88,6 +88,8 @@ export class NeonTerritoryEngine {
   public pendingLevelUps = 0;
   public outcome: 'playing' | 'victory' | 'defeat' = 'playing';
   public acquiredCards: Record<string, number> = {};
+  public enemyTitle = '巡邏哨戒砲';
+  public lastStandActive = false;
 
   public sandbox: SandboxConfig = {
     yellowAutoAim: true,
@@ -283,6 +285,8 @@ export class NeonTerritoryEngine {
         wallYMax: s.wallMax,
         kind: 'add',
         value: val,
+        enemyBaseValue: mode === 'roguelike' ? val : val,
+        owner: i < 2 ? 2 : 1,
         tier: tierForBox('add', val),
         charge: 0,
         maxCharge: maxChargeForBox('add', val),
@@ -311,6 +315,8 @@ export class NeonTerritoryEngine {
         wallYMax: s.wallMax,
         kind: 'add',
         value: val,
+        enemyBaseValue: mode === 'roguelike' ? Math.min(4, val) : val,
+        owner: i < 2 ? 2 : 1,
         tier: tierForBox('add', val),
         charge: preCharge,
         maxCharge: maxChargeForBox('add', val),
@@ -412,9 +418,17 @@ export class NeonTerritoryEngine {
       }
     }
 
-    // Scale enemy AI cannon progressively according to wave & mode
-    const waveScale = 1 + (wave - 1) * 0.35;
-    this.enemyBurstTimer = Math.max(5.5, 9.5 - wave * 0.5);
+    // Build distinct enemy wave archetype with smooth progression (no difficulty cliff!)
+    const arch = this.buildEnemyArchetype(mode, wave);
+    // Adaptive difficulty: enemy scales with player's accumulated roguelike level so late waves stay tense
+    if (mode === 'roguelike') {
+      const lvBonus = Math.max(0, this.level - 1);
+      arch.fireRate *= 1 + lvBonus * 0.035;
+      arch.multishot = Math.min(12, arch.multishot + Math.floor(lvBonus / 5));
+      arch.coreHp = Math.round(arch.coreHp * (1 + lvBonus * 0.05));
+    }
+    this.enemyTitle = arch.title;
+    this.enemyBurstTimer = arch.burstInterval;
     this.enemy = {
       team: 2,
       x: TOP_CANNON_X,
@@ -423,25 +437,119 @@ export class NeonTerritoryEngine {
       sweepDir: 1,
       fireCooldown: 0.1,
       overdriveCooldown: 0,
-      bonusAmmoQueue: wave > 1 ? 8 * wave : 6,
+      bonusAmmoQueue: wave > 1 ? 6 + wave * 3 : 4,
       recoil: 0,
-      coreHp: Math.round(100 * waveScale),
-      maxCoreHp: Math.round(100 * waveScale),
-      fireRate: (mode === 'classic' ? 4.1 : 3.55) * Math.min(2.8, 1 + (wave - 1) * 0.22),
-      multishot: Math.min(9, 2 + Math.floor((wave - 1) * 0.7)),
-      bulletSpeed: Math.min(560, 390 + (wave - 1) * 16),
-      maxBounces: Math.min(9, 5 + Math.floor((wave - 1) / 2)),
-      pierce: 1 + Math.floor((wave - 1) / 3),
-      splashRadius: wave >= 5 ? 1 : 0,
-      chargePower: 1 + (wave - 1) * 0.15,
-      sideTurrets: wave >= 4 ? 1 : 0,
+      coreHp: arch.coreHp,
+      maxCoreHp: arch.coreHp,
+      fireRate: arch.fireRate,
+      multishot: arch.multishot,
+      bulletSpeed: arch.bulletSpeed,
+      maxBounces: arch.maxBounces,
+      pierce: arch.pierce,
+      splashRadius: 0,
+      chargePower: 1 + (wave - 1) * 0.1,
+      sideTurrets: arch.sideTurrets,
     };
+
+    // Scale enemy base wall values gently with wave without touching player's upgrades
+    if (mode === 'roguelike') {
+      for (const b of this.boxes) {
+        b.enemyBaseValue = Math.min(18, (b.side === 'right' ? 3 : 1) + Math.floor(wave * 0.8));
+      }
+    }
 
     if (mode === 'sandbox') {
       this.syncSandboxStats();
     }
 
     this.resetTerritory(mode === 'classic' ? 'dramatic' : 'even');
+    this.updateWallOwnership();
+  }
+
+  private buildEnemyArchetype(mode: GameMode, wave: number) {
+    if (mode !== 'roguelike') {
+      return {
+        title: mode === 'classic' ? '鏡像藍核主砲' : '沙盒藍方主砲',
+        coreHp: 110,
+        fireRate: 3.9,
+        multishot: 2,
+        bulletSpeed: 395,
+        maxBounces: 5,
+        pierce: 1,
+        sideTurrets: 0,
+        burstInterval: 999,
+      };
+    }
+
+    const cycle = (wave - 1) % 5;
+    const tier = Math.floor((wave - 1) / 5);
+    const rateScale = 1 + (wave - 1) * 0.17;
+    const hpScale = 1 + (wave - 1) * 0.28;
+    const suffix = tier > 0 ? ` Mk.${tier + 1}` : '';
+
+    switch (cycle) {
+      case 0:
+        return {
+          title: `巡邏哨戒砲${suffix}`,
+          coreHp: Math.round((wave === 1 ? 52 : 85) * hpScale),
+          fireRate: (wave === 1 ? 2.95 : 3.45) * rateScale,
+          multishot: Math.min(8, 2 + tier * 2),
+          bulletSpeed: Math.min(540, 385 + wave * 12),
+          maxBounces: 5 + Math.min(3, tier),
+          pierce: 1 + Math.min(2, tier),
+          sideTurrets: tier >= 1 ? 1 : 0,
+          burstInterval: 9.5,
+        };
+      case 1:
+        return {
+          title: `高速連射砲${suffix}`,
+          coreHp: Math.round(95 * hpScale),
+          fireRate: 4.35 * rateScale,
+          multishot: Math.min(8, 2 + tier * 2),
+          bulletSpeed: Math.min(550, 410 + wave * 12),
+          maxBounces: 5 + Math.min(3, tier),
+          pierce: 1 + Math.min(2, tier),
+          sideTurrets: tier >= 1 ? 1 : 0,
+          burstInterval: 8.5,
+        };
+      case 2:
+        return {
+          title: `扇形壓制砲${suffix}`,
+          coreHp: Math.round(120 * hpScale),
+          fireRate: 3.35 * rateScale,
+          multishot: Math.min(9, 4 + tier * 2),
+          bulletSpeed: Math.min(540, 395 + wave * 12),
+          maxBounces: 5 + Math.min(3, tier),
+          pierce: 1 + Math.min(2, tier),
+          sideTurrets: tier >= 1 ? 1 : 0,
+          burstInterval: 8.0,
+        };
+      case 3:
+        return {
+          title: `雙翼刷牆砲${suffix}`,
+          coreHp: Math.round(140 * hpScale),
+          fireRate: 3.75 * rateScale,
+          multishot: Math.min(9, 3 + tier * 2),
+          bulletSpeed: Math.min(545, 405 + wave * 12),
+          maxBounces: 6 + Math.min(3, tier),
+          pierce: 1 + Math.min(2, tier + 1),
+          sideTurrets: 1,
+          burstInterval: 7.2,
+        };
+      case 4:
+      default:
+        return {
+          title: `重裝殲滅首領${suffix}`,
+          coreHp: Math.round(190 * hpScale),
+          fireRate: 4.1 * rateScale,
+          multishot: Math.min(10, 5 + tier * 2),
+          bulletSpeed: Math.min(560, 415 + wave * 12),
+          maxBounces: 6 + Math.min(3, tier),
+          pierce: 2 + Math.min(2, tier),
+          sideTurrets: 1,
+          burstInterval: 6.2,
+        };
+    }
   }
 
   public syncSandboxStats() {
@@ -476,6 +584,7 @@ export class NeonTerritoryEngine {
     if (!b) return;
     b.kind = kind;
     b.value = value;
+    b.enemyBaseValue = value;
     b.tier = tierForBox(kind, value);
     b.maxCharge = maxChargeForBox(kind, value);
     b.maxCooldown = cooldownForBox(kind, value);
@@ -519,6 +628,11 @@ export class NeonTerritoryEngine {
   }
 
   private stepSingle(dt: number) {
+    const yellowPct = (this.yellowCells / Math.max(1, this.totalArenaCells)) * 100;
+    const bluePct = 100 - yellowPct;
+    this.lastStandActive = yellowPct < 28;
+
+    this.updateWallOwnership();
     this.updateCannonAimAndFire(this.player, dt, true);
     this.updateCannonAimAndFire(this.enemy, dt, false);
 
@@ -526,14 +640,48 @@ export class NeonTerritoryEngine {
     if (this.mode === 'roguelike' && this.wave >= 2) {
       this.enemyBurstTimer -= dt;
       if (this.enemyBurstTimer <= 0) {
-        this.enemyBurstTimer = Math.max(5.5, 9.5 - this.wave * 0.45);
-        this.enemy.bonusAmmoQueue = Math.min(200, this.enemy.bonusAmmoQueue + 8 + this.wave * 5);
+        this.enemyBurstTimer = Math.max(6.0, 10.0 - this.wave * 0.35);
+        this.enemy.bonusAmmoQueue = Math.min(160, this.enemy.bonusAmmoQueue + 6 + this.wave * 3);
       }
+    }
+
+    // Frontline siege pressure when surrounding enemy base (>= 72% territory)
+    if (yellowPct >= 72) {
+      this.enemy.coreHp = Math.max(0, this.enemy.coreHp - 5.5 * dt);
+    } else if (bluePct >= 72) {
+      this.player.coreHp = Math.max(0, this.player.coreHp - 4.0 * dt);
     }
 
     this.updateBullets(dt);
     this.updateEffects(dt);
     this.checkOutcome();
+  }
+
+  private updateWallOwnership() {
+    for (const box of this.boxes) {
+      const gyStart = Math.max(0, Math.floor(box.wallYMin / CELL_SIZE));
+      const gyEnd = Math.min(GRID_H - 1, Math.floor((box.wallYMax - 1) / CELL_SIZE));
+      const gxStart =
+        box.side === 'left'
+          ? Math.floor(X_LEFT / CELL_SIZE)
+          : Math.floor(X_RIGHT / CELL_SIZE) - 3;
+
+      let yCount = 0;
+      let total = 0;
+      for (let gy = gyStart; gy <= gyEnd; gy++) {
+        for (let gx = gxStart; gx < gxStart + 3; gx++) {
+          const owner = this.grid[gy * GRID_W + gx];
+          if (owner !== 0) {
+            total++;
+            if (owner === 1) yCount++;
+          }
+        }
+      }
+      const ratio = total > 0 ? yCount / total : 0.5;
+      if (ratio >= 0.58) box.owner = 1;
+      else if (ratio <= 0.42) box.owner = 2;
+      else box.owner = 0;
+    }
   }
 
   private updateCannonAimAndFire(c: CannonState, dt: number, isPlayer: boolean) {
@@ -564,10 +712,12 @@ export class NeonTerritoryEngine {
 
     c.recoil = Math.max(0, c.recoil - dt * 6);
 
-    // Normal volley firing
+    // Normal volley firing (with Comeback Overdrive +45% fire rate when territory < 28%)
+    const effectiveFireRate =
+      isPlayer && this.lastStandActive ? c.fireRate * 1.45 : c.fireRate;
     c.fireCooldown -= dt;
     if (c.fireCooldown <= 0) {
-      c.fireCooldown = 1 / Math.max(0.5, c.fireRate);
+      c.fireCooldown = 1 / Math.max(0.5, effectiveFireRate);
       this.fireVolley(c, c.multishot, false, 0.34);
 
       // Optional auxiliary side wall-farming turrets!
@@ -616,6 +766,7 @@ export class NeonTerritoryEngine {
     const muzzleDist = CANNON_BASE_R + 14;
     const bx = c.x + Math.cos(angle) * muzzleDist;
     const by = c.y + Math.sin(angle) * muzzleDist;
+    const extraPierce = c.team === 1 && this.lastStandActive && !isBonus ? 1 : 0;
     this.bullets.push({
       x: bx,
       y: by,
@@ -623,7 +774,7 @@ export class NeonTerritoryEngine {
       vy: Math.sin(angle) * c.bulletSpeed,
       team: c.team,
       bouncesLeft: c.maxBounces,
-      pierceLeft: c.pierce,
+      pierceLeft: c.pierce + extraPierce,
       splashRadius: c.splashRadius,
       speed: c.bulletSpeed,
       isBonus,
@@ -652,9 +803,10 @@ export class NeonTerritoryEngine {
         // 2. Check enemy cannon core hit!
         const targetCannon = b.team === 1 ? this.enemy : this.player;
         const distToCore = Math.hypot(b.x - targetCannon.x, b.y - targetCannon.y);
-        if (distToCore <= CANNON_BASE_R + 4) {
-          targetCannon.coreHp = Math.max(0, targetCannon.coreHp - 1.25);
-          this.spawnSparks(b.x, b.y, b.team === 1 ? '#fde047' : '#38bdf8', 5);
+        if (distToCore <= CANNON_BASE_R + 10) {
+          const coreDmg = b.team === 1 ? 3.2 : 2.2;
+          targetCannon.coreHp = Math.max(0, targetCannon.coreHp - coreDmg);
+          this.spawnSparks(b.x, b.y, b.team === 1 ? '#fde047' : '#38bdf8', 6);
           alive = false;
           break;
         }
@@ -822,6 +974,12 @@ export class NeonTerritoryEngine {
       const box = this.boxes[i];
       if (box.side !== side) continue;
       if (y >= box.wallYMin && y <= box.wallYMax) {
+        // Frontline Territory Ownership check: must control or contest this wall segment!
+        if ((team === 1 && box.owner === 2) || (team === 2 && box.owner === 1)) {
+          this.spawnSparks(wallX, y, '#64748b', 1);
+          break;
+        }
+
         if (box.cooldown > 0) {
           this.spawnSparks(wallX, y, '#94a3b8', 1);
           break;
@@ -858,8 +1016,12 @@ export class NeonTerritoryEngine {
           box.cooldown = box.maxCooldown;
           box.triggerPulse = 1.0;
 
+          // Player gets full upgraded box value; in Roguelike mode Enemy uses un-upgraded enemyBaseValue!
           let added = 0;
-          if (box.kind === 'multiply') {
+          if (team === 2 && this.mode === 'roguelike') {
+            added = box.enemyBaseValue;
+            cannon.bonusAmmoQueue = Math.min(queueCap, cannon.bonusAmmoQueue + added);
+          } else if (box.kind === 'multiply') {
             added = Math.max(20, cannon.bonusAmmoQueue * (box.value - 1) + 20);
             cannon.bonusAmmoQueue = Math.min(queueCap, cannon.bonusAmmoQueue + added);
           } else {
@@ -871,11 +1033,18 @@ export class NeonTerritoryEngine {
             sound.playBoxTrigger(added);
           }
 
+          const popupLabel =
+            team === 2 && this.mode === 'roguelike'
+              ? `+${added}`
+              : box.kind === 'multiply'
+              ? `×${box.value} 超載!`
+              : `+${box.value}!`;
+
           this.floatingTexts.push({
             x: box.x + box.width * 0.5,
             y: box.y + box.height * 0.4,
             vy: -48,
-            text: box.kind === 'multiply' ? `×${box.value} 超載!` : `+${box.value}!`,
+            text: popupLabel,
             color:
               team === 1
                 ? box.tier === 'purple'
@@ -993,10 +1162,10 @@ export class NeonTerritoryEngine {
     const yellowPct = (this.yellowCells / Math.max(1, this.totalArenaCells)) * 100;
     const bluePct = 100 - yellowPct;
 
-    if (this.enemy.coreHp <= 0 || yellowPct >= 95) {
+    if (this.enemy.coreHp <= 0 || yellowPct >= 85) {
       this.outcome = 'victory';
       sound.playVictory();
-    } else if (this.player.coreHp <= 0 || bluePct >= 95) {
+    } else if (this.player.coreHp <= 0 || bluePct >= 85) {
       this.outcome = 'defeat';
     }
   }
@@ -1006,6 +1175,8 @@ export class NeonTerritoryEngine {
     return {
       mode: this.mode,
       wave: this.wave,
+      enemyTitle: this.enemyTitle,
+      lastStandActive: this.lastStandActive,
       paused: this.paused,
       speedMultiplier: this.speedMultiplier,
       autoSweep: this.autoSweep,
@@ -1239,9 +1410,20 @@ export class NeonTerritoryEngine {
         ctx.fillRect(b.x + 2, b.y + 2, b.width - 4, (b.height - 4) * cdRatio);
       }
 
+      // Frontline territory ownership indicator bar along the wall-facing edge
+      const stripX = b.side === 'left' ? b.x + b.width - 4 : b.x + 1;
+      ctx.fillStyle =
+        b.owner === 1 ? '#fde047' : b.owner === 2 ? '#38bdf8' : '#e2e8f0';
+      ctx.fillRect(stripX, b.y + 4, 3, b.height - 8);
+
       // Bold centered label (+1, +99, x2)
       const label = b.kind === 'multiply' ? `×${b.value}` : `+${b.value}`;
-      ctx.fillStyle = b.cooldown > 0 ? 'rgba(255,255,255,0.62)' : '#ffffff';
+      ctx.fillStyle =
+        b.cooldown > 0
+          ? 'rgba(255,255,255,0.62)'
+          : b.owner === 2 && this.mode === 'roguelike'
+          ? 'rgba(255,255,255,0.72)'
+          : '#ffffff';
       ctx.font = '800 31px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';

@@ -277,8 +277,17 @@ export default function App() {
         {/* Territory Tug-of-War Progress Bar + Wave/XP */}
         <div className="flex items-center gap-2 text-[11px] font-bold">
           {snap.mode === 'roguelike' && (
-            <span className="shrink-0 rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-amber-300">
-              WAVE {snap.wave} · Lv.{snap.level}
+            <span
+              className="shrink-0 rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-amber-300"
+              title={`當前敵方型態：${snap.enemyTitle}（核心護盾 ${snap.blueCoreHp}/${snap.blueMaxCoreHp}）`}
+            >
+              W{snap.wave} {snap.enemyTitle} · Lv.{snap.level}
+            </span>
+          )}
+
+          {snap.lastStandActive && (
+            <span className="shrink-0 animate-pulse rounded border border-rose-400/70 bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
+              🔥 背水超載 +45%
             </span>
           )}
 
