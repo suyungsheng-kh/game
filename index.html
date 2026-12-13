@@ -242,6 +242,105 @@
         transition: width 0.5s ease;
       }
 
+      /* ================= DAILY CHALLENGE & ACHIEVEMENT SHELF ================= */
+      .meta-shelf {
+        display: grid;
+        grid-template-columns: 1fr 1.45fr;
+        gap: 1.1rem;
+      }
+      .shelf-card {
+        border-radius: 1.25rem;
+        padding: 1rem 1.2rem;
+        background: rgba(11, 18, 36, 0.88);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 0.7rem;
+      }
+      .shelf-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        font-size: 0.78rem;
+        font-weight: 900;
+        color: #cbd5e1;
+      }
+      .daily-badge {
+        font-size: 0.68rem;
+        padding: 0.16rem 0.55rem;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.18);
+        border: 1px solid rgba(52, 211, 153, 0.4);
+        color: #6ee7b7;
+      }
+      .daily-title {
+        font-size: 1rem;
+        font-weight: 900;
+        color: #ffffff;
+      }
+      .daily-desc {
+        font-size: 0.8rem;
+        color: #94a3b8;
+        line-height: 1.5;
+      }
+      .daily-go {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        padding: 0.5rem 0.9rem;
+        border-radius: 0.75rem;
+        background: linear-gradient(90deg, #34d399, #0ea5e9);
+        color: #020617;
+        font-size: 0.8rem;
+        font-weight: 900;
+        text-decoration: none;
+        width: fit-content;
+        transition: filter 0.15s ease, transform 0.15s ease;
+      }
+      .daily-go:hover {
+        filter: brightness(1.1);
+        transform: translateY(-1px);
+      }
+      .trophy-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
+      .trophy-pill {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.45rem 0.55rem;
+        border-radius: 0.75rem;
+        font-size: 0.72rem;
+        font-weight: 800;
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        background: rgba(15, 23, 42, 0.75);
+        color: #64748b;
+        transition: all 0.2s ease;
+      }
+      .trophy-pill.unlocked {
+        border-color: rgba(251, 191, 36, 0.5);
+        background: linear-gradient(135deg, rgba(251, 191, 36, 0.16), rgba(245, 158, 11, 0.08));
+        color: #fef08a;
+        box-shadow: 0 0 12px rgba(251, 191, 36, 0.14);
+      }
+      .trophy-pill span.t-icon {
+        font-size: 0.95rem;
+        filter: grayscale(1) opacity(0.5);
+      }
+      .trophy-pill.unlocked span.t-icon {
+        filter: none;
+      }
+      .trophy-pill span.t-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
       /* ================= TOOLBAR ================= */
       .toolbar {
         display: flex;
@@ -562,9 +661,13 @@
       }
 
       @media (max-width: 860px) {
-        .hero-panel {
+        .hero-panel,
+        .meta-shelf {
           grid-template-columns: 1fr;
           padding: 1.3rem;
+        }
+        .trophy-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
         }
         .grid {
           grid-template-columns: 1fr;
@@ -636,7 +739,7 @@
 
           <div class="stats-grid">
             <div class="stat-tile">
-              <div class="stat-val gold" id="totalStarsStat">0 / 435</div>
+              <div class="stat-val gold" id="totalStarsStat">0 / 450</div>
               <div class="stat-name">⭐ 戰役總星數</div>
             </div>
             <div class="stat-tile">
@@ -651,7 +754,7 @@
 
           <div class="career-bar-wrap">
             <div class="career-bar-meta">
-              <span>六部曲制霸進度</span>
+              <span>六部曲制霸進度（150 關戰役 ＋ 無限波次）</span>
               <span id="overallPctText">0%</span>
             </div>
             <div class="career-bar-bg">
@@ -659,6 +762,31 @@
             </div>
           </div>
         </aside>
+      </section>
+
+      <!-- DAILY CHALLENGE & CROSS-GAME ACHIEVEMENT TROPHY WALL -->
+      <section class="meta-shelf" aria-label="今日精選挑戰與成就獎盃牆">
+        <div class="shelf-card">
+          <div class="shelf-head">
+            <span>🎯 今日街機精選挑戰</span>
+            <span class="daily-badge" id="dailyDateBadge">DAILY</span>
+          </div>
+          <div>
+            <div class="daily-title" id="dailyMissionTitle">載入今日任務中…</div>
+            <p class="daily-desc" id="dailyMissionDesc"></p>
+          </div>
+          <a class="daily-go" id="dailyMissionLink" href="./stickman-pin-rescue/">
+            立即出擊挑戰 ➔
+          </a>
+        </div>
+
+        <div class="shelf-card">
+          <div class="shelf-head">
+            <span>🏅 跨遊戲街機成就獎盃牆（游標懸停查看條件）</span>
+            <span class="rank-chip" id="trophyCountChip">0 / 8 已解鎖</span>
+          </div>
+          <div class="trophy-grid" id="trophyGrid"></div>
+        </div>
       </section>
 
       <!-- FILTER & ROULETTE TOOLBAR -->
@@ -722,7 +850,7 @@
             <canvas class="preview-canvas" id="canvasParking" width="420" height="192"></canvas>
             <div class="stage-overlay-top">
               <span class="cabinet-num">ARCADE #02 · 按鍵 2</span>
-              <span class="progress-pill" id="parkingProgressBadge">25 關 + BFS 無盡</span>
+              <span class="progress-pill" id="parkingProgressBadge">30 關 + BFS 無盡</span>
             </div>
           </div>
           <div class="card-body">
@@ -731,7 +859,7 @@
                 <h2>火柴人：移車出庫</h2>
               </div>
               <div class="tags">
-                <span class="tag">25 關燒腦車陣</span>
+                <span class="tag">30 關燒腦車陣</span>
                 <span class="tag emerald">♾️ 100% 可解隨機局</span>
                 <span class="tag amber">小心低頭族路人</span>
               </div>
@@ -909,11 +1037,18 @@
         let towerStars = 0;
         let drawStars = 0;
         let runnerStars = 0;
+        let pinCleared = 0;
+        let parkCleared = 0;
+        let towerCleared = 0;
+        let drawCleared = 0;
+        let runnerCleared = 0;
         let endlessPin = 0;
         let endlessPark = 0;
         let endlessTower = 0;
         let endlessDraw = 0;
         let endlessRunner = 0;
+        let towerMaxPower = 0;
+        let runnerPeakCrowd = 0;
         let bestWave = 1;
         let playedBarrage = false;
 
@@ -923,7 +1058,9 @@
             localStorage.getItem('stickman_those_games_save_v1');
           if (pinRaw) {
             const p = JSON.parse(pinRaw);
-            pinStars = Object.values(p.pinStars || {}).reduce((a, b) => a + Number(b || 0), 0);
+            const vals = Object.values(p.pinStars || {}).map((v) => Number(v || 0));
+            pinStars = vals.reduce((a, b) => a + b, 0);
+            pinCleared = vals.filter((v) => v > 0).length;
             endlessPin = Number(p.endlessPinBest || 0);
             if (pinStars > 0) {
               document.getElementById('pinProgressBadge').textContent =
@@ -936,11 +1073,13 @@
             localStorage.getItem('stickman_those_games_save_v1');
           if (parkRaw) {
             const pk = JSON.parse(parkRaw);
-            parkStars = Object.values(pk.parkingStars || {}).reduce((a, b) => a + Number(b || 0), 0);
+            const vals = Object.values(pk.parkingStars || {}).map((v) => Number(v || 0));
+            parkStars = vals.reduce((a, b) => a + b, 0);
+            parkCleared = vals.filter((v) => v > 0).length;
             endlessPark = Number(pk.endlessParkingBest || 0);
             if (parkStars > 0) {
               document.getElementById('parkingProgressBadge').textContent =
-                '★ ' + parkStars + '/75' + (endlessPark > 0 ? ' · 無盡 ' + endlessPark : '');
+                '★ ' + parkStars + '/90' + (endlessPark > 0 ? ' · 無盡 ' + endlessPark : '');
             }
           }
 
@@ -958,8 +1097,11 @@
           const towRaw = localStorage.getItem('stickman_number_tower_save_v1');
           if (towRaw) {
             const tw = JSON.parse(towRaw);
-            towerStars = Object.values(tw.towerStars || {}).reduce((a, b) => a + Number(b || 0), 0);
+            const vals = Object.values(tw.towerStars || {}).map((v) => Number(v || 0));
+            towerStars = vals.reduce((a, b) => a + b, 0);
+            towerCleared = vals.filter((v) => v > 0).length;
             endlessTower = Number(tw.endlessTowerBest || 0);
+            towerMaxPower = Number(tw.highestPowerReached || 0);
             if (towerStars > 0 || endlessTower > 0) {
               document.getElementById('towerProgressBadge').textContent =
                 '★ ' + towerStars + '/90' + (endlessTower > 0 ? ' · 無盡 ' + endlessTower + 'F' : '');
@@ -969,7 +1111,9 @@
           const drawRaw = localStorage.getItem('stickman_draw_rescue_save_v1');
           if (drawRaw) {
             const dr = JSON.parse(drawRaw);
-            drawStars = Object.values(dr.drawStars || {}).reduce((a, b) => a + Number(b || 0), 0);
+            const vals = Object.values(dr.drawStars || {}).map((v) => Number(v || 0));
+            drawStars = vals.reduce((a, b) => a + b, 0);
+            drawCleared = vals.filter((v) => v > 0).length;
             endlessDraw = Number(dr.endlessDrawBest || 0);
             if (drawStars > 0 || endlessDraw > 0) {
               document.getElementById('drawProgressBadge').textContent =
@@ -980,8 +1124,11 @@
           const runRaw = localStorage.getItem('stickman_crowd_runner_save_v1');
           if (runRaw) {
             const rn = JSON.parse(runRaw);
-            runnerStars = Object.values(rn.runnerStars || {}).reduce((a, b) => a + Number(b || 0), 0);
+            const vals = Object.values(rn.runnerStars || {}).map((v) => Number(v || 0));
+            runnerStars = vals.reduce((a, b) => a + b, 0);
+            runnerCleared = vals.filter((v) => v > 0).length;
             endlessRunner = Number(rn.endlessRunnerBest || 0);
+            runnerPeakCrowd = Number(rn.peakCrowdEver || 0);
             if (runnerStars > 0 || endlessRunner > 0) {
               document.getElementById('runnerProgressBadge').textContent =
                 '★ ' + runnerStars + '/90' + (endlessRunner > 0 ? ' · 無盡 ' + endlessRunner + '關' : '');
@@ -991,14 +1138,14 @@
 
         const totalStars = pinStars + parkStars + towerStars + drawStars + runnerStars;
         const endlessCombined = endlessPin + endlessPark + endlessTower + endlessDraw + endlessRunner;
-        document.getElementById('totalStarsStat').textContent = totalStars + ' / 435';
+        document.getElementById('totalStarsStat').textContent = totalStars + ' / 450';
         document.getElementById('bestWaveStat').textContent = playedBarrage ? 'Wave ' + bestWave : '待挑戰';
         document.getElementById('endlessBestStat').textContent =
           endlessCombined > 0 ? endlessCombined + ' 關' : '待挑戰';
 
-        // Completion percentage (stars up to 435 + barrage wave up to W6 = 100%)
-        const starScore = Math.min(1, totalStars / 435) * 84;
-        const waveScore = playedBarrage ? Math.min(1, bestWave / 6) * 16 : 0;
+        // Completion percentage (stars up to 450 + barrage wave up to W6 = 100%)
+        const starScore = Math.min(1, totalStars / 450) * 85;
+        const waveScore = playedBarrage ? Math.min(1, bestWave / 6) * 15 : 0;
         const pct = Math.round(starScore + waveScore);
         document.getElementById('overallPctText').textContent = pct + '%';
         document.getElementById('overallBarFill').style.width = Math.max(5, pct) + '%';
@@ -1009,6 +1156,92 @@
         else if (pct >= 20) rank = '⚡ 進階破關火柴人';
         else if (pct > 0) rank = '🎮 初試啼聲挑戰者';
         document.getElementById('overallRankChip').textContent = rank;
+
+        // Render 8 Cross-Game Achievement Trophies
+        const trophies = [
+          { icon: '🎮', name: '初試啼聲', tip: '任一遊戲獲得首顆星或突破 Wave 2', ok: totalStars >= 1 || bestWave >= 2 },
+          { icon: '⭐', name: '百星收藏家', tip: '全系列累計獲得 100 顆戰役星數', ok: totalStars >= 100 },
+          {
+            icon: '🌟',
+            name: '五冠全能王',
+            tip: '五款關卡制遊戲皆至少通關 3 關',
+            ok: pinCleared >= 3 && parkCleared >= 3 && towerCleared >= 3 && drawCleared >= 3 && runnerCleared >= 3,
+          },
+          { icon: '♾️', name: '無盡探險家', tip: '全系列無盡模式合計突破 10 關', ok: endlessCombined >= 10 },
+          { icon: '🏰', name: '破萬弒神者', tip: '《數字攻塔》單局最高戰力突破 10,000', ok: towerMaxPower >= 10000 },
+          { icon: '👥', name: '千軍萬馬皇', tip: '《倍增跑酷》歷史最高人潮達 300 人', ok: runnerPeakCrowd >= 300 },
+          { icon: '💥', name: '彈幕指揮官', tip: '《極限彈幕》推進至 Wave 3 以上', ok: bestWave >= 3 },
+          { icon: '👑', name: '傳說制霸者', tip: '全系列戰役總星數達 250 ★ 以上', ok: totalStars >= 250 },
+        ];
+        const unlockedCount = trophies.filter((t) => t.ok).length;
+        document.getElementById('trophyCountChip').textContent = unlockedCount + ' / ' + trophies.length + ' 已解鎖';
+        const gridEl = document.getElementById('trophyGrid');
+        if (gridEl) {
+          gridEl.innerHTML = trophies
+            .map(
+              (t) =>
+                '<div class="trophy-pill' +
+                (t.ok ? ' unlocked' : '') +
+                '" title="' +
+                t.tip +
+                '"><span class="t-icon">' +
+                t.icon +
+                '</span><span class="t-name">' +
+                t.name +
+                '</span></div>'
+            )
+            .join('');
+        }
+
+        // Deterministic Daily Challenge (rotates daily across all 6 games!)
+        const dailyPool = [
+          {
+            title: '🏰 數字攻塔・雙鑰四塔無提示挑戰',
+            desc: '挑戰第 24 關「雙鑰迷宮」或無盡摩天塔 3F，不按提示一次找到唯一生路！',
+            href: './stickman-number-tower/',
+          },
+          {
+            title: '✏️ 一筆畫救援・強風鐵釘吊掛考驗',
+            desc: '前往第 14 關「強風吹拂峭壁」或第 24 關「雙釘懸空吊籃」，用鐵釘穩扛 5 秒！',
+            href: './stickman-draw-rescue/',
+          },
+          {
+            title: '🏃 倍增跑酷・射擊洗門三管火力秀',
+            desc: '挑戰第 22 關「洗門狂潮」，開火把紅門洗白成超大藍門並率領 300 人推倒巨魔！',
+            href: './stickman-crowd-runner/',
+          },
+          {
+            title: '🏎️ 移車出庫・30 關秋名山車神試煉',
+            desc: '挑戰全新第 28～30 關三錐高密度車陣，靠護欄借位零擦撞清空停車場！',
+            href: './stickman-parking-jam/',
+          },
+          {
+            title: '📍 拔插銷救人・彈簧空投炸彈救援',
+            desc: '進入第 17 關或無限地牢，精準利用彈簧跳台與水火化黑曜石零傷亡救人！',
+            href: './stickman-pin-rescue/',
+          },
+          {
+            title: '💥 極限彈幕・+99 紫晶牆狂潮挑戰',
+            desc: '啟動肉鴿模式專刷右側 +99 倍率牆，看看能把戰線推進到第幾波！',
+            href: './neon-frontline-td/',
+          },
+        ];
+        const today = new Date();
+        const dayKey = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+        const mission = dailyPool[dayKey % dailyPool.length];
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        const dd = String(today.getDate()).padStart(2, '0');
+        document.getElementById('dailyDateBadge').textContent = mm + '/' + dd + ' 今日限定';
+        document.getElementById('dailyMissionTitle').textContent = mission.title;
+        document.getElementById('dailyMissionDesc').textContent = mission.desc;
+        const dailyLink = document.getElementById('dailyMissionLink');
+        if (dailyLink) {
+          const isLocal =
+            window.location.protocol === 'file:' ||
+            window.location.hostname === 'localhost' ||
+            window.location.hostname === '127.0.0.1';
+          dailyLink.setAttribute('href', isLocal ? mission.href + 'dist/index.html' : mission.href);
+        }
       })();
 
       // =========================================================================

@@ -551,7 +551,7 @@ export function stepRunnerWorld(world: RunnerSimWorld, dt: number): void {
         if (overlap > 0.02) {
           obj.hitTimer = 0.14;
           const ratio = Math.min(1, overlap / (obj.radius + 0.14));
-          const lost = Math.max(2, Math.round(world.crowd * (0.14 + ratio * 0.24)));
+          const lost = Math.max(3, Math.round(world.crowd * (0.24 + ratio * 0.34)));
           world.crowd = Math.max(0, world.crowd - lost);
           addPopup(world, obj.x, obj.z, `⚙️ -${lost}`, '#fb7185');
           world.events.push({ type: 'saw', x: obj.x, z: obj.z });
@@ -568,7 +568,7 @@ export function stepRunnerWorld(world: RunnerSimWorld, dt: number): void {
         if (right > left) {
           obj.hitTimer = 0.12;
           const frac = (right - left) / Math.max(0.12, squadR * 1.4);
-          const lost = Math.max(2, Math.round(world.crowd * (0.15 + frac * 0.35)));
+          const lost = Math.max(3, Math.round(world.crowd * (0.28 + frac * 0.44)));
           world.crowd = Math.max(0, world.crowd - lost);
           addPopup(world, world.playerX, world.playerZ, `🕳️ -${lost}`, '#f87171');
           world.events.push({ type: 'saw', x: world.playerX, z: world.playerZ });
@@ -582,7 +582,7 @@ export function stepRunnerWorld(world: RunnerSimWorld, dt: number): void {
       if (prevZ < obj.z && world.playerZ >= obj.z) {
         obj.passed = true;
         if (Math.abs(world.playerX - obj.x) <= 0.24 + squadR * 0.45) {
-          const lost = Math.min(world.crowd, Math.max(3, Math.round(world.crowd * 0.14)));
+          const lost = Math.min(world.crowd, Math.max(4, Math.round(world.crowd * 0.24)));
           world.crowd = Math.max(0, world.crowd - lost);
           addPopup(world, obj.x, obj.z, `💥 -${lost}`, '#fb923c');
           world.events.push({ type: 'clash', x: obj.x, z: obj.z });

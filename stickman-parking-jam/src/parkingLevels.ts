@@ -229,7 +229,7 @@ export function findNextWinningMove(
 export const PARKING_CHAPTERS = [
   { id: 1 as const, title: '第 1 章：社區停車場', range: [1, 8] as const, badge: '基礎疏導・借位' },
   { id: 2 as const, title: '第 2 章：施工與低頭族', range: [9, 16] as const, badge: '三角錐・雙行人' },
-  { id: 3 as const, title: '第 3 章：地獄車神考驗', range: [17, 25] as const, badge: '11車封鎖・三行人' },
+  { id: 3 as const, title: '第 3 章：地獄車神考驗', range: [17, 30] as const, badge: '12車封鎖・三行人' },
 ];
 
 export const PARKING_LEVELS: ParkingLevelDef[] = [
@@ -3392,6 +3392,738 @@ export const PARKING_LEVELS: ParkingLevelDef[] = [
         "col": 2,
         "len": 2,
         "axis": "v",
+        "color": "purple"
+      }
+    ]
+  },
+  {
+    "id": 26,
+    "chapter": 3,
+    "title": "連假高架交流道",
+    "subtitle": "10 台車加上雙施工三角錐與三名低頭族！先清出借位走廊再逐一疏散！",
+    "gridSize": 6,
+    "curbs": {
+      "top": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "bottom": [
+        0,
+        2,
+        5
+      ],
+      "left": [
+        0,
+        1,
+        2,
+        3,
+        5
+      ],
+      "right": [
+        2,
+        4
+      ]
+    },
+    "cones": [
+      {
+        "row": 2,
+        "col": 2
+      },
+      {
+        "row": 3,
+        "col": 3
+      }
+    ],
+    "pedestrians": [
+      {
+        "id": "p26_1",
+        "side": "bottom",
+        "speed": 1.65,
+        "phase": 0.1
+      },
+      {
+        "id": "p26_2",
+        "side": "left",
+        "speed": 1.79,
+        "phase": 0.44
+      },
+      {
+        "id": "p26_3",
+        "side": "top",
+        "speed": 1.93,
+        "phase": 0.78
+      }
+    ],
+    "cars": [
+      {
+        "id": "c26_1",
+        "row": 1,
+        "col": 0,
+        "len": 3,
+        "axis": "v",
+        "color": "gold",
+        "isVip": true
+      },
+      {
+        "id": "c26_2",
+        "row": 4,
+        "col": 3,
+        "len": 2,
+        "axis": "h",
+        "color": "amber"
+      },
+      {
+        "id": "c26_3",
+        "row": 3,
+        "col": 4,
+        "len": 2,
+        "axis": "h",
+        "color": "sky"
+      },
+      {
+        "id": "c26_4",
+        "row": 4,
+        "col": 1,
+        "len": 2,
+        "axis": "h",
+        "color": "emerald"
+      },
+      {
+        "id": "c26_5",
+        "row": 0,
+        "col": 0,
+        "len": 2,
+        "axis": "h",
+        "color": "purple"
+      },
+      {
+        "id": "c26_6",
+        "row": 5,
+        "col": 1,
+        "len": 2,
+        "axis": "h",
+        "color": "orange"
+      },
+      {
+        "id": "c26_7",
+        "row": 0,
+        "col": 4,
+        "len": 2,
+        "axis": "h",
+        "color": "red"
+      },
+      {
+        "id": "c26_8",
+        "row": 0,
+        "col": 2,
+        "len": 2,
+        "axis": "h",
+        "color": "amber"
+      },
+      {
+        "id": "c26_9",
+        "row": 1,
+        "col": 1,
+        "len": 2,
+        "axis": "h",
+        "color": "sky"
+      },
+      {
+        "id": "c26_10",
+        "row": 4,
+        "col": 0,
+        "len": 2,
+        "axis": "v",
+        "color": "emerald"
+      }
+    ]
+  },
+  {
+    "id": 27,
+    "chapter": 3,
+    "title": "百貨地下三樓死結",
+    "subtitle": "11 台車加上中路三角錐緊密咬合，必須反覆暫停護欄死角騰出空間！",
+    "gridSize": 6,
+    "curbs": {
+      "top": [
+        0,
+        4,
+        5
+      ],
+      "bottom": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "left": [
+        2,
+        3,
+        4
+      ],
+      "right": [
+        0,
+        1,
+        2,
+        5
+      ]
+    },
+    "cones": [
+      {
+        "row": 2,
+        "col": 3
+      }
+    ],
+    "pedestrians": [
+      {
+        "id": "p27_1",
+        "side": "left",
+        "speed": 1.65,
+        "phase": 0.1
+      },
+      {
+        "id": "p27_2",
+        "side": "top",
+        "speed": 1.79,
+        "phase": 0.44
+      },
+      {
+        "id": "p27_3",
+        "side": "right",
+        "speed": 1.93,
+        "phase": 0.78
+      }
+    ],
+    "cars": [
+      {
+        "id": "c27_1",
+        "row": 0,
+        "col": 4,
+        "len": 2,
+        "axis": "h",
+        "color": "gold",
+        "isVip": true
+      },
+      {
+        "id": "c27_2",
+        "row": 0,
+        "col": 1,
+        "len": 2,
+        "axis": "v",
+        "color": "amber"
+      },
+      {
+        "id": "c27_3",
+        "row": 1,
+        "col": 4,
+        "len": 2,
+        "axis": "v",
+        "color": "sky"
+      },
+      {
+        "id": "c27_4",
+        "row": 1,
+        "col": 2,
+        "len": 2,
+        "axis": "h",
+        "color": "emerald"
+      },
+      {
+        "id": "c27_5",
+        "row": 5,
+        "col": 2,
+        "len": 2,
+        "axis": "h",
+        "color": "purple"
+      },
+      {
+        "id": "c27_6",
+        "row": 3,
+        "col": 4,
+        "len": 2,
+        "axis": "v",
+        "color": "orange"
+      },
+      {
+        "id": "c27_7",
+        "row": 1,
+        "col": 5,
+        "len": 2,
+        "axis": "v",
+        "color": "red"
+      },
+      {
+        "id": "c27_8",
+        "row": 0,
+        "col": 2,
+        "len": 2,
+        "axis": "h",
+        "color": "amber"
+      },
+      {
+        "id": "c27_9",
+        "row": 4,
+        "col": 1,
+        "len": 2,
+        "axis": "v",
+        "color": "sky"
+      },
+      {
+        "id": "c27_10",
+        "row": 2,
+        "col": 1,
+        "len": 2,
+        "axis": "v",
+        "color": "emerald"
+      },
+      {
+        "id": "c27_11",
+        "row": 5,
+        "col": 4,
+        "len": 2,
+        "axis": "h",
+        "color": "purple"
+      }
+    ]
+  },
+  {
+    "id": 28,
+    "chapter": 3,
+    "title": "尖峰魔鬼十字口",
+    "subtitle": "11 台車超高密度車陣！三名低頭族巡邏，沒有一步是多餘的！",
+    "gridSize": 6,
+    "curbs": {
+      "top": [
+        0,
+        3
+      ],
+      "bottom": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ],
+      "left": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "right": [
+        0,
+        2
+      ]
+    },
+    "cones": [
+      {
+        "row": 3,
+        "col": 2
+      }
+    ],
+    "pedestrians": [
+      {
+        "id": "p28_1",
+        "side": "top",
+        "speed": 1.65,
+        "phase": 0.1
+      },
+      {
+        "id": "p28_2",
+        "side": "right",
+        "speed": 1.79,
+        "phase": 0.44
+      },
+      {
+        "id": "p28_3",
+        "side": "bottom",
+        "speed": 1.93,
+        "phase": 0.78
+      }
+    ],
+    "cars": [
+      {
+        "id": "c28_1",
+        "row": 4,
+        "col": 0,
+        "len": 2,
+        "axis": "h",
+        "color": "gold",
+        "isVip": true
+      },
+      {
+        "id": "c28_2",
+        "row": 2,
+        "col": 1,
+        "len": 2,
+        "axis": "v",
+        "color": "amber"
+      },
+      {
+        "id": "c28_3",
+        "row": 4,
+        "col": 4,
+        "len": 2,
+        "axis": "v",
+        "color": "sky"
+      },
+      {
+        "id": "c28_4",
+        "row": 4,
+        "col": 5,
+        "len": 2,
+        "axis": "v",
+        "color": "emerald"
+      },
+      {
+        "id": "c28_5",
+        "row": 0,
+        "col": 3,
+        "len": 2,
+        "axis": "v",
+        "color": "purple"
+      },
+      {
+        "id": "c28_6",
+        "row": 1,
+        "col": 0,
+        "len": 2,
+        "axis": "h",
+        "color": "orange"
+      },
+      {
+        "id": "c28_7",
+        "row": 4,
+        "col": 2,
+        "len": 2,
+        "axis": "h",
+        "color": "red"
+      },
+      {
+        "id": "c28_8",
+        "row": 3,
+        "col": 3,
+        "len": 2,
+        "axis": "h",
+        "color": "amber"
+      },
+      {
+        "id": "c28_9",
+        "row": 0,
+        "col": 5,
+        "len": 2,
+        "axis": "v",
+        "color": "sky"
+      },
+      {
+        "id": "c28_10",
+        "row": 2,
+        "col": 5,
+        "len": 2,
+        "axis": "v",
+        "color": "emerald"
+      },
+      {
+        "id": "c28_11",
+        "row": 1,
+        "col": 4,
+        "len": 2,
+        "axis": "v",
+        "color": "purple"
+      }
+    ]
+  },
+  {
+    "id": 29,
+    "chapter": 3,
+    "title": "雙錐交叉大塞車",
+    "subtitle": "對角施工三角錐卡死雙向車道，10 台車全靠精準借位脫困！",
+    "gridSize": 6,
+    "curbs": {
+      "top": [
+        0,
+        1,
+        2
+      ],
+      "bottom": [
+        0,
+        3,
+        4,
+        5
+      ],
+      "left": [
+        0,
+        1,
+        3,
+        5
+      ],
+      "right": [
+        2,
+        3,
+        4
+      ]
+    },
+    "cones": [
+      {
+        "row": 1,
+        "col": 1
+      },
+      {
+        "row": 4,
+        "col": 4
+      }
+    ],
+    "pedestrians": [
+      {
+        "id": "p29_1",
+        "side": "right",
+        "speed": 1.65,
+        "phase": 0.1
+      },
+      {
+        "id": "p29_2",
+        "side": "bottom",
+        "speed": 1.79,
+        "phase": 0.44
+      },
+      {
+        "id": "p29_3",
+        "side": "left",
+        "speed": 1.93,
+        "phase": 0.78
+      }
+    ],
+    "cars": [
+      {
+        "id": "c29_1",
+        "row": 4,
+        "col": 1,
+        "len": 2,
+        "axis": "v",
+        "color": "gold",
+        "isVip": true
+      },
+      {
+        "id": "c29_2",
+        "row": 0,
+        "col": 4,
+        "len": 2,
+        "axis": "v",
+        "color": "amber"
+      },
+      {
+        "id": "c29_3",
+        "row": 4,
+        "col": 5,
+        "len": 2,
+        "axis": "v",
+        "color": "sky"
+      },
+      {
+        "id": "c29_4",
+        "row": 2,
+        "col": 1,
+        "len": 2,
+        "axis": "v",
+        "color": "emerald"
+      },
+      {
+        "id": "c29_5",
+        "row": 2,
+        "col": 4,
+        "len": 2,
+        "axis": "v",
+        "color": "purple"
+      },
+      {
+        "id": "c29_6",
+        "row": 2,
+        "col": 3,
+        "len": 2,
+        "axis": "v",
+        "color": "orange"
+      },
+      {
+        "id": "c29_7",
+        "row": 1,
+        "col": 2,
+        "len": 2,
+        "axis": "h",
+        "color": "red"
+      },
+      {
+        "id": "c29_8",
+        "row": 0,
+        "col": 0,
+        "len": 2,
+        "axis": "h",
+        "color": "amber"
+      },
+      {
+        "id": "c29_9",
+        "row": 4,
+        "col": 2,
+        "len": 2,
+        "axis": "h",
+        "color": "sky"
+      },
+      {
+        "id": "c29_10",
+        "row": 0,
+        "col": 2,
+        "len": 2,
+        "axis": "h",
+        "color": "emerald"
+      }
+    ]
+  },
+  {
+    "id": 30,
+    "chapter": 3,
+    "title": "最終試煉：秋名山車神",
+    "subtitle": "30 關終極壓軸！11 台滿編封鎖車陣 × 中路錐 × 三路人，證明你才是真車神！",
+    "gridSize": 6,
+    "curbs": {
+      "top": [
+        0,
+        3,
+        5
+      ],
+      "bottom": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "left": [
+        1,
+        2,
+        3
+      ],
+      "right": [
+        0,
+        3,
+        4,
+        5
+      ]
+    },
+    "cones": [
+      {
+        "row": 2,
+        "col": 2
+      }
+    ],
+    "pedestrians": [
+      {
+        "id": "p30_1",
+        "side": "bottom",
+        "speed": 1.65,
+        "phase": 0.1
+      },
+      {
+        "id": "p30_2",
+        "side": "left",
+        "speed": 1.79,
+        "phase": 0.44
+      },
+      {
+        "id": "p30_3",
+        "side": "top",
+        "speed": 1.93,
+        "phase": 0.78
+      }
+    ],
+    "cars": [
+      {
+        "id": "c30_1",
+        "row": 2,
+        "col": 3,
+        "len": 2,
+        "axis": "v",
+        "color": "gold",
+        "isVip": true
+      },
+      {
+        "id": "c30_2",
+        "row": 0,
+        "col": 1,
+        "len": 2,
+        "axis": "v",
+        "color": "amber"
+      },
+      {
+        "id": "c30_3",
+        "row": 4,
+        "col": 2,
+        "len": 2,
+        "axis": "h",
+        "color": "sky"
+      },
+      {
+        "id": "c30_4",
+        "row": 5,
+        "col": 2,
+        "len": 2,
+        "axis": "h",
+        "color": "emerald"
+      },
+      {
+        "id": "c30_5",
+        "row": 2,
+        "col": 1,
+        "len": 2,
+        "axis": "v",
+        "color": "purple"
+      },
+      {
+        "id": "c30_6",
+        "row": 4,
+        "col": 4,
+        "len": 2,
+        "axis": "h",
+        "color": "orange"
+      },
+      {
+        "id": "c30_7",
+        "row": 0,
+        "col": 4,
+        "len": 2,
+        "axis": "v",
+        "color": "red"
+      },
+      {
+        "id": "c30_8",
+        "row": 2,
+        "col": 4,
+        "len": 2,
+        "axis": "h",
+        "color": "amber"
+      },
+      {
+        "id": "c30_9",
+        "row": 0,
+        "col": 3,
+        "len": 2,
+        "axis": "v",
+        "color": "sky"
+      },
+      {
+        "id": "c30_10",
+        "row": 4,
+        "col": 1,
+        "len": 2,
+        "axis": "v",
+        "color": "emerald"
+      },
+      {
+        "id": "c30_11",
+        "row": 5,
+        "col": 4,
+        "len": 2,
+        "axis": "h",
         "color": "purple"
       }
     ]

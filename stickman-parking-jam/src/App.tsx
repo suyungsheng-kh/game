@@ -38,7 +38,7 @@ type ScreenState =
   | { view: 'challenge' }
   | { view: 'challenge_result'; cleared: number; totalSec: number; score: number; iqTitle: string };
 
-const CHALLENGE_LEVEL_INDICES = [0, 2, 4, 5, 9];
+const CHALLENGE_LEVEL_INDICES = [0, 3, 7, 13, 21, 29];
 
 function computeDriverTitle(score: number, cleared: number): string {
   if (cleared === 0) return '雞腿駕照廣告三寶';
@@ -337,7 +337,7 @@ export function App() {
             <div className="text-center max-w-2xl mx-auto mb-7">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-400/15 border border-sky-400/40 text-sky-300 text-xs font-black tracking-wider mb-3">
                 <Sparkles className="w-3.5 h-3.5" />
-                STICKMAN: PARKING JAM · 25 關戰役 + BFS 無限車陣
+                STICKMAN: PARKING JAM · 30 關戰役 + BFS 無限車陣
               </div>
               <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
                 火柴人：<span className="text-sky-400">移車出庫</span>大作戰
@@ -355,7 +355,7 @@ export function App() {
                     <Car className="w-7 h-7 stroke-[2.5]" />
                   </div>
                   <div>
-                    <h2 className="text-xl font-black text-white">停車場戰役選關（共 25 關）</h2>
+                    <h2 className="text-xl font-black text-white">停車場戰役選關（共 30 關）</h2>
                     <p className="text-xs text-slate-400">
                       支援滑動車身或點擊車頭／車尾出庫 · 內建即時 BFS 最佳下一步提示
                     </p>
@@ -454,11 +454,11 @@ export function App() {
                       <h3 className="text-lg font-black text-white">🏆 尖峰時刻極速出庫賽</h3>
                     </div>
                     <span className="text-xs px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-bold">
-                      精選 5 關計時賽
+                      精選 6 關計時賽
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-300 mb-4 leading-relaxed">
-                    連續突破「新手疏導、護欄借位、低頭族閃避、三角錐迷陣與零出口四步死鎖」5 大關卡，爭奪秋名山車神稱號！
+                    連續突破「新手疏導、護欄借位、低頭族閃避、三角錐迷陣與終極 30 關秋名山車神」6 大關卡，爭奪車神稱號！
                   </p>
 
                   <div className="space-y-1.5 mb-4">
