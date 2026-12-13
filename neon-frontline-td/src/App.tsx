@@ -312,6 +312,12 @@ export default function App() {
             >
               🏰 數字攻塔
             </a>
+            <a
+              href={siblingHref('stickman-draw-rescue')}
+              className="hidden xl:inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs font-bold text-slate-400 transition hover:border-emerald-400/40 hover:bg-emerald-500/20 hover:text-emerald-300"
+            >
+              ✏️ 一筆畫
+            </a>
 
             <div className="flex items-center gap-2 pl-0.5">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-amber-300 via-amber-400 to-fuchsia-500 text-slate-950 shadow-[0_0_12px_rgba(217,70,239,0.45)]">

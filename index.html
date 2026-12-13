@@ -320,7 +320,7 @@
       /* ================= GAME SHOWCASE CARDS ================= */
       .grid {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
         gap: 1.45rem;
       }
       .card {
@@ -336,10 +336,11 @@
         overflow: hidden;
         transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
       }
-      .card.amber  { border-color: rgba(251, 191, 36, 0.36); }
-      .card.sky    { border-color: rgba(56, 189, 248, 0.36); }
-      .card.neon   { border-color: rgba(232, 121, 249, 0.38); }
-      .card.violet { border-color: rgba(167, 139, 250, 0.38); }
+      .card.amber   { border-color: rgba(251, 191, 36, 0.36); }
+      .card.sky     { border-color: rgba(56, 189, 248, 0.36); }
+      .card.neon    { border-color: rgba(232, 121, 249, 0.38); }
+      .card.violet  { border-color: rgba(167, 139, 250, 0.38); }
+      .card.emerald { border-color: rgba(52, 211, 153, 0.38); }
 
       .card.amber:hover, .card.amber.roulette-focus {
         transform: translateY(-7px);
@@ -360,6 +361,11 @@
         transform: translateY(-7px);
         border-color: #a78bfa;
         box-shadow: 0 20px 44px rgba(139, 92, 246, 0.28), 0 0 0 2px rgba(167, 139, 250, 0.38);
+      }
+      .card.emerald:hover, .card.emerald.roulette-focus {
+        transform: translateY(-7px);
+        border-color: #34d399;
+        box-shadow: 0 20px 44px rgba(16, 185, 129, 0.28), 0 0 0 2px rgba(52, 211, 153, 0.38);
       }
 
       /* Live Animated Preview Stage on top of each card */
@@ -520,6 +526,10 @@
         background: linear-gradient(90deg, #c4b5fd, #8b5cf6);
         box-shadow: 0 6px 20px rgba(139, 92, 246, 0.32);
       }
+      .btn-emerald {
+        background: linear-gradient(90deg, #6ee7b7, #10b981);
+        box-shadow: 0 6px 20px rgba(16, 185, 129, 0.32);
+      }
 
       footer {
         margin-top: auto;
@@ -601,7 +611,7 @@
             <div>
               <h1>火柴人經典神作・遊樂場</h1>
               <p class="hero-sub">
-                把社群廣告裡最讓人手癢的<strong>「拔插銷救人、停車場移車、數字爬塔對決、+99 倍率彈幕」</strong>四大經典玩法，打造成<strong>零假廣告、即點即玩、自動保存戰績</strong>的高質感網頁街機廳！
+                把社群廣告裡最讓人手癢的<strong>「拔插銷救人、停車場移車、數字爬塔、一筆畫救援、+99 倍率彈幕」</strong>五大經典玩法，打造成<strong>零假廣告、即點即玩、自動保存戰績</strong>的高質感網頁街機廳！
               </p>
             </div>
           </div>
@@ -616,7 +626,7 @@
 
           <div class="stats-grid">
             <div class="stat-tile">
-              <div class="stat-val gold" id="totalStarsStat">0 / 255</div>
+              <div class="stat-val gold" id="totalStarsStat">0 / 345</div>
               <div class="stat-name">⭐ 戰役總星數</div>
             </div>
             <div class="stat-tile">
@@ -631,7 +641,7 @@
 
           <div class="career-bar-wrap">
             <div class="career-bar-meta">
-              <span>四部曲制霸進度</span>
+              <span>五部曲制霸進度</span>
               <span id="overallPctText">0%</span>
             </div>
             <div class="career-bar-bg">
@@ -644,15 +654,16 @@
       <!-- FILTER & ROULETTE TOOLBAR -->
       <section class="toolbar">
         <div class="filters">
-          <button class="filter-btn active" data-filter="all">全部機台 (4)</button>
+          <button class="filter-btn active" data-filter="all">全部機台 (5)</button>
           <button class="filter-btn" data-filter="pin">📍 物理機關救人</button>
           <button class="filter-btn" data-filter="parking">🏎️ 空間移車解謎</button>
           <button class="filter-btn" data-filter="barrage">💥 火柴人彈幕塔防</button>
           <button class="filter-btn" data-filter="tower">🏰 數字策略爬塔</button>
+          <button class="filter-btn" data-filter="draw">✏️ 一筆畫救援</button>
         </div>
 
         <div class="toolbar-right">
-          <span class="key-hint">快捷鍵 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> 直接投幣啟動</span>
+          <span class="key-hint">快捷鍵 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd> 直接投幣啟動</span>
           <button class="random-btn" id="randomPlayBtn">🎲 命運輪盤抽一款開玩</button>
         </div>
       </section>
@@ -784,7 +795,7 @@
                 <span class="tag amber">聖盾 × 火藥破甲</span>
               </div>
               <p class="desc">
-                別再像廣告演員一樣拿 15 去撞 35 啦！精算「先加後乘、聖盾抵銷減半詛咒、火藥桶雙向炸飛敵甲」的唯一生路，滾雪球突破十萬戰力一刀斬殺魔王救出人質！
+                每座塔都必須由下往上逐層突破，擋路詛咒再也躲不掉！精算「提早翻倍 vs 先加後乘、聖盾破咒、十字火藥桶跨塔炸甲」的唯一生路，滾雪球斬殺魔王救出人質！
               </p>
             </div>
             <div class="card-footer">
@@ -794,6 +805,41 @@
               </div>
               <span class="play-btn btn-violet">
                 立即啟動數字攻塔 <span class="play-arrow">➔</span>
+              </span>
+            </div>
+          </div>
+        </a>
+
+        <!-- CABINET 05: STICKMAN DRAW TO SAVE -->
+        <a class="card emerald" href="./stickman-draw-rescue/" data-cat="draw" data-idx="4">
+          <div class="preview-stage">
+            <canvas class="preview-canvas" id="canvasDraw" width="420" height="192"></canvas>
+            <div class="stage-overlay-top">
+              <span class="cabinet-num">ARCADE #05 · 按鍵 5</span>
+              <span class="progress-pill" id="drawProgressBadge">30 關 + 無限救援</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div>
+              <div class="title-row">
+                <h2>火柴人：一筆畫救援</h2>
+              </div>
+              <div class="tags">
+                <span class="tag emerald">30 關物理實測</span>
+                <span class="tag amber">🐝 蜂群 × 滾石 × 炸彈</span>
+                <span class="tag">鐵釘吊掛與強風</span>
+              </div>
+              <p class="desc">
+                一筆畫出專屬剛體防護罩扛住蜂群、岩漿、巨石與定時炸彈 5 秒！沒卡穩會被蜜蜂掀翻，善用鐵釘吊掛與斜坡導流，用最省墨水抱走三星！
+              </p>
+            </div>
+            <div class="card-footer">
+              <div class="meta-strip">
+                <span>⚡ 單局 10～30 秒</span>
+                <span>🖱️ 按住拖曳畫一筆 / R 秒重畫</span>
+              </div>
+              <span class="play-btn btn-emerald">
+                立即啟動一筆畫救援 <span class="play-arrow">➔</span>
               </span>
             </div>
           </div>
@@ -815,9 +861,11 @@
         let pinStars = 0;
         let parkStars = 0;
         let towerStars = 0;
+        let drawStars = 0;
         let endlessPin = 0;
         let endlessPark = 0;
         let endlessTower = 0;
+        let endlessDraw = 0;
         let bestWave = 1;
         let playedBarrage = false;
 
@@ -869,18 +917,29 @@
                 '★ ' + towerStars + '/90' + (endlessTower > 0 ? ' · 無盡 ' + endlessTower + 'F' : '');
             }
           }
+
+          const drawRaw = localStorage.getItem('stickman_draw_rescue_save_v1');
+          if (drawRaw) {
+            const dr = JSON.parse(drawRaw);
+            drawStars = Object.values(dr.drawStars || {}).reduce((a, b) => a + Number(b || 0), 0);
+            endlessDraw = Number(dr.endlessDrawBest || 0);
+            if (drawStars > 0 || endlessDraw > 0) {
+              document.getElementById('drawProgressBadge').textContent =
+                '★ ' + drawStars + '/90' + (endlessDraw > 0 ? ' · 無盡 ' + endlessDraw + '關' : '');
+            }
+          }
         } catch (_) {}
 
-        const totalStars = pinStars + parkStars + towerStars;
-        const endlessCombined = endlessPin + endlessPark + endlessTower;
-        document.getElementById('totalStarsStat').textContent = totalStars + ' / 255';
+        const totalStars = pinStars + parkStars + towerStars + drawStars;
+        const endlessCombined = endlessPin + endlessPark + endlessTower + endlessDraw;
+        document.getElementById('totalStarsStat').textContent = totalStars + ' / 345';
         document.getElementById('bestWaveStat').textContent = playedBarrage ? 'Wave ' + bestWave : '待挑戰';
         document.getElementById('endlessBestStat').textContent =
           endlessCombined > 0 ? endlessCombined + ' 關' : '待挑戰';
 
-        // Completion percentage (stars up to 255 + barrage wave up to W6 = 100%)
-        const starScore = Math.min(1, totalStars / 255) * 78;
-        const waveScore = playedBarrage ? Math.min(1, bestWave / 6) * 22 : 0;
+        // Completion percentage (stars up to 345 + barrage wave up to W6 = 100%)
+        const starScore = Math.min(1, totalStars / 345) * 80;
+        const waveScore = playedBarrage ? Math.min(1, bestWave / 6) * 20 : 0;
         const pct = Math.round(starScore + waveScore);
         document.getElementById('overallPctText').textContent = pct + '%';
         document.getElementById('overallBarFill').style.width = Math.max(5, pct) + '%';
@@ -942,6 +1001,7 @@
         if (e.key === '2' && cards[1]) window.location.href = cards[1].getAttribute('href');
         if (e.key === '3' && cards[2]) window.location.href = cards[2].getAttribute('href');
         if (e.key === '4' && cards[3]) window.location.href = cards[3].getAttribute('href');
+        if (e.key === '5' && cards[4]) window.location.href = cards[4].getAttribute('href');
       });
 
       // Juicy Roulette Spotlight Spin + Web Audio Tick!
@@ -1524,7 +1584,103 @@
         ctx.fillText('⚡ 40', 121, 118 + hopY);
       }
 
-      // Unified 60fps animation loop for all 4 card dioramas
+      // --- Diorama 5: Stickman Draw to Save ---
+      const cDraw = document.getElementById('canvasDraw')?.getContext('2d');
+      function renderDrawDiorama(ctx, t, hot) {
+        const W = 420, H = 192;
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#072226');
+        bg.addColorStop(1, '#09111d');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle blueprint grid
+        ctx.strokeStyle = 'rgba(148,163,184,0.07)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < W; gx += 28) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy < H; gy += 28) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+        // Lava moat on left & right
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(0, 166, 132, 26);
+        ctx.fillRect(288, 166, 132, 26);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let lx = 0; lx <= 132; lx += 12) {
+          const wy = 166 + Math.sin(t * 5 + lx * 0.1) * 2;
+          if (lx === 0) ctx.moveTo(lx, wy); else ctx.lineTo(lx, wy);
+        }
+        ctx.stroke();
+        ctx.beginPath();
+        for (let lx = 288; lx <= W; lx += 12) {
+          const wy = 166 + Math.sin(t * 5 + lx * 0.1) * 2;
+          if (lx === 288) ctx.moveTo(lx, wy); else ctx.lineTo(lx, wy);
+        }
+        ctx.stroke();
+
+        // Central Stone Island with grassy top
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(132, 148, 156, 44, [7, 7, 0, 0]);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(134, 149, 152, 7);
+
+        // Stickman safely inside!
+        drawMiniStickman(ctx, 210, 132, 0.92, '#38bdf8', '#fbbf24', t * 1.4, false);
+
+        // Glowing Emerald One-Stroke Arch Dome (wobbles slightly when bees hit!)
+        const wobble = Math.sin(t * (hot ? 14 : 7)) * (hot ? 0.045 : 0.018);
+        ctx.save();
+        ctx.translate(210, 142);
+        ctx.rotate(wobble);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-64, 8);
+        ctx.quadraticCurveTo(-60, -68, 0, -72);
+        ctx.quadraticCurveTo(60, -68, 64, 8);
+        ctx.strokeStyle = '#064e3b';
+        ctx.lineWidth = 12;
+        ctx.stroke();
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 7.5;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(209,250,229,0.75)';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.restore();
+
+        // Hanging Hive top-right
+        ctx.fillStyle = '#f59e0b';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 2;
+        for (const [ry, rw] of [[32, 12], [39, 16], [46, 13]]) {
+          ctx.beginPath(); ctx.ellipse(340, ry, rw, 5.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.fillStyle = '#1c1917';
+        ctx.beginPath(); ctx.arc(340, 41, 4, 0, Math.PI * 2); ctx.fill();
+
+        // Buzzing Angry Bees bouncing off the dome!
+        for (let b = 0; b < 5; b++) {
+          const ang = -Math.PI * 0.85 + b * 0.42 + Math.sin(t * 3 + b) * 0.14;
+          const bounce = 82 + Math.abs(Math.sin(t * (hot ? 7 : 4.2) + b * 1.3)) * 22;
+          const bx = 210 + Math.cos(ang) * bounce;
+          const by = 136 + Math.sin(ang) * bounce * 0.88;
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(bx, by, 6.5, 4.5, ang, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // Unified 60fps animation loop for all 5 card dioramas
       const startT = performance.now();
       function animatePortals(now) {
         const t = (now - startT) / 1000;
@@ -1532,6 +1688,7 @@
         if (cPark) renderParkingDiorama(cPark, t, hoveredIdx === 1);
         if (cBar) renderBarrageDiorama(cBar, t, hoveredIdx === 2);
         if (cTow) renderTowerDiorama(cTow, t, hoveredIdx === 3);
+        if (cDraw) renderDrawDiorama(cDraw, t, hoveredIdx === 4);
         requestAnimationFrame(animatePortals);
       }
       requestAnimationFrame(animatePortals);

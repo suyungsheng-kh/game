@@ -38,7 +38,8 @@ type ScreenState =
   | { view: 'challenge' }
   | { view: 'challenge_result'; cleared: number; totalSec: number; score: number; iqTitle: string };
 
-const CHALLENGE_LEVEL_INDICES = [0, 1, 10, 11, 14, 21];
+// 6-Stage Speed Tower Gauntlet: double mul, boss tower, shield+curse, cross barrel, key+curse, 4-tower double-key!
+const CHALLENGE_LEVEL_INDICES = [2, 5, 10, 12, 17, 23];
 
 function computeIqTitle(score: number, cleared: number): string {
   if (cleared === 0) return 'IQ 12 體育老師算術門徒';
@@ -270,6 +271,12 @@ export function App() {
               🏎️ 移車出庫
             </a>
             <a
+              href={siblingHref('stickman-draw-rescue')}
+              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/70 hover:bg-emerald-500/20 border border-slate-800 hover:border-emerald-400/40 text-xs font-bold text-slate-400 hover:text-emerald-300 transition"
+            >
+              ✏️ 一筆畫
+            </a>
+            <a
               href={siblingHref('neon-frontline-td')}
               className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/70 hover:bg-fuchsia-500/20 border border-slate-800 hover:border-fuchsia-400/40 text-xs font-bold text-slate-400 hover:text-fuchsia-300 transition"
             >
@@ -342,7 +349,7 @@ export function App() {
                 火柴人：<span className="text-violet-400">數字攻塔</span>傳奇
               </h1>
               <p className="text-slate-400 text-sm sm:text-base mt-2 leading-relaxed">
-                別再像廣告演員一樣拿 15 去撞 35 啦！精算「先加後乘、聖盾抵銷減半詛咒、火藥桶雙向破甲」的唯一黃金順序，從見習火柴人一路滾雪球突破 100,000+ 戰力斬殺魔王！
+                每座塔都必須<strong>由下往上逐層突破</strong>！抓準提早翻倍與先加後乘的時機、用聖盾抵銷擋路詛咒、靠十字火藥桶炸碎相鄰塔高牆，一路滾雪球斬殺魔王！
               </p>
             </div>
 
@@ -356,7 +363,7 @@ export function App() {
                   <div>
                     <h2 className="text-xl font-black text-white">魔塔戰役選關（共 30 關）</h2>
                     <p className="text-xs text-slate-400">
-                      點擊任意已開放塔層即可躍入戰鬥 · 內建悔棋退回與算術死鎖檢測提示
+                      由下往上逐層點擊攻塔 · Z 鍵一鍵悔棋 · 內建精確求解與算術死鎖檢測提示
                     </p>
                   </div>
                 </div>

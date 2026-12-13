@@ -19,6 +19,8 @@ import {
   makeInitialTowerState,
   isTowerUnlocked,
   isRoomAccessible,
+  getRoomBlockReason,
+  getBarrelTargets,
   applyTowerRoomAction,
   isTowerStageWon,
   findNextWinningTowerMove,
@@ -188,7 +190,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
     lvl.towers.forEach((t, tIdx) => {
       const tx = startX + heroColW + gap + tIdx * (towerW + gap);
       const roomCount = t.rooms.length;
-      const roomH = roomCount >= 4 ? 82 : 92;
+      const roomH = roomCount >= 5 ? 78 : roomCount === 4 ? 86 : 94;
       const th = roomCount * roomH;
       const ty = groundY - th;
 
@@ -255,11 +257,15 @@ export const TowerGame: React.FC<TowerGameProps> = ({
     resetStage(level);
   }, [level, resetStage]);
 
+  const handleUndoRef = useRef<() => void>(() => {});
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'r' || e.key === 'R') {
         sound.playClick();
         resetStage(level);
+      } else if (e.key === 'z' || e.key === 'Z') {
+        handleUndoRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -292,6 +298,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
     setHintRoomId(null);
     setDeadlockWarning(null);
   };
+  handleUndoRef.current = handleUndo;
 
   // Optimal DFS Hint & Deadlock Check
   const handleHint = () => {
@@ -319,15 +326,20 @@ export const TowerGame: React.FC<TowerGameProps> = ({
     const tower = level.towers[box.tIdx];
     const room = tower.rooms[box.rIdx];
 
-    if (!isRoomAccessible(level, curState, box.tIdx, room)) {
+    const blockReason = getRoomBlockReason(level, curState, box.tIdx, box.rIdx);
+    if (blockReason !== null) {
+      if (blockReason === 'cleared') return;
       // Shake locked room feedback
       sound.playCurse();
       rt.shake = 5;
-      const msg = room.lockColor
-        ? room.lockColor === 'red'
+      const msg =
+        blockReason === 'key_red'
           ? '🔒 需先取得紅鑰匙！'
-          : '🔒 需先取得藍鑰匙！'
-        : '⛓️ 需先肅清前塔敵人！';
+          : blockReason === 'key_cyan'
+            ? '🔒 需先取得藍鑰匙！'
+            : blockReason === 'below'
+              ? '⬆️ 必須由下往上逐層突破！'
+              : '⛓️ 需先肅清前塔敵人！';
       rt.texts.push({
         x: box.x + box.w / 2,
         y: box.y + box.h / 2,
@@ -499,7 +511,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
           vy: -48,
           text:
             outcome.blastedRoomIds && outcome.blastedRoomIds.length > 0
-              ? '💥 轟！上下敵人護甲減半！'
+              ? '💥 轟！上方與左右敵人戰力減半！'
               : '💥 引爆火藥桶！',
           color: '#fb923c',
           life: 0,
@@ -901,15 +913,34 @@ export const TowerGame: React.FC<TowerGameProps> = ({
             ctx.fillText(tf.name, tf.x + tf.w / 2, layout.groundY + 22);
           }
 
+          // Compute hovered barrel's cross-blast target IDs for live preview highlight
+          const barrelPreviewIds = new Set<string>();
+          if (rt.hoveredRoomId) {
+            const hBox = layout.boxes.find((b) => b.roomId === rt.hoveredRoomId);
+            if (hBox) {
+              const hRoom = level.towers[hBox.tIdx].rooms[hBox.rIdx];
+              if (hRoom.kind === 'barrel' && !st.cleared[hRoom.id]) {
+                for (const tg of getBarrelTargets(level, hBox.tIdx, hBox.rIdx)) {
+                  const adj = level.towers[tg.tIdx].rooms[tg.rIdx];
+                  if (!st.cleared[adj.id] && (adj.kind === 'enemy' || adj.kind === 'boss')) {
+                    barrelPreviewIds.add(adj.id);
+                  }
+                }
+              }
+            }
+          }
+
           // Draw Individual Rooms
           for (const box of layout.boxes) {
             const tower = level.towers[box.tIdx];
             const room: RoomDef = tower.rooms[box.rIdx];
             const isCleared = !!st.cleared[room.id];
             const towerOpen = isTowerUnlocked(level, st, box.tIdx);
-            const accessible = isRoomAccessible(level, st, box.tIdx, room);
+            const blockReason = getRoomBlockReason(level, st, box.tIdx, box.rIdx);
+            const accessible = blockReason === null;
             const isHovered = rt.hoveredRoomId === box.roomId && accessible;
             const isHinted = hintRoomId === room.id && !isCleared;
+            const isBarrelTarget = barrelPreviewIds.has(room.id);
             const curVal = st.roomValues[room.id];
 
             // Room Interior Background
@@ -919,23 +950,36 @@ export const TowerGame: React.FC<TowerGameProps> = ({
               ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
             } else if (room.kind === 'boss') {
               ctx.fillStyle = isHovered ? '#450a0a' : '#2c0b14';
-              ctx.strokeStyle = isHovered ? '#f87171' : '#991b1b';
+              ctx.strokeStyle = isHovered ? '#f87171' : accessible ? '#dc2626' : '#7f1d1d';
             } else if (room.kind === 'add' || room.kind === 'mul' || room.kind === 'shield') {
               ctx.fillStyle = isHovered ? '#172554' : '#0f172a';
-              ctx.strokeStyle = isHovered ? '#38bdf8' : '#1e3a8a';
+              ctx.strokeStyle = isHovered ? '#38bdf8' : accessible ? '#3b82f6' : '#1e3a8a';
             } else if (room.kind === 'curse_sub' || room.kind === 'curse_div') {
               ctx.fillStyle = isHovered ? '#2e1065' : '#1b0b36';
-              ctx.strokeStyle = '#7e22ce';
+              ctx.strokeStyle = accessible ? '#a855f7' : '#6b21a8';
             } else {
               ctx.fillStyle = isHovered ? '#1e293b' : '#0f172a';
-              ctx.strokeStyle = isHovered ? '#fbbf24' : '#334155';
+              ctx.strokeStyle = isHovered ? '#fbbf24' : accessible ? '#64748b' : '#334155';
             }
 
-            ctx.lineWidth = isHovered ? 2.8 : 1.8;
+            ctx.lineWidth = isHovered ? 2.8 : accessible ? 2.2 : 1.5;
             ctx.beginPath();
             ctx.roundRect(box.x, box.y, box.w, box.h, 8);
             ctx.fill();
             ctx.stroke();
+
+            // Barrel Hover Cross-Blast Preview Outline!
+            if (isBarrelTarget) {
+              ctx.save();
+              ctx.strokeStyle = '#fb923c';
+              ctx.lineWidth = 3;
+              ctx.setLineDash([5, 4]);
+              ctx.lineDashOffset = -nowSec * 28;
+              ctx.beginPath();
+              ctx.roundRect(box.x - 1, box.y - 1, box.w + 2, box.h + 2, 9);
+              ctx.stroke();
+              ctx.restore();
+            }
 
             // Hint Pulsing Cyan Frame!
             if (isHinted) {
@@ -948,6 +992,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
 
             const midX = box.x + box.w / 2;
             const floorY = box.y + box.h - 10;
+            const compact = box.h < 74;
 
             if (isCleared) {
               // Conquered Golden Banner
@@ -962,7 +1007,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                 if (room.rescuesHostage) {
                   drawMiniStickman(ctx, box.x + box.w - 24, floorY, {
                     color: '#ec4899',
-                    scale: 0.76,
+                    scale: compact ? 0.66 : 0.76,
                     facing: -1,
                     isHostage: true,
                     timeSec: nowSec,
@@ -978,7 +1023,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                       : '#f87171';
                 drawMiniStickman(ctx, enemyX, floorY, {
                   color: enemyColor,
-                  scale: isBoss ? 1.05 : 0.9,
+                  scale: isBoss ? (compact ? 0.9 : 1.05) : compact ? 0.78 : 0.9,
                   facing: -1,
                   isBoss,
                   timeSec: nowSec + box.rIdx,
@@ -988,7 +1033,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                 drawPowerPill(
                   ctx,
                   enemyX,
-                  box.y + 16,
+                  box.y + 15,
                   `${isBoss ? '👑 ' : ''}${formatPower(curVal)}`,
                   canBeat ? 'rgba(6, 78, 59, 0.92)' : 'rgba(127, 29, 29, 0.92)',
                   canBeat ? '#6ee7b7' : '#fecaca',
@@ -999,18 +1044,18 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                 const floatY = Math.sin(nowSec * 4.5 + box.rIdx) * 3;
                 ctx.fillStyle = isMul ? 'rgba(250, 204, 21, 0.18)' : 'rgba(52, 211, 153, 0.16)';
                 ctx.beginPath();
-                ctx.arc(midX, box.y + box.h * 0.56 + floatY, 19, 0, Math.PI * 2);
+                ctx.arc(midX, box.y + box.h * 0.58 + floatY, compact ? 15 : 19, 0, Math.PI * 2);
                 ctx.fill();
 
-                ctx.font = '22px sans-serif';
+                ctx.font = compact ? '19px sans-serif' : '22px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(isMul ? '⚔️' : '🗡️', midX, box.y + box.h * 0.58 + floatY);
+                ctx.fillText(isMul ? '⚔️' : '🗡️', midX, box.y + box.h * 0.6 + floatY);
 
                 drawPowerPill(
                   ctx,
                   midX,
-                  box.y + 16,
+                  box.y + 15,
                   isMul ? `×${curVal} 神兵` : `+${formatPower(curVal)}`,
                   isMul ? '#713f12' : '#064e3b',
                   isMul ? '#fde047' : '#6ee7b7',
@@ -1018,24 +1063,24 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                 );
               } else if (room.kind === 'shield') {
                 const floatY = Math.sin(nowSec * 4) * 3;
-                ctx.font = '24px sans-serif';
+                ctx.font = compact ? '20px sans-serif' : '24px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText('🛡️', midX, box.y + box.h * 0.6 + floatY);
-                drawPowerPill(ctx, midX, box.y + 16, '神聖護盾', '#0c4a6e', '#7dd3fc', '#38bdf8');
+                ctx.fillText('🛡️', midX, box.y + box.h * 0.62 + floatY);
+                drawPowerPill(ctx, midX, box.y + 15, '神聖護盾', '#0c4a6e', '#7dd3fc', '#38bdf8');
               } else if (room.kind === 'curse_sub' || room.kind === 'curse_div') {
-                ctx.font = '22px sans-serif';
+                ctx.font = compact ? '19px sans-serif' : '22px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText('☠️', midX, box.y + box.h * 0.6);
+                ctx.fillText('☠️', midX, box.y + box.h * 0.62);
                 const label = room.kind === 'curse_div' ? `詛咒 ÷${curVal}` : `陷阱 -${formatPower(curVal)}`;
-                drawPowerPill(ctx, midX, box.y + 16, label, '#3b0764', '#e9d5ff', '#a855f7');
+                drawPowerPill(ctx, midX, box.y + 15, label, '#3b0764', '#e9d5ff', '#a855f7');
               } else if (room.kind === 'barrel') {
-                ctx.font = '23px sans-serif';
+                ctx.font = compact ? '20px sans-serif' : '23px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText('💣', midX, box.y + box.h * 0.6);
-                drawPowerPill(ctx, midX, box.y + 16, '上下敵÷2', '#7c2d12', '#fed7aa', '#f97316');
+                ctx.fillText('💣', midX, box.y + box.h * 0.62);
+                drawPowerPill(ctx, midX, box.y + 15, '十字敵÷2', '#7c2d12', '#fed7aa', '#f97316');
               }
 
               // Key Drop Badge inside room!
@@ -1054,9 +1099,9 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                 ctx.fillText(room.grantsKey === 'red' ? '🔑紅' : '🔑藍', box.x + 25, box.y + box.h - 14);
               }
 
-              // Locked Padlock Overlay!
+              // Locked / Upper-Floor Dim Overlay!
               if (room.lockColor && !st.keys[room.lockColor]) {
-                ctx.fillStyle = 'rgba(2, 6, 23, 0.58)';
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.52)';
                 ctx.beginPath();
                 ctx.roundRect(box.x, box.y, box.w, box.h, 8);
                 ctx.fill();
@@ -1065,7 +1110,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                 drawPowerPill(
                   ctx,
                   midX,
-                  box.y + box.h - 16,
+                  box.y + box.h - 15,
                   isRed ? '🔒 需紅鑰' : '🔒 需藍鑰',
                   isRed ? '#7f1d1d' : '#164e63',
                   isRed ? '#fecaca' : '#cffafe',
@@ -1073,6 +1118,12 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                 );
               } else if (!towerOpen) {
                 ctx.fillStyle = 'rgba(2, 6, 23, 0.5)';
+                ctx.beginPath();
+                ctx.roundRect(box.x, box.y, box.w, box.h, 8);
+                ctx.fill();
+              } else if (blockReason === 'below') {
+                // Dimmed upper floor (numbers remain legible for planning ahead!)
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.34)';
                 ctx.beginPath();
                 ctx.roundRect(box.x, box.y, box.w, box.h, 8);
                 ctx.fill();

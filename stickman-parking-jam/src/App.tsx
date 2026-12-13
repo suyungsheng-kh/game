@@ -265,6 +265,12 @@ export function App() {
               🏰 數字攻塔
             </a>
             <a
+              href={siblingHref('stickman-draw-rescue')}
+              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/70 hover:bg-emerald-500/20 border border-slate-800 hover:border-emerald-400/40 text-xs font-bold text-slate-400 hover:text-emerald-300 transition"
+            >
+              ✏️ 一筆畫
+            </a>
+            <a
               href={siblingHref('neon-frontline-td')}
               className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/70 hover:bg-fuchsia-500/20 border border-slate-800 hover:border-fuchsia-400/40 text-xs font-bold text-slate-400 hover:text-fuchsia-300 transition"
             >

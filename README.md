@@ -9,14 +9,15 @@
 
 ---
 
-## 🕹️ 目前收錄的四款獨立遊戲
+## 🕹️ 目前收錄的五款獨立遊戲
 
 | 遊戲名稱 | 資料夾 | 類型與核心特色 | 線上遊玩 |
 | :--- | :--- | :--- | :--- |
 | **📍 火柴人：拔插銷救人**<br>*(Stickman: Pin Rescue)* | [`stickman-pin-rescue/`](./stickman-pin-rescue) | 30 關手工救援戰役 ＋ 無限隨機地牢：水火化黑曜石、強酸氣化岩漿、彈簧空投炸彈、木箱防線、雙人質與火山限時倒數 | [立即遊玩](https://suyungsheng-kh.github.io/game/stickman-pin-rescue/) |
 | **🏎️ 火柴人：移車出庫**<br>*(Stickman: Parking Jam)* | [`stickman-parking-jam/`](./stickman-parking-jam) | 25 關塞車解鎖戰役 ＋ BFS 即時可解無限隨機停車場：護欄死角借位、施工三角錐、閃避低頭族路人火柴人與最佳下一步提示 | [立即遊玩](https://suyungsheng-kh.github.io/game/stickman-parking-jam/) |
 | **💥 火柴人：極限彈幕**<br>*(Stickman: Hyper Barrage)* | [`neon-frontline-td/`](./neon-frontline-td) | 火柴人砲兵沙漏陣地爭奪、`+1`～`+199` / `×2` 牆面反彈充能、12 種肉鴿戰術晶片三選一、自由沙盒實驗室 | [立即遊玩](https://suyungsheng-kh.github.io/game/neon-frontline-td/) |
-| **🏰 火柴人：數字攻塔**<br>*(Stickman: Number Tower)* | [`stickman-number-tower/`](./stickman-number-tower) | 30 關數學驗證戰役 ＋ 無限隨機摩天塔：先加後乘、聖盾抵銷減半詛咒、火藥桶雙向破甲、4 階神兵進化、悔棋退回與死鎖提示 | [立即遊玩](https://suyungsheng-kh.github.io/game/stickman-number-tower/) |
+| **🏰 火柴人：數字攻塔**<br>*(Stickman: Number Tower)* | [`stickman-number-tower/`](./stickman-number-tower) | 30 關由下往上逐層爬塔戰役 ＋ 無限隨機摩天塔：提早翻倍與先加後乘抉擇、聖盾破咒、十字火藥桶跨塔破甲、4 階神兵進化、悔棋與死鎖提示 | [立即遊玩](https://suyungsheng-kh.github.io/game/stickman-number-tower/) |
+| **✏️ 火柴人：一筆畫救援**<br>*(Stickman: Draw to Save)* | [`stickman-draw-rescue/`](./stickman-draw-rescue) | 30 關物理實測一筆畫護罩戰役 ＋ 無限隨機救援：2D 剛體平衡、殺人蜂群、岩漿、尖刺、滾石導流、鐵釘吊掛、強風與定時炸彈 | [立即遊玩](https://suyungsheng-kh.github.io/game/stickman-draw-rescue/) |
 
 ---
 
