@@ -9,7 +9,7 @@
 
 ---
 
-## 🕹️ 目前收錄的五款獨立遊戲
+## 🕹️ 目前收錄的六款獨立遊戲
 
 | 遊戲名稱 | 資料夾 | 類型與核心特色 | 線上遊玩 |
 | :--- | :--- | :--- | :--- |
@@ -18,6 +18,7 @@
 | **💥 火柴人：極限彈幕**<br>*(Stickman: Hyper Barrage)* | [`neon-frontline-td/`](./neon-frontline-td) | 火柴人砲兵沙漏陣地爭奪、`+1`～`+199` / `×2` 牆面反彈充能、12 種肉鴿戰術晶片三選一、自由沙盒實驗室 | [立即遊玩](https://suyungsheng-kh.github.io/game/neon-frontline-td/) |
 | **🏰 火柴人：數字攻塔**<br>*(Stickman: Number Tower)* | [`stickman-number-tower/`](./stickman-number-tower) | 30 關由下往上逐層爬塔戰役 ＋ 無限隨機摩天塔：提早翻倍與先加後乘抉擇、聖盾破咒、十字火藥桶跨塔破甲、4 階神兵進化、悔棋與死鎖提示 | [立即遊玩](https://suyungsheng-kh.github.io/game/stickman-number-tower/) |
 | **✏️ 火柴人：一筆畫救援**<br>*(Stickman: Draw to Save)* | [`stickman-draw-rescue/`](./stickman-draw-rescue) | 30 關物理實測一筆畫護罩戰役 ＋ 無限隨機救援：2D 剛體平衡、殺人蜂群、岩漿、尖刺、滾石導流、鐵釘吊掛、強風與定時炸彈 | [立即遊玩](https://suyungsheng-kh.github.io/game/stickman-draw-rescue/) |
+| **🏃 火柴人：倍增跑酷**<br>*(Stickman: Math Gate Runner)* | [`stickman-crowd-runner/`](./stickman-crowd-runner) | 30 關偽 3D 透視算術跑酷戰役 ＋ 無限千人跑酷：藍紅門即時心算、射擊洗白紅門、拆桶升三管火力、擺盪電鋸、斷橋與終點巨魔決戰 | [立即遊玩](https://suyungsheng-kh.github.io/game/stickman-crowd-runner/) |
 
 ---
 

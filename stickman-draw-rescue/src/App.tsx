@@ -286,6 +286,12 @@ export function App() {
               🏰 數字攻塔
             </a>
             <a
+              href={siblingHref('stickman-crowd-runner')}
+              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/70 hover:bg-cyan-500/20 border border-slate-800 hover:border-cyan-400/40 text-xs font-bold text-slate-400 hover:text-cyan-300 transition"
+            >
+              🏃 倍增跑酷
+            </a>
+            <a
               href={siblingHref('neon-frontline-td')}
               className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/70 hover:bg-fuchsia-500/20 border border-slate-800 hover:border-fuchsia-400/40 text-xs font-bold text-slate-400 hover:text-fuchsia-300 transition"
             >

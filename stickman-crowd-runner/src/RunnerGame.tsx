@@ -1,0 +1,1041 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import confetti from 'canvas-confetti';
+import {
+  RotateCcw,
+  ChevronLeft,
+  ChevronRight,
+  Trophy,
+  Flame,
+  Users,
+} from 'lucide-react';
+import {
+  RunnerLevelDef,
+  RunnerSimWorld,
+  SimTrackObj,
+  createRunnerWorld,
+  stepRunnerWorld,
+  formatGateText,
+  isGatePositive,
+  getSquadHalfWidth,
+} from './runnerEngine';
+import { RUNNER_LEVELS } from './runnerLevels';
+import { sound } from './audio';
+
+const CANVAS_W = 760;
+const CANVAS_H = 510;
+const HORIZON_Y = 118;
+const PLAYER_Y = 436;
+const ROAD_HALF_W = 248;
+const CAM_FOCAL = 210;
+const DRAW_MAX_DZ = 1150;
+
+export interface RunnerGameProps {
+  levelIndex: number;
+  customLevel?: RunnerLevelDef;
+  endlessInfo?: { floor: number; bestFloor: number; onNextEndless: () => void };
+  onBack: () => void;
+  onLevelClear: (
+    levelId: number,
+    stars: number,
+    coinsEarned: number,
+    remainCrowd: number,
+    peakCrowd: number
+  ) => void;
+  onSelectLevel?: (nextIndex: number) => void;
+  challengeMode?: {
+    stageNum: number;
+    totalStages: number;
+    onChallengeFail: () => void;
+  };
+}
+
+interface BurstParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  r: number;
+  life: number;
+  maxLife: number;
+}
+
+function project(trackX: number, dz: number): { sx: number; sy: number; scale: number } {
+  const depth = Math.max(35, dz + CAM_FOCAL);
+  const scale = CAM_FOCAL / depth;
+  return {
+    sx: CANVAS_W * 0.5 + trackX * ROAD_HALF_W * scale,
+    sy: HORIZON_Y + (PLAYER_Y - HORIZON_Y) * scale,
+    scale,
+  };
+}
+
+export const RunnerGame: React.FC<RunnerGameProps> = ({
+  levelIndex,
+  customLevel,
+  endlessInfo,
+  onBack,
+  onLevelClear,
+  onSelectLevel,
+  challengeMode,
+}) => {
+  const level: RunnerLevelDef = customLevel ?? (RUNNER_LEVELS[levelIndex] || RUNNER_LEVELS[0]);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const [phase, setPhase] = useState<'ready' | 'running' | 'boss' | 'won' | 'lost'>('ready');
+  const [hudCrowd, setHudCrowd] = useState(level.startCount);
+  const [hudFirepower, setHudFirepower] = useState(1);
+  const [hudProgress, setHudProgress] = useState(0);
+  const [failReason, setFailReason] = useState('');
+  const [earnedStars, setEarnedStars] = useState(3);
+  const [earnedCoins, setEarnedCoins] = useState(0);
+  const [finalPeak, setFinalPeak] = useState(level.startCount);
+
+  const worldRef = useRef<RunnerSimWorld>(createRunnerWorld(level));
+  const readyRef = useRef(true);
+  const keysRef = useRef({ left: false, right: false });
+  const pointerDownRef = useRef(false);
+  const particlesRef = useRef<BurstParticle[]>([]);
+  const shakeRef = useRef(0);
+
+  const resetStage = useCallback((lvl: RunnerLevelDef, autoStart = false) => {
+    worldRef.current = createRunnerWorld(lvl);
+    readyRef.current = !autoStart;
+    particlesRef.current = [];
+    shakeRef.current = 0;
+    setPhase(autoStart ? 'running' : 'ready');
+    setHudCrowd(lvl.startCount);
+    setHudFirepower(1);
+    setHudProgress(0);
+    setFailReason('');
+    setFinalPeak(lvl.startCount);
+  }, []);
+
+  useEffect(() => {
+    resetStage(level, !!challengeMode);
+  }, [level, challengeMode, resetStage]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        keysRef.current.left = true;
+        if (readyRef.current) {
+          readyRef.current = false;
+          setPhase('running');
+        }
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        keysRef.current.right = true;
+        if (readyRef.current) {
+          readyRef.current = false;
+          setPhase('running');
+        }
+      } else if (e.key === 'r' || e.key === 'R') {
+        sound.playClick();
+        resetStage(level, true);
+      } else if (e.key === ' ' && readyRef.current) {
+        readyRef.current = false;
+        setPhase('running');
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keysRef.current.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keysRef.current.right = false;
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [level, resetStage]);
+
+  const spawnBurst = (sx: number, sy: number, color: string, count = 12) => {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 190;
+      particlesRef.current.push({
+        x: sx,
+        y: sy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 65,
+        color,
+        r: 2.5 + Math.random() * 3.5,
+        life: 0,
+        maxLife: 0.4 + Math.random() * 0.25,
+      });
+    }
+  };
+
+  const steerFromPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const norm = ((e.clientX - rect.left) / rect.width - 0.5) * 2.5;
+    worldRef.current.targetX = Math.max(-0.82, Math.min(0.82, norm));
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointerDownRef.current = true;
+    if (readyRef.current) {
+      sound.playClick();
+      readyRef.current = false;
+      setPhase('running');
+    }
+    steerFromPointer(e);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (pointerDownRef.current || (!readyRef.current && e.pointerType === 'mouse')) {
+      steerFromPointer(e);
+    }
+  };
+
+  const handlePointerUp = () => {
+    pointerDownRef.current = false;
+  };
+
+  // Main 60FPS Pseudo-3D Loop
+  useEffect(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
+    let hudTimer = 0;
+
+    const drawRunnerStickman = (
+      ctx: CanvasRenderingContext2D,
+      sx: number,
+      sy: number,
+      scale: number,
+      color: string,
+      headband: string | null,
+      t: number,
+      seed: number,
+      isBoss = false
+    ) => {
+      const s = scale * (isBoss ? 2.85 : 0.95);
+      if (s < 0.14) return;
+      ctx.save();
+      ctx.translate(sx, sy);
+      const stride = Math.sin(t * 16 + seed) * 6 * s;
+      const bounce = Math.abs(Math.sin(t * 16 + seed)) * 3 * s;
+      ctx.translate(0, -bounce);
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8 * s, 3 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.lineCap = 'round';
+      // Dark outline + colored core
+      for (const pass of [
+        { w: 5.0 * s, col: '#0f172a' },
+        { w: 2.8 * s, col: color },
+      ]) {
+        ctx.strokeStyle = pass.col;
+        ctx.lineWidth = Math.max(1, pass.w);
+        ctx.beginPath();
+        // Legs
+        ctx.moveTo(0, -10 * s);
+        ctx.lineTo(-4.5 * s + stride * 0.45, -1 * s);
+        ctx.moveTo(0, -10 * s);
+        ctx.lineTo(4.5 * s - stride * 0.45, -1 * s);
+        // Torso
+        ctx.moveTo(0, -10 * s);
+        ctx.lineTo(0, -21 * s);
+        // Arms
+        ctx.moveTo(0, -19 * s);
+        ctx.lineTo(-7.5 * s, -15 * s + stride * 0.4);
+        ctx.moveTo(0, -19 * s);
+        ctx.lineTo(7.5 * s, -15 * s - stride * 0.4);
+        ctx.stroke();
+      }
+
+      // Head
+      ctx.fillStyle = isBoss ? '#fee2e2' : '#ffffff';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = Math.max(1.2, 2.2 * s);
+      ctx.beginPath();
+      ctx.arc(0, -26 * s, 6.2 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (headband) {
+        ctx.strokeStyle = headband;
+        ctx.lineWidth = Math.max(1.2, 2.4 * s);
+        ctx.beginPath();
+        ctx.arc(0, -26 * s, 5.4 * s, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+      }
+
+      if (isBoss) {
+        // Golden Demon Crown & Angry Eyes
+        ctx.fillStyle = '#fbbf24';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-12, -33 * s);
+        ctx.lineTo(-16, -44 * s);
+        ctx.lineTo(-5, -38 * s);
+        ctx.lineTo(0, -47 * s);
+        ctx.lineTo(5, -38 * s);
+        ctx.lineTo(16, -44 * s);
+        ctx.lineTo(12, -33 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(-5.5, -26 * s, 3, 0, Math.PI * 2);
+        ctx.arc(5.5, -26 * s, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    };
+
+    const drawPill = (
+      ctx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      text: string,
+      bg: string,
+      fg: string,
+      border: string,
+      fontSize = 14
+    ) => {
+      ctx.save();
+      ctx.font = `900 ${fontSize}px system-ui, "Noto Sans TC", sans-serif`;
+      const w = Math.max(44, ctx.measureText(text).width + 18);
+      const h = fontSize + 10;
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y + 0.5);
+      ctx.restore();
+    };
+
+    const loop = (now: number) => {
+      const dt = Math.min(0.033, (now - lastTs) / 1000);
+      lastTs = now;
+      const nowSec = now / 1000;
+      const world = worldRef.current;
+
+      if (!readyRef.current && (world.phase === 'running' || world.phase === 'boss')) {
+        // Keyboard horizontal velocity
+        const kbDir = (keysRef.current.right ? 1 : 0) - (keysRef.current.left ? 1 : 0);
+        if (kbDir !== 0) {
+          world.targetX = Math.max(-0.82, Math.min(0.82, world.targetX + kbDir * dt * 2.15));
+        }
+
+        const prevPhase = world.phase;
+        stepRunnerWorld(world, dt);
+
+        // Handle sound & particles from simulation events
+        for (const ev of world.events) {
+          const proj =
+            ev.x !== undefined && ev.z !== undefined
+              ? project(ev.x, ev.z - world.playerZ)
+              : { sx: CANVAS_W / 2, sy: PLAYER_Y - 30, scale: 1 };
+          if (ev.type === 'good_gate') {
+            sound.playGoodGate(ev.isMul);
+            spawnBurst(proj.sx, proj.sy - 28, ev.isMul ? '#fde047' : '#38bdf8', ev.isMul ? 18 : 12);
+          } else if (ev.type === 'bad_gate') {
+            sound.playBadGate();
+            shakeRef.current = 8;
+            spawnBurst(proj.sx, proj.sy - 28, '#fb7185', 14);
+          } else if (ev.type === 'gate_tick') {
+            sound.playGateTickUp();
+          } else if (ev.type === 'barrel_break') {
+            sound.playBarrelBreak();
+            spawnBurst(proj.sx, proj.sy - 18, '#fbbf24', 18);
+          } else if (ev.type === 'clash') {
+            sound.playClashPop();
+            shakeRef.current = Math.max(shakeRef.current, 6);
+            spawnBurst(proj.sx, proj.sy - 20, '#f87171', 14);
+          } else if (ev.type === 'saw') {
+            sound.playSawSlice();
+            shakeRef.current = Math.max(shakeRef.current, 7);
+            spawnBurst(proj.sx, proj.sy - 14, '#fb7185', 10);
+          } else if (ev.type === 'boss_hit') {
+            sound.playBossHit();
+            shakeRef.current = Math.max(shakeRef.current, 5);
+            spawnBurst(CANVAS_W / 2 + (Math.random() - 0.5) * 60, PLAYER_Y - 75, '#fb923c', 4);
+          }
+        }
+
+        const nextPhase = world.phase as RunnerSimWorld['phase'];
+        if (prevPhase !== nextPhase) {
+          if (nextPhase === 'boss') {
+            setPhase('boss');
+          } else if (nextPhase === 'won') {
+            sound.playWin();
+            confetti({ particleCount: 90, spread: 80, origin: { y: 0.58 } });
+            setPhase('won');
+            setHudCrowd(world.crowd);
+            setFinalPeak(world.peakCrowd);
+            const stars =
+              world.crowd >= level.star3Remain ? 3 : world.crowd >= level.star2Remain ? 2 : 1;
+            const coins = stars * 40 + Math.min(80, Math.floor(world.crowd * 0.4));
+            setEarnedStars(stars);
+            setEarnedCoins(coins);
+            onLevelClear(level.id, stars, coins, world.crowd, world.peakCrowd);
+          } else if (nextPhase === 'lost') {
+            sound.playFail();
+            shakeRef.current = 12;
+            setPhase('lost');
+            setHudCrowd(0);
+            setFailReason(world.failReason);
+            challengeMode?.onChallengeFail();
+          }
+        }
+
+        hudTimer += dt;
+        if (hudTimer >= 0.08) {
+          hudTimer = 0;
+          setHudCrowd(world.crowd);
+          setHudFirepower(world.firepower);
+          setHudProgress(Math.min(100, Math.round((world.playerZ / level.length) * 100)));
+        }
+      }
+
+      if (shakeRef.current > 0) shakeRef.current = Math.max(0, shakeRef.current - dt * 28);
+      for (const p of particlesRef.current) {
+        p.life += dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 320 * dt;
+      }
+      particlesRef.current = particlesRef.current.filter((p) => p.life < p.maxLife);
+
+      // =======================================================================
+      // Render Pseudo-3D Perspective Bridge & Crowd
+      // =======================================================================
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          if (canvas.width !== CANVAS_W * dpr || canvas.height !== CANVAS_H * dpr) {
+            canvas.width = CANVAS_W * dpr;
+            canvas.height = CANVAS_H * dpr;
+          }
+
+          ctx.save();
+          ctx.scale(dpr, dpr);
+          if (shakeRef.current > 0) {
+            ctx.translate(
+              (Math.random() - 0.5) * shakeRef.current,
+              (Math.random() - 0.5) * shakeRef.current
+            );
+          }
+
+          // 1. Cyber Sunset Horizon Sky
+          const sky = ctx.createLinearGradient(0, 0, 0, HORIZON_Y + 30);
+          sky.addColorStop(0, '#040a1e');
+          sky.addColorStop(0.65, '#0e1e42');
+          sky.addColorStop(1, '#1e3a5f');
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, CANVAS_W, HORIZON_Y + 25);
+
+          // Glowing Horizon Sun / Moon
+          const sunG = ctx.createRadialGradient(CANVAS_W / 2, HORIZON_Y, 8, CANVAS_W / 2, HORIZON_Y, 115);
+          sunG.addColorStop(0, 'rgba(56, 189, 248, 0.36)');
+          sunG.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = sunG;
+          ctx.fillRect(CANVAS_W / 2 - 120, 0, 240, HORIZON_Y + 20);
+
+          // Abyss Ocean Backdrop below horizon
+          const sea = ctx.createLinearGradient(0, HORIZON_Y, 0, CANVAS_H);
+          sea.addColorStop(0, '#07162e');
+          sea.addColorStop(1, '#020617');
+          ctx.fillStyle = sea;
+          ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
+
+          // 2. 3D Perspective Highway Trapezoid
+          const farL = project(-1.05, DRAW_MAX_DZ);
+          const farR = project(1.05, DRAW_MAX_DZ);
+          const nearL = project(-1.05, -90);
+          const nearR = project(1.05, -90);
+
+          const roadG = ctx.createLinearGradient(0, HORIZON_Y, 0, CANVAS_H);
+          roadG.addColorStop(0, '#1e293b');
+          roadG.addColorStop(1, '#0f172a');
+          ctx.fillStyle = roadG;
+          ctx.beginPath();
+          ctx.moveTo(farL.sx, farL.sy);
+          ctx.lineTo(farR.sx, farR.sy);
+          ctx.lineTo(nearR.sx, nearR.sy);
+          ctx.lineTo(nearL.sx, nearL.sy);
+          ctx.closePath();
+          ctx.fill();
+
+          // Scrolling horizontal bridge deck seams & center lane dashes
+          const stripeStep = 140;
+          const firstStripe = Math.floor(world.playerZ / stripeStep) * stripeStep;
+          for (let sz = firstStripe; sz < world.playerZ + DRAW_MAX_DZ; sz += stripeStep) {
+            const dz = sz - world.playerZ;
+            if (dz < -60) continue;
+            const pL = project(-1.02, dz);
+            const pR = project(1.02, dz);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+            ctx.lineWidth = Math.max(1, 2 * pL.scale);
+            ctx.beginPath();
+            ctx.moveTo(pL.sx, pL.sy);
+            ctx.lineTo(pR.sx, pR.sy);
+            ctx.stroke();
+
+            // Center dashed divider
+            const pC1 = project(0, dz);
+            const pC2 = project(0, dz + 55);
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+            ctx.lineWidth = Math.max(1.2, 3.2 * pC1.scale);
+            ctx.beginPath();
+            ctx.moveTo(pC1.sx, pC1.sy);
+            ctx.lineTo(pC2.sx, pC2.sy);
+            ctx.stroke();
+          }
+
+          // Glowing Neon Bridge Guard Rails
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(farL.sx, farL.sy);
+          ctx.lineTo(nearL.sx, nearL.sy);
+          ctx.moveTo(farR.sx, farR.sy);
+          ctx.lineTo(nearR.sx, nearR.sy);
+          ctx.stroke();
+
+          // 3. Draw Pits directly onto bridge deck (back to front)
+          for (const obj of world.objects) {
+            if (obj.kind !== 'pit') continue;
+            const dz1 = obj.z - world.playerZ;
+            const dz2 = obj.z + obj.zLen - world.playerZ;
+            if (dz2 < -60 || dz1 > DRAW_MAX_DZ) continue;
+            const a = project(obj.xMin, Math.max(-80, dz1));
+            const b = project(obj.xMax, Math.max(-80, dz1));
+            const c = project(obj.xMax, Math.min(DRAW_MAX_DZ, dz2));
+            const d = project(obj.xMin, Math.min(DRAW_MAX_DZ, dz2));
+            ctx.fillStyle = '#020617';
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = Math.max(1.5, 3 * a.scale);
+            ctx.beginPath();
+            ctx.moveTo(a.sx, a.sy);
+            ctx.lineTo(b.sx, b.sy);
+            ctx.lineTo(c.sx, c.sy);
+            ctx.lineTo(d.sx, d.sy);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+
+          // 4. Finish Line & Boss Arena Plaza (if within sight)
+          const bossDz = level.length - world.playerZ;
+          if (bossDz <= DRAW_MAX_DZ) {
+            const flL = project(-1.02, bossDz);
+            const flR = project(1.02, bossDz);
+            const sq = 10;
+            for (let k = 0; k < sq; k++) {
+              const x1 = -1.02 + (2.04 * k) / sq;
+              const x2 = -1.02 + (2.04 * (k + 1)) / sq;
+              const p1 = project(x1, bossDz);
+              const p2 = project(x2, bossDz);
+              const p3 = project(x2, bossDz + 26);
+              const p4 = project(x1, bossDz + 26);
+              ctx.fillStyle = k % 2 === 0 ? '#f8fafc' : '#0f172a';
+              ctx.beginPath();
+              ctx.moveTo(p1.sx, p1.sy);
+              ctx.lineTo(p2.sx, p2.sy);
+              ctx.lineTo(p3.sx, p3.sy);
+              ctx.lineTo(p4.sx, p4.sy);
+              ctx.closePath();
+              ctx.fill();
+            }
+
+            // Draw Giant Boss standing past the finish line!
+            if (world.bossHp > 0) {
+              const bp = project(0, bossDz + 85);
+              const bossPunch = world.phase === 'boss' ? Math.sin(nowSec * 22) * 8 : 0;
+              drawRunnerStickman(
+                ctx,
+                bp.sx + bossPunch * 0.4,
+                bp.sy,
+                bp.scale,
+                '#ef4444',
+                null,
+                nowSec * 0.6,
+                0,
+                true
+              );
+              drawPill(
+                ctx,
+                bp.sx,
+                bp.sy - 135 * bp.scale,
+                `👑 ${level.bossName} · ${world.bossHp}`,
+                'rgba(127, 29, 29, 0.92)',
+                '#fef08a',
+                '#ef4444',
+                Math.max(10, Math.round(14 * bp.scale))
+              );
+            }
+            void flL;
+            void flR;
+          }
+
+          // 5. Z-Sorted Track Objects (Far to Near!)
+          const visibleObjs: { obj: SimTrackObj; dz: number }[] = [];
+          for (const obj of world.objects) {
+            if (obj.kind === 'pit') continue;
+            const dz = obj.z - world.playerZ;
+            if (dz < -40 || dz > DRAW_MAX_DZ) continue;
+            if (obj.kind === 'barrel' && obj.broken) continue;
+            if (obj.kind === 'enemy_squad' && obj.cleared) continue;
+            if (obj.kind === 'gate_pair' && obj.triggered && dz < -10) continue;
+            visibleObjs.push({ obj, dz });
+          }
+          visibleObjs.sort((a, b) => b.dz - a.dz);
+
+          for (const { obj, dz } of visibleObjs) {
+            if (obj.kind === 'saw') {
+              const p = project(obj.x, dz);
+              const rPx = obj.radius * ROAD_HALF_W * p.scale;
+              ctx.save();
+              ctx.translate(p.sx, p.sy - rPx * 0.35);
+              ctx.rotate(nowSec * 12);
+              // Saw blade teeth
+              ctx.fillStyle = '#e2e8f0';
+              ctx.strokeStyle = '#be123c';
+              ctx.lineWidth = Math.max(1.2, 2.5 * p.scale);
+              ctx.beginPath();
+              const teeth = 12;
+              for (let i = 0; i < teeth * 2; i++) {
+                const rad = i % 2 === 0 ? rPx : rPx * 0.72;
+                const ang = (i * Math.PI) / teeth;
+                const tx = Math.cos(ang) * rad;
+                const ty = Math.sin(ang) * rad * 0.65;
+                if (i === 0) ctx.moveTo(tx, ty);
+                else ctx.lineTo(tx, ty);
+              }
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = '#dc2626';
+              ctx.beginPath();
+              ctx.arc(0, 0, rPx * 0.25, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            } else if (obj.kind === 'barrel') {
+              const p = project(obj.x, dz);
+              const bw = 54 * p.scale;
+              const bh = 62 * p.scale;
+              ctx.save();
+              ctx.fillStyle = obj.flash > 0 ? '#ffffff' : obj.rewardKind === 'firepower' ? '#d97706' : '#059669';
+              ctx.strokeStyle = obj.rewardKind === 'firepower' ? '#fde047' : '#6ee7b7';
+              ctx.lineWidth = Math.max(1.4, 2.8 * p.scale);
+              ctx.beginPath();
+              ctx.roundRect(p.sx - bw / 2, p.sy - bh, bw, bh, 8 * p.scale);
+              ctx.fill();
+              ctx.stroke();
+
+              // Reward + HP label
+              ctx.fillStyle = '#ffffff';
+              ctx.font = `900 ${Math.max(9, Math.round(13 * p.scale))}px system-ui, sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(
+                obj.rewardKind === 'firepower' ? '🔥火力' : `+${obj.rewardValue}`,
+                p.sx,
+                p.sy - bh * 0.62
+              );
+              ctx.fillStyle = '#fef08a';
+              ctx.font = `900 ${Math.max(8, Math.round(12 * p.scale))}px system-ui, sans-serif`;
+              ctx.fillText(`HP ${obj.hp}`, p.sx, p.sy - bh * 0.26);
+              ctx.restore();
+            } else if (obj.kind === 'enemy_squad') {
+              const p = project(obj.x, dz);
+              const showN = Math.min(28, Math.max(3, Math.ceil(obj.count * 0.45)));
+              const spreadX = obj.width * 0.42;
+              for (let k = 0; k < showN; k++) {
+                const frac = showN === 1 ? 0 : (k / (showN - 1)) * 2 - 1;
+                const ex = obj.x + frac * spreadX * (0.65 + (k % 3) * 0.14);
+                const edz = dz + ((k % 3) - 1) * 18;
+                const ep = project(ex, edz);
+                drawRunnerStickman(
+                  ctx,
+                  ep.sx,
+                  ep.sy,
+                  ep.scale,
+                  obj.flash > 0 ? '#ffffff' : '#ef4444',
+                  '#991b1b',
+                  nowSec,
+                  k * 1.3
+                );
+              }
+              drawPill(
+                ctx,
+                p.sx,
+                p.sy - 46 * p.scale,
+                `⚔️ ${obj.count}`,
+                'rgba(127, 29, 29, 0.92)',
+                '#fecaca',
+                '#ef4444',
+                Math.max(9, Math.round(13 * p.scale))
+              );
+            } else if (obj.kind === 'gate_pair') {
+              const drawHalf = (
+                side: typeof obj.left,
+                x1: number,
+                x2: number,
+                isChosen: boolean
+              ) => {
+                if (obj.triggered && isChosen) return; // shattered!
+                const p1 = project(x1, dz);
+                const p2 = project(x2, dz);
+                const h = 92 * p1.scale;
+                const w = Math.max(12, p2.sx - p1.sx - 4 * p1.scale);
+                const gx = p1.sx + 2 * p1.scale;
+                const gy = p1.sy - h;
+                const good = isGatePositive(side);
+                const isMul = side.op === 'mul';
+
+                ctx.save();
+                ctx.globalAlpha = obj.triggered ? 0.35 : 0.88;
+                ctx.fillStyle =
+                  side.flash > 0
+                    ? 'rgba(255, 255, 255, 0.85)'
+                    : good
+                      ? isMul
+                        ? 'rgba(14, 165, 233, 0.72)'
+                        : 'rgba(2, 132, 199, 0.68)'
+                      : 'rgba(225, 29, 72, 0.72)';
+                ctx.strokeStyle = good ? (isMul ? '#fde047' : '#7dd3fc') : '#fda4af';
+                ctx.lineWidth = Math.max(1.5, 3.2 * p1.scale);
+                ctx.beginPath();
+                ctx.roundRect(gx, gy, w, h, 8 * p1.scale);
+                ctx.fill();
+                ctx.stroke();
+
+                // Giant crisp operation label
+                ctx.globalAlpha = obj.triggered ? 0.45 : 1;
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `900 ${Math.max(12, Math.round(30 * p1.scale))}px system-ui, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(formatGateText(side), gx + w * 0.5, gy + h * 0.5);
+
+                // Shootable target badge!
+                if (side.shootable && !obj.triggered && p1.scale > 0.28) {
+                  ctx.fillStyle = '#fef08a';
+                  ctx.font = `900 ${Math.max(8, Math.round(11 * p1.scale))}px "Noto Sans TC", sans-serif`;
+                  ctx.fillText('🎯 可射擊升級', gx + w * 0.5, gy + h * 0.18);
+                }
+                ctx.restore();
+              };
+
+              drawHalf(obj.left, -0.98, obj.divider, obj.chosenSide === 'left');
+              drawHalf(obj.right, obj.divider, 0.98, obj.chosenSide === 'right');
+            }
+          }
+
+          // 6. Flying Volley Bullets
+          for (const b of world.bullets) {
+            const dz = b.z - world.playerZ;
+            if (dz < -10 || dz > DRAW_MAX_DZ) continue;
+            const p = project(b.x, dz);
+            const r = Math.max(2, (b.tier >= 3 ? 5.2 : 4.0) * p.scale);
+            ctx.fillStyle = b.tier >= 3 ? '#f0abfc' : b.tier === 2 ? '#fde047' : '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(p.sx, p.sy - 18 * p.scale, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 7. Player Cyan Stickman Crowd Swarm!
+          if (world.crowd > 0) {
+            const visibleCount = Math.min(95, world.crowd);
+            const squadSpread = getSquadHalfWidth(world.crowd);
+            const goldenAngle = 2.3999632;
+            const list: { x: number; dz: number; idx: number }[] = [];
+            for (let i = 0; i < visibleCount; i++) {
+              const frac = Math.sqrt((i + 0.5) / visibleCount);
+              const ang = i * goldenAngle;
+              const rx = world.playerX + Math.cos(ang) * frac * squadSpread;
+              const rdz = Math.sin(ang) * frac * 55;
+              list.push({ x: Math.max(-0.92, Math.min(0.92, rx)), dz: rdz, idx: i });
+            }
+            list.sort((a, b) => b.dz - a.dz);
+
+            // Firepower aura beneath crowd!
+            if (world.firepower >= 2) {
+              const cp = project(world.playerX, 0);
+              ctx.fillStyle =
+                world.firepower >= 3 ? 'rgba(217, 70, 239, 0.22)' : 'rgba(250, 204, 21, 0.2)';
+              ctx.beginPath();
+              ctx.ellipse(cp.sx, cp.sy - 4, squadSpread * ROAD_HALF_W * 1.08, 26, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            const limbColor =
+              world.firepower >= 3 ? '#e879f9' : world.firepower === 2 ? '#fbbf24' : '#38bdf8';
+            for (const m of list) {
+              const mp = project(m.x, m.dz);
+              drawRunnerStickman(ctx, mp.sx, mp.sy, mp.scale, limbColor, '#fde047', nowSec, m.idx * 0.7);
+            }
+
+            // Overhead Bold Squad Count Badge!
+            const hp = project(world.playerX, 0);
+            drawPill(
+              ctx,
+              hp.sx,
+              hp.sy - 62,
+              `⚡ ${world.crowd}`,
+              'rgba(8, 47, 73, 0.92)',
+              '#fef08a',
+              world.firepower >= 3 ? '#e879f9' : '#38bdf8',
+              16
+            );
+          }
+
+          // 8. Floating Combat Popups
+          for (const pop of world.popups) {
+            const p = project(pop.x, Math.max(-20, pop.z - world.playerZ));
+            const alpha = Math.max(0, 1 - pop.age / pop.maxAge);
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.font = '900 22px system-ui, "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = '#020617';
+            ctx.lineWidth = 4;
+            const py = p.sy - 54 - pop.age * 55;
+            ctx.strokeText(pop.text, p.sx, py);
+            ctx.fillStyle = pop.color;
+            ctx.fillText(pop.text, p.sx, py);
+            ctx.restore();
+          }
+
+          // 9. Particle Bursts
+          for (const pt of particlesRef.current) {
+            const a = 1 - pt.life / pt.maxLife;
+            ctx.fillStyle = pt.color;
+            ctx.globalAlpha = Math.max(0, a);
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.r * a, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+
+          ctx.restore();
+        }
+      }
+
+      rafId = requestAnimationFrame(loop);
+    };
+
+    rafId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafId);
+  }, [level, challengeMode, onLevelClear]);
+
+  return (
+    <div className="w-full max-w-4xl mx-auto flex flex-col items-center px-3 py-3">
+      {/* Top Header */}
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-slate-900/90 border border-cyan-400/35 rounded-2xl px-3.5 py-2.5 shadow-lg">
+        <button
+          onClick={() => {
+            sound.playClick();
+            onBack();
+          }}
+          className="flex items-center gap-1 text-sm font-bold text-slate-200 hover:text-cyan-300 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+        >
+          <ChevronLeft className="w-4 h-4" />
+          返回選關
+        </button>
+
+        <div className="flex flex-col items-center">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">
+              {challengeMode
+                ? `🏆 極速千人賽 ${challengeMode.stageNum}/${challengeMode.totalStages}`
+                : endlessInfo
+                  ? `♾️ 無盡跑酷 第 ${endlessInfo.floor} 關（最高 ${endlessInfo.bestFloor} 關）`
+                  : `倍增跑酷 STAGE ${level.id}/${RUNNER_LEVELS.length}`}
+            </span>
+            <span className="text-xs text-slate-400 font-mono">進度 {hudProgress}%</span>
+          </div>
+          <h2 className="text-base sm:text-lg font-black text-white mt-0.5">{level.title}</h2>
+        </div>
+
+        <button
+          onClick={() => {
+            sound.playClick();
+            resetStage(level, true);
+          }}
+          title="重新起跑 (R)"
+          className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          重跑
+        </button>
+      </div>
+
+      {/* Subtitle + Live Army & Progress Bar */}
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 mb-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
+        <span className="text-slate-300">{level.subtitle}</span>
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="flex items-center gap-1 font-black text-cyan-300 text-sm">
+            <Users className="w-4 h-4" /> {hudCrowd} 人
+          </span>
+          <span className="flex items-center gap-1 font-black text-amber-300">
+            <Flame className="w-3.5 h-3.5" /> 火力 Lv.{hudFirepower}
+          </span>
+          <span className="text-rose-300 font-extrabold">👑 魔王 {level.bossHp}</span>
+        </div>
+      </div>
+
+      {/* Main 3D Perspective Canvas */}
+      <div className="relative w-full aspect-[760/510] rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_45px_rgba(14,165,233,0.45)] bg-slate-950">
+        <canvas
+          ref={canvasRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          className="w-full h-full block touch-none cursor-ew-resize"
+        />
+
+        {/* Ready Start Overlay */}
+        {phase === 'ready' && (
+          <div
+            onClick={() => {
+              sound.playClick();
+              readyRef.current = false;
+              setPhase('running');
+            }}
+            className="absolute inset-0 bg-slate-950/45 flex flex-col items-center justify-center p-6 text-center cursor-pointer"
+          >
+            <div className="px-6 py-4 rounded-3xl bg-slate-900/90 border-2 border-cyan-400/60 shadow-2xl">
+              <div className="text-xs font-black text-cyan-300 tracking-widest mb-1">
+                點擊畫面或按 A / D 左右方向鍵立刻起跑！
+              </div>
+              <div className="text-xl font-black text-white mb-2">
+                🏃 拖曳控制小隊左右閃避與穿越藍門
+              </div>
+              <div className="text-xs text-slate-300">
+                終點目標：擊倒 <span className="text-rose-300 font-bold">{level.bossName}（HP {level.bossHp}）</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Win Overlay */}
+        {phase === 'won' && !challengeMode && (
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+            <div className="px-3.5 py-1 rounded-full bg-cyan-400/20 border-2 border-cyan-400 text-cyan-300 text-xs font-black tracking-widest mb-2 rotate-[-2deg]">
+              【BOSS CRUSHED!! 軍團大獲全勝！】
+            </div>
+            <h3 className="text-2xl font-black text-white mb-1">👑 斬殺 {level.bossName}！</h3>
+            <p className="text-sm font-black text-cyan-300 mb-1">
+              生還兵力：{hudCrowd} 人 · 本關最高人潮：{finalPeak} 人
+            </p>
+            <div className="flex items-center gap-2 text-3xl my-2">
+              {[1, 2, 3].map((s) => (
+                <span
+                  key={s}
+                  className={
+                    s <= earnedStars
+                      ? 'text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]'
+                      : 'text-slate-700'
+                  }
+                >
+                  ★
+                </span>
+              ))}
+            </div>
+            <p className="text-sm font-bold text-amber-300 mb-5">💰 獲得 +{earnedCoins} 金幣</p>
+
+            <div className="flex flex-wrap justify-center gap-3">
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  resetStage(level, true);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
+              >
+                再跑一次
+              </button>
+              {endlessInfo ? (
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    endlessInfo.onNextEndless();
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
+                >
+                  前進第 {endlessInfo.floor + 1} 關 <ChevronRight className="w-4 h-4" />
+                </button>
+              ) : (
+                onSelectLevel &&
+                levelIndex + 1 < RUNNER_LEVELS.length && (
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      onSelectLevel(levelIndex + 1);
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
+                  >
+                    下一關 <ChevronRight className="w-4 h-4" />
+                  </button>
+                )
+              )}
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  onBack();
+                }}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
+              >
+                返回大廳
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Fail Overlay */}
+        {phase === 'lost' && !challengeMode && (
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+            <div className="px-3.5 py-1 rounded-full bg-rose-500/20 border-2 border-rose-500 text-rose-300 text-xs font-black tracking-widest mb-2 rotate-[2deg]">
+              【SQUAD WIPED OUT!! 全軍覆沒】
+            </div>
+            <h3 className="text-2xl font-black text-white mb-2">💥 軍團在半路陣亡啦！</h3>
+            <p className="text-sm text-rose-200 max-w-md mb-5">{failReason}</p>
+            <button
+              onClick={() => {
+                sound.playClick();
+                resetStage(level, true);
+              }}
+              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm flex items-center gap-1.5 shadow-lg hover:brightness-110 cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" /> 立刻重跑 (R)
+            </button>
+          </div>
+        )}
+
+        {/* Challenge Banner Overlay */}
+        {challengeMode && (phase === 'won' || phase === 'lost') && (
+          <div className="absolute inset-0 bg-slate-950/75 flex flex-col items-center justify-center text-center p-6">
+            <Trophy className="w-12 h-12 text-amber-400 mb-2 animate-bounce" />
+            <h3 className="text-2xl font-black text-white">
+              {phase === 'won' ? '⚡ 巨魔擊破！衝向下一條天橋…' : '💥 軍團全滅！結算極速排名成績中…'}
+            </h3>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
