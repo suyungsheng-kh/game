@@ -1,8 +1,8 @@
 {
-  "name": "neon-frontline-td",
+  "name": "stickman-hyper-barrage",
   "private": false,
-  "version": "1.0.0",
-  "description": "霓虹防線：極限彈幕 (Neon Frontline: Hyper Barrage) — High-FPS HTML5 Canvas neon territory conquest & roguelike barrage tower defense game.",
+  "version": "1.1.0",
+  "description": "火柴人：極限彈幕 (Stickman: Hyper Barrage) — High-FPS HTML5 Canvas stickman neon territory conquest & roguelike barrage game.",
   "license": "MIT",
   "type": "module",
   "scripts": {

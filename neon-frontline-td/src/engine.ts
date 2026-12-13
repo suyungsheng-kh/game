@@ -35,10 +35,10 @@ export const DOME_R_SQ = 144 * 144 + 252 * 252; // 84240
 export const DOME_R = Math.sqrt(DOME_R_SQ); // ~290.24128
 
 const TOP_CANNON_X = 288;
-const TOP_CANNON_Y = 14;
+const TOP_CANNON_Y = 30;
 const BOT_CANNON_X = 288;
-const BOT_CANNON_Y = 850;
-const CANNON_BASE_R = 44;
+const BOT_CANNON_Y = 834;
+const CANNON_BASE_R = 40;
 
 interface WallSeg {
   x1: number;
@@ -88,8 +88,9 @@ export class NeonTerritoryEngine {
   public pendingLevelUps = 0;
   public outcome: 'playing' | 'victory' | 'defeat' = 'playing';
   public acquiredCards: Record<string, number> = {};
-  public enemyTitle = '巡邏哨戒砲';
+  public enemyTitle = '火柴人哨戒兵';
   public lastStandActive = false;
+  private animTime = 0;
 
   public sandbox: SandboxConfig = {
     yellowAutoAim: true,
@@ -469,7 +470,7 @@ export class NeonTerritoryEngine {
   private buildEnemyArchetype(mode: GameMode, wave: number) {
     if (mode !== 'roguelike') {
       return {
-        title: mode === 'classic' ? '鏡像藍核主砲' : '沙盒藍方主砲',
+        title: mode === 'classic' ? '藍軍火柴人砲長' : '沙盒藍軍砲手',
         coreHp: 110,
         fireRate: 3.9,
         multishot: 2,
@@ -485,12 +486,12 @@ export class NeonTerritoryEngine {
     const tier = Math.floor((wave - 1) / 5);
     const rateScale = 1 + (wave - 1) * 0.17;
     const hpScale = 1 + (wave - 1) * 0.28;
-    const suffix = tier > 0 ? ` Mk.${tier + 1}` : '';
+    const suffix = tier > 0 ? ` ★${tier + 1}` : '';
 
     switch (cycle) {
       case 0:
         return {
-          title: `巡邏哨戒砲${suffix}`,
+          title: `火柴人哨戒兵${suffix}`,
           coreHp: Math.round((wave === 1 ? 52 : 85) * hpScale),
           fireRate: (wave === 1 ? 2.95 : 3.45) * rateScale,
           multishot: Math.min(8, 2 + tier * 2),
@@ -502,7 +503,7 @@ export class NeonTerritoryEngine {
         };
       case 1:
         return {
-          title: `高速連射砲${suffix}`,
+          title: `火柴人機槍手${suffix}`,
           coreHp: Math.round(95 * hpScale),
           fireRate: 4.35 * rateScale,
           multishot: Math.min(8, 2 + tier * 2),
@@ -514,7 +515,7 @@ export class NeonTerritoryEngine {
         };
       case 2:
         return {
-          title: `扇形壓制砲${suffix}`,
+          title: `火柴人散彈隊長${suffix}`,
           coreHp: Math.round(120 * hpScale),
           fireRate: 3.35 * rateScale,
           multishot: Math.min(9, 4 + tier * 2),
@@ -526,7 +527,7 @@ export class NeonTerritoryEngine {
         };
       case 3:
         return {
-          title: `雙翼刷牆砲${suffix}`,
+          title: `火柴人雙翼技師${suffix}`,
           coreHp: Math.round(140 * hpScale),
           fireRate: 3.75 * rateScale,
           multishot: Math.min(9, 3 + tier * 2),
@@ -539,7 +540,7 @@ export class NeonTerritoryEngine {
       case 4:
       default:
         return {
-          title: `重裝殲滅首領${suffix}`,
+          title: `火柴人重裝將軍${suffix}`,
           coreHp: Math.round(190 * hpScale),
           fireRate: 4.1 * rateScale,
           multishot: Math.min(10, 5 + tier * 2),
@@ -628,6 +629,7 @@ export class NeonTerritoryEngine {
   }
 
   private stepSingle(dt: number) {
+    this.animTime += dt;
     const yellowPct = (this.yellowCells / Math.max(1, this.totalArenaCells)) * 100;
     const bluePct = 100 - yellowPct;
     this.lastStandActive = yellowPct < 28;
@@ -1639,14 +1641,35 @@ export class NeonTerritoryEngine {
 
     const borderGlow = isPlayer ? '#f59e0b' : '#0284c7';
     const borderCore = isPlayer ? '#fde047' : '#38bdf8';
-    const bodyFill = isPlayer ? '#3b1506' : '#061a40';
+    const bodyFill = isPlayer ? '#2e1205' : '#07193d';
+    const hpRatio = Math.max(0, Math.min(1, c.coreHp / Math.max(1, c.maxCoreHp)));
+    const yellowPct = (this.yellowCells / Math.max(1, this.totalArenaCells)) * 100;
+
+    // 0. Auxiliary Stickman Flank Gunners when sideTurrets > 0!
+    if (c.sideTurrets > 0) {
+      this.renderFlankStickmanCrew(ctx, c, isPlayer);
+    }
+
+    // Pulsing Comeback Overdrive halo when player is in Last Stand (<28%)
+    if (isPlayer && this.lastStandActive) {
+      const pulseR = CANNON_BASE_R + 7 + Math.sin(this.animTime * 12) * 3;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
+      ctx.shadowColor = '#f43f5e';
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 1. Rotating rectangular nozzle / barrel
     ctx.save();
     ctx.rotate(c.angle);
     const kick = c.recoil * 5;
-    const barrelLen = CANNON_BASE_R + 15 - kick;
-    const barrelHalfW = 13;
+    const barrelLen = CANNON_BASE_R + 18 - kick;
+    const barrelHalfW = 12.5;
 
     ctx.shadowColor = borderGlow;
     ctx.shadowBlur = 14;
@@ -1654,62 +1677,322 @@ export class NeonTerritoryEngine {
     ctx.strokeStyle = borderCore;
     ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.roundRect(14, -barrelHalfW, barrelLen - 14, barrelHalfW * 2, 3);
+    ctx.roundRect(12, -barrelHalfW, barrelLen - 12, barrelHalfW * 2, 3);
     ctx.fill();
     ctx.stroke();
 
-    // Auxiliary side-turret barrels if unlocked
-    if (c.sideTurrets > 0) {
-      ctx.lineWidth = 2;
-      for (const sign of [-1, 1]) {
-        ctx.save();
-        ctx.rotate(sign * 0.65);
-        ctx.fillStyle = bodyFill;
-        ctx.beginPath();
-        ctx.roundRect(22, -6, 26, 12, 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
+    // Muzzle accent stripe
+    ctx.fillStyle = borderCore;
+    ctx.fillRect(barrelLen - 6, -barrelHalfW + 2, 3, (barrelHalfW - 2) * 2);
     ctx.restore();
 
-    // 2. Circular base dome
+    // 2. Circular turret cockpit base
     ctx.shadowColor = borderGlow;
-    ctx.shadowBlur = 16;
+    ctx.shadowBlur = 15;
     ctx.fillStyle = bodyFill;
     ctx.strokeStyle = borderCore;
-    ctx.lineWidth = 3.6;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.arc(0, 0, CANNON_BASE_R, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
-    // 3. Core HP arc ring & Bonus Queue counter right inside cannon dome
-    const hpRatio = Math.max(0, Math.min(1, c.coreHp / Math.max(1, c.maxCoreHp)));
+    // 3. Core HP arc ring inside turret
     if (hpRatio < 0.999) {
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = isPlayer ? '#ef4444' : '#22d3ee';
+      ctx.strokeStyle = isPlayer ? '#fb7185' : '#22d3ee';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, 0, CANNON_BASE_R - 7, -Math.PI, -Math.PI + Math.PI * 2 * hpRatio);
+      ctx.arc(0, 0, CANNON_BASE_R - 6, -Math.PI, -Math.PI + Math.PI * 2 * hpRatio);
       ctx.stroke();
     }
 
+    // 4. Expressive Stickman Gunner Commander operating the turret!
+    const isPanicking = isPlayer
+      ? this.lastStandActive || hpRatio < 0.35
+      : yellowPct >= 72 || hpRatio < 0.35;
+    const isCheering = c.bonusAmmoQueue >= 15 && !isPanicking;
+    this.renderStickmanPilot(ctx, c, isPlayer, isCheering, isPanicking);
+
+    // 5. Bonus Ammo Queue Pill Badge beside turret
     if (c.bonusAmmoQueue > 0) {
-      ctx.shadowBlur = 0;
+      const badgeX = CANNON_BASE_R + 24;
+      const badgeY = isPlayer ? -10 : 10;
+      ctx.save();
+      ctx.fillStyle = isPlayer ? 'rgba(120, 53, 15, 0.92)' : 'rgba(12, 74, 110, 0.92)';
+      ctx.strokeStyle = borderCore;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(badgeX - 24, badgeY - 11, 48, 22, 11);
+      ctx.fill();
+      ctx.stroke();
+
       ctx.fillStyle = isPlayer ? '#fef08a' : '#bae6fd';
-      ctx.font = '800 15px system-ui, sans-serif';
+      ctx.font = '900 13px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(
-        `+${c.bonusAmmoQueue}`,
-        0,
-        isPlayer ? -15 : 15
-      );
+      ctx.fillText(`+${c.bonusAmmoQueue}`, badgeX, badgeY + 0.5);
+      ctx.restore();
     }
 
     ctx.restore();
+  }
+
+  private renderStickmanPilot(
+    ctx: CanvasRenderingContext2D,
+    c: CannonState,
+    isPlayer: boolean,
+    isCheering: boolean,
+    isPanicking: boolean
+  ) {
+    ctx.save();
+    const kickOffset = c.recoil * (isPlayer ? 2.8 : -2.8);
+    const bodyY = (isPlayer ? 6 : -6) + kickOffset;
+    const headY = bodyY + (isPlayer ? -8 : 8);
+    const headR = 11;
+    const outline = '#0f172a';
+    const limbColor = isPlayer ? '#fef3c7' : '#e0f2fe';
+
+    // Stickman torso & arms gripping the rotating turret handles!
+    const gripDist = 20 - c.recoil * 3;
+    const leftGripX = Math.cos(c.angle - 0.52) * gripDist;
+    const leftGripY = Math.sin(c.angle - 0.52) * gripDist;
+    const rightGripX = Math.cos(c.angle + 0.52) * gripDist;
+    const rightGripY = Math.sin(c.angle + 0.52) * gripDist;
+
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Dark outer stroke for crisp contrast
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 6.2;
+    ctx.beginPath();
+    ctx.moveTo(0, bodyY + (isPlayer ? 13 : -13));
+    ctx.lineTo(0, bodyY);
+    ctx.moveTo(-4, bodyY);
+    ctx.lineTo(leftGripX, leftGripY);
+    ctx.moveTo(4, bodyY);
+    ctx.lineTo(rightGripX, rightGripY);
+    ctx.stroke();
+
+    // Inner bright stickman limbs
+    ctx.strokeStyle = limbColor;
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+
+    // Fluttering hero headband tails (Player)
+    if (isPlayer) {
+      const wave1 = Math.sin(this.animTime * 9) * 3;
+      const wave2 = Math.cos(this.animTime * 11) * 3;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(-headR + 1, headY - 2);
+      ctx.lineTo(-headR - 11, headY - 6 + wave1);
+      ctx.moveTo(-headR + 1, headY);
+      ctx.lineTo(-headR - 10, headY + 4 + wave2);
+      ctx.stroke();
+    }
+
+    // Crisp white Stickman head (matches stickmanDraw.ts family!)
+    const shakeX = isPanicking ? Math.sin(this.animTime * 36) * 1.6 : 0;
+    const hx = shakeX;
+    const hy = headY;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.arc(hx, hy, headR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Headgear per faction & wave archetype!
+    if (isPlayer) {
+      // Hero golden tactical headband across forehead
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.arc(hx, hy, headR - 1.2, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(hx, hy - headR + 2.2, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Enemy Boss Archetype headgear
+      const cycle = this.mode === 'roguelike' ? (this.wave - 1) % 5 : 0;
+      if (cycle === 4) {
+        // Boss Horns (Heavy General!)
+        ctx.fillStyle = '#e11d48';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 1.6;
+        for (const s of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(hx + s * 6, hy - 7);
+          ctx.lineTo(hx + s * 13, hy - 16);
+          ctx.lineTo(hx + s * 2, hy - 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (cycle === 2 || cycle === 3) {
+        // Officer crest / dual tech antennas
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(hx - 6, hy - 9);
+        ctx.lineTo(hx - 10, hy - 16);
+        ctx.moveTo(hx + 6, hy - 9);
+        ctx.lineTo(hx + 10, hy - 16);
+        ctx.stroke();
+      } else {
+        // Tactical blue visor band
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        ctx.arc(hx, hy, headR - 1.2, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+      }
+    }
+
+    // Expressive Stickman Faces!
+    const lookX = Math.cos(c.angle) * 2.2;
+    const lookY = Math.sin(c.angle) * 1.5;
+    ctx.strokeStyle = outline;
+    ctx.fillStyle = outline;
+    ctx.lineWidth = 1.8;
+
+    if (isPanicking) {
+      // Wide O_O eyes + open O mouth + flying sweat drop!
+      ctx.beginPath();
+      ctx.arc(hx - 3.6, hy - 1, 1.9, 0, Math.PI * 2);
+      ctx.arc(hx + 3.6, hy - 1, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(hx, hy + 4.2, 2.3, 3.0, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Animated cyan sweat drop
+      const dropOffset = (this.animTime * 20) % 7;
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(hx + 13, hy - 5 + dropOffset, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (isCheering) {
+      // Fired-up happy ^ ^ eyes!
+      for (const ex of [-3.6, 3.6]) {
+        ctx.beginPath();
+        ctx.arc(hx + ex, hy - 0.5, 2.4, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(hx, hy + 2.5, 3.5, 0, Math.PI);
+      ctx.stroke();
+    } else if (!isPlayer) {
+      // Rival angry eyebrows + smirk
+      ctx.beginPath();
+      ctx.moveTo(hx - 6 + lookX * 0.5, hy - 4);
+      ctx.lineTo(hx - 1.5 + lookX * 0.5, hy - 1.5);
+      ctx.moveTo(hx + 6 + lookX * 0.5, hy - 4);
+      ctx.lineTo(hx + 1.5 + lookX * 0.5, hy - 1.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(hx - 3.2 + lookX * 0.5, hy + 0.2 + lookY * 0.4, 1.5, 0, Math.PI * 2);
+      ctx.arc(hx + 3.2 + lookX * 0.5, hy + 0.2 + lookY * 0.4, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(hx, hy + 4.2, 2.8, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+    } else {
+      // Hero determined brows & focused eyes tracking aim
+      ctx.beginPath();
+      ctx.moveTo(hx - 5.5 + lookX * 0.4, hy - 3.6);
+      ctx.lineTo(hx - 1.5 + lookX * 0.4, hy - 2.1);
+      ctx.moveTo(hx + 5.5 + lookX * 0.4, hy - 3.6);
+      ctx.lineTo(hx + 1.5 + lookX * 0.4, hy - 2.1);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(hx - 3.2 + lookX * 0.5, hy - 0.2 + lookY * 0.5, 1.5, 0, Math.PI * 2);
+      ctx.arc(hx + 3.2 + lookX * 0.5, hy - 0.2 + lookY * 0.5, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(hx + lookX * 0.3, hy + 3.5, 2.6, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  private renderFlankStickmanCrew(
+    ctx: CanvasRenderingContext2D,
+    c: CannonState,
+    isPlayer: boolean
+  ) {
+    const baseAngle = isPlayer ? -Math.PI / 2 : Math.PI / 2;
+    const borderCore = isPlayer ? '#fde047' : '#38bdf8';
+    const bodyFill = isPlayer ? '#2e1205' : '#07193d';
+
+    for (const sign of [-1, 1] as const) {
+      ctx.save();
+      const fx = sign * 74;
+      const fy = isPlayer ? 2 : -2;
+      ctx.translate(fx, fy);
+
+      // Mini side barrel pointing toward multiplier wall
+      const aimAng = baseAngle + sign * 0.72;
+      ctx.save();
+      ctx.rotate(aimAng);
+      ctx.fillStyle = bodyFill;
+      ctx.strokeStyle = borderCore;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(6, -5, 18 - c.recoil * 2.5, 10, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Cute mini Stickman Gunner helper!
+      const bob = Math.sin(this.animTime * 7 + sign) * 1.2;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 12);
+      ctx.lineTo(0, 2 + bob);
+      ctx.moveTo(0, 4 + bob);
+      ctx.lineTo(Math.cos(aimAng) * 10, Math.sin(aimAng) * 10);
+      ctx.stroke();
+
+      ctx.strokeStyle = isPlayer ? '#fde68a' : '#bae6fd';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Mini Stickman head
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, -4 + bob, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Little helmet band
+      ctx.strokeStyle = borderCore;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, -4 + bob, 6, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+
+      // Cute dot eyes
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(-2.2, -3.5 + bob, 1.1, 0, Math.PI * 2);
+      ctx.arc(2.2, -3.5 + bob, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
   }
 
   private renderEffects(ctx: CanvasRenderingContext2D) {

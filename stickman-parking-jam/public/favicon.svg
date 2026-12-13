@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#0ea5e9"/>
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="#0f172a" stroke="#38bdf8" stroke-width="3.5"/>
+  <!-- Sports Car Body -->
+  <rect x="11" y="21" width="42" height="24" rx="8" fill="#38bdf8" stroke="#0284c7" stroke-width="2.5"/>
+  <rect x="20" y="25" width="24" height="16" rx="5" fill="#bae6fd"/>
+  <!-- Stickman Driver Head -->
+  <circle cx="32" cy="33" r="6.5" fill="#ffffff" stroke="#0f172a" stroke-width="2.5"/>
+  <circle cx="30" cy="32" r="1.2" fill="#0f172a"/>
+  <circle cx="34" cy="32" r="1.2" fill="#0f172a"/>
+</svg>

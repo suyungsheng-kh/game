@@ -1,0 +1,1070 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import confetti from 'canvas-confetti';
+import { RotateCcw, Undo2, Lightbulb, ChevronLeft, ChevronRight, Trophy, Heart } from 'lucide-react';
+import {
+  PARKING_LEVELS,
+  ParkingLevelDef,
+  CarDef,
+  CarColor,
+  computeSlideMove,
+  findNextWinningMove,
+} from './parkingLevels';
+import { sound } from './audio';
+
+const STAGE_SIZE = 520;
+const LOT_ORIGIN = 83;
+const CELL_SIZE = 59; // 6 * 59 = 354 -> 83..437
+
+const CAR_PALETTES: Record<CarColor, { body: string; roof: string; border: string }> = {
+  red: { body: '#ef4444', roof: '#fca5a5', border: '#7f1d1d' },
+  amber: { body: '#f59e0b', roof: '#fde68a', border: '#78350f' },
+  sky: { body: '#0ea5e9', roof: '#bae6fd', border: '#0c4a6e' },
+  emerald: { body: '#10b981', roof: '#a7f3d0', border: '#064e3b' },
+  purple: { body: '#a855f7', roof: '#e9d5ff', border: '#581c87' },
+  orange: { body: '#f97316', roof: '#fed7aa', border: '#7c2d12' },
+  gold: { body: '#eab308', roof: '#fef08a', border: '#713f12' },
+};
+
+interface MovingCarAnim {
+  car: CarDef;
+  fromR: number;
+  fromC: number;
+  toR: number;
+  toC: number;
+  dir: -1 | 1;
+  exits: boolean;
+  progress: number; // 0..1 for internal or phase-1 exit, 1..2 for highway zoom
+  bouncedByPed?: boolean;
+}
+
+interface BumpBubble {
+  x: number;
+  y: number;
+  text: string;
+  life: number;
+}
+
+export interface ParkingGameProps {
+  levelIndex?: number;
+  customLevel?: ParkingLevelDef;
+  endlessInfo?: {
+    floor: number;
+    bestFloor: number;
+    onNextFloor: () => void;
+  };
+  onSelectLevel?: (idx: number) => void;
+  onBack: () => void;
+  onLevelClear: (levelId: number, stars: number, coinsEarned: number, elapsedSec: number) => void;
+  challengeMode?: {
+    stageNum: number;
+    totalStages: number;
+    onChallengeFail: () => void;
+  };
+}
+
+export const ParkingGame: React.FC<ParkingGameProps> = ({
+  levelIndex = 0,
+  customLevel,
+  endlessInfo,
+  onSelectLevel,
+  onBack,
+  onLevelClear,
+  challengeMode,
+}) => {
+  const level: ParkingLevelDef = customLevel ?? (PARKING_LEVELS[levelIndex] || PARKING_LEVELS[0]);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const [cars, setCars] = useState<CarDef[]>(() => structuredClone(level.cars));
+  const [history, setHistory] = useState<CarDef[][]>([]);
+  const [moves, setMoves] = useState(0);
+  const [hearts, setHearts] = useState(3);
+  const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing');
+  const [failReason, setFailReason] = useState('');
+  const [hintMove, setHintMove] = useState<{ carId: string; dir: -1 | 1 } | null>(null);
+  const [usedHint, setUsedHint] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [earnedStars, setEarnedStars] = useState(3);
+  const [earnedCoins, setEarnedCoins] = useState(0);
+
+  const animRef = useRef<{
+    activeSlide: MovingCarAnim | null;
+    exitingCars: MovingCarAnim[];
+    recoil: { carId: string; dx: number; dy: number; t: number } | null;
+    bubbles: BumpBubble[];
+    pedAngryId: string | null;
+    pedAngryTimer: number;
+    shake: number;
+    startTime: number;
+    pointerStart: { carId: string; x: number; y: number; halfDir: -1 | 1; triggered: boolean } | null;
+  }>({
+    activeSlide: null,
+    exitingCars: [],
+    recoil: null,
+    bubbles: [],
+    pedAngryId: null,
+    pedAngryTimer: 0,
+    shake: 0,
+    startTime: performance.now(),
+    pointerStart: null,
+  });
+
+  const carsRef = useRef<CarDef[]>(cars);
+  carsRef.current = cars;
+  const heartsRef = useRef(hearts);
+  heartsRef.current = hearts;
+  const statusRef = useRef(status);
+  statusRef.current = status;
+
+  const resetLevel = useCallback((lvl: ParkingLevelDef) => {
+    const fresh = structuredClone(lvl.cars);
+    setCars(fresh);
+    carsRef.current = fresh;
+    setHistory([]);
+    setMoves(0);
+    setHearts(3);
+    heartsRef.current = 3;
+    setStatus('playing');
+    statusRef.current = 'playing';
+    setFailReason('');
+    setHintMove(null);
+    setUsedHint(false);
+    setElapsedSec(0);
+    animRef.current = {
+      activeSlide: null,
+      exitingCars: [],
+      recoil: null,
+      bubbles: [],
+      pedAngryId: null,
+      pedAngryTimer: 0,
+      shake: 0,
+      startTime: performance.now(),
+      pointerStart: null,
+    };
+  }, []);
+
+  useEffect(() => {
+    resetLevel(level);
+  }, [level, resetLevel]);
+
+  // Compute pedestrian current cell coordinate (0..gridSize) along its side
+  const getPedCellPos = useCallback((ped: ParkingLevelDef['pedestrians'][number], nowMs: number) => {
+    const t = nowMs / 1000;
+    const raw = (ped.phase * 2 + t * ped.speed * 0.32) % 2;
+    const pingPong = raw <= 1 ? raw : 2 - raw; // 0..1
+    const dir = raw <= 1 ? 1 : -1;
+    return {
+      cellPos: 0.35 + pingPong * (level.gridSize - 0.7),
+      dir,
+    };
+  }, [level.gridSize]);
+
+  // Execute a car slide attempt!
+  const attemptSlide = useCallback(
+    (carId: string, dir: -1 | 1) => {
+      if (statusRef.current !== 'playing') return;
+      if (animRef.current.activeSlide) return;
+
+      const curCars = carsRef.current;
+      const car = curCars.find((c) => c.id === carId);
+      if (!car) return;
+
+      const res = computeSlideMove(level.gridSize, level.curbs, level.cones, curCars, carId, dir);
+      setHintMove(null);
+
+      if (!res.valid) {
+        // Blocked immediately! Recoil & honk!
+        sound.playCarHonk();
+        const dx = car.axis === 'h' ? dir * 8 : 0;
+        const dy = car.axis === 'v' ? dir * 8 : 0;
+        animRef.current.recoil = { carId, dx, dy, t: 0 };
+        animRef.current.shake = 5;
+        const cx = LOT_ORIGIN + (car.col + (car.axis === 'h' ? car.len / 2 : 0.5)) * CELL_SIZE;
+        const cy = LOT_ORIGIN + (car.row + (car.axis === 'v' ? car.len / 2 : 0.5)) * CELL_SIZE;
+        animRef.current.bubbles.push({
+          x: cx,
+          y: cy - 18,
+          text: res.blockerType === 'curb' ? '🧱 撞護欄啦！' : res.blockerType === 'cone' ? '🚧 有三角錐！' : '💢 叭叭！擋路！',
+          life: 0.75,
+        });
+        return;
+      }
+
+      // Check if exiting right into a patrolling Smartphone Stickman Pedestrian!
+      if (res.exits && level.pedestrians.length > 0) {
+        const exitSide: 'left' | 'right' | 'top' | 'bottom' =
+          car.axis === 'h' ? (dir === -1 ? 'left' : 'right') : dir === -1 ? 'top' : 'bottom';
+        const exitLane = car.axis === 'h' ? car.row + 0.5 : car.col + 0.5;
+        const nowMs = performance.now();
+
+        for (const ped of level.pedestrians) {
+          if (ped.side === exitSide) {
+            const { cellPos } = getPedCellPos(ped, nowMs + 140); // slight lookahead for travel time to curb
+            if (Math.abs(cellPos - exitLane) < 0.75) {
+              // Pedestrian collision!!
+              sound.playCarHonk();
+              animRef.current.pedAngryId = ped.id;
+              animRef.current.pedAngryTimer = 1.1;
+              animRef.current.shake = 11;
+              const edgeX =
+                exitSide === 'left'
+                  ? LOT_ORIGIN - 18
+                  : exitSide === 'right'
+                    ? LOT_ORIGIN + level.gridSize * CELL_SIZE + 18
+                    : LOT_ORIGIN + exitLane * CELL_SIZE;
+              const edgeY =
+                exitSide === 'top'
+                  ? LOT_ORIGIN - 18
+                  : exitSide === 'bottom'
+                    ? LOT_ORIGIN + level.gridSize * CELL_SIZE + 18
+                    : LOT_ORIGIN + exitLane * CELL_SIZE;
+
+              animRef.current.bubbles.push({
+                x: Math.max(70, Math.min(STAGE_SIZE - 70, edgeX)),
+                y: Math.max(40, Math.min(STAGE_SIZE - 40, edgeY)),
+                text: '💢 喂！沒看我在滑手機嗎！',
+                life: 1.15,
+              });
+
+              const nextHearts = heartsRef.current - 1;
+              setHearts(nextHearts);
+              heartsRef.current = nextHearts;
+              setMoves((m) => m + 1);
+
+              if (nextHearts <= 0) {
+                setStatus('lost');
+                statusRef.current = 'lost';
+                setFailReason('連續撞到滑手機的路人火柴人 3 次，駕照當場吊銷啦！');
+                sound.playFail();
+                challengeMode?.onChallengeFail();
+              }
+              return;
+            }
+          }
+        }
+      }
+
+      // Valid slide! Save undo snapshot & start smooth slide animation
+      setHistory((prev) => [...prev, structuredClone(curCars)]);
+      setMoves((m) => m + 1);
+      sound.playCarZoom(res.exits);
+
+      animRef.current.activeSlide = {
+        car: structuredClone(car),
+        fromR: car.row,
+        fromC: car.col,
+        toR: res.targetRow,
+        toC: res.targetCol,
+        dir,
+        exits: res.exits,
+        progress: 0,
+      };
+    },
+    [level, getPedCellPos, challengeMode]
+  );
+
+  // Undo handler
+  const handleUndo = () => {
+    if (status !== 'playing' || history.length === 0 || animRef.current.activeSlide) return;
+    sound.playClick();
+    const prev = history[history.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setCars(prev);
+    carsRef.current = prev;
+    setHintMove(null);
+  };
+
+  // Real-time BFS Hint handler
+  const handleHint = () => {
+    if (status !== 'playing' || animRef.current.activeSlide) return;
+    sound.playClick();
+    setUsedHint(true);
+    const { firstMove } = findNextWinningMove(level.gridSize, level.curbs, level.cones, carsRef.current);
+    if (firstMove) {
+      setHintMove(firstMove);
+    }
+  };
+
+  // Keyboard R retry
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'r' || e.key === 'R') {
+        sound.playClick();
+        resetLevel(level);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [level, resetLevel]);
+
+  // 60FPS Animation & Canvas Render Loop
+  useEffect(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const drawVehicle = (
+      ctx: CanvasRenderingContext2D,
+      car: CarDef,
+      px: number,
+      py: number,
+      angleRad: number,
+      isHinted: boolean,
+      hintDir: -1 | 1 | null,
+      nowSec: number
+    ) => {
+      const w = (car.axis === 'h' ? car.len : 1) * CELL_SIZE - 8;
+      const h = (car.axis === 'v' ? car.len : 1) * CELL_SIZE - 8;
+      const pal = CAR_PALETTES[car.color];
+
+      ctx.save();
+      ctx.translate(px + w / 2 + 4, py + h / 2 + 4);
+      ctx.rotate(angleRad);
+
+      // Drop shadow
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.38)';
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 + 2, -h / 2 + 4, w, h, 13);
+      ctx.fill();
+
+      // Hint pulsing halo
+      if (isHinted) {
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 4 + Math.sin(nowSec * 10) * 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 16);
+        ctx.stroke();
+      }
+
+      // Tires
+      ctx.fillStyle = '#0f172a';
+      if (car.axis === 'h') {
+        const tireX = w / 2 - 14;
+        [-tireX, tireX - 10].forEach((tx) => {
+          ctx.fillRect(tx, -h / 2 - 2, 12, 4);
+          ctx.fillRect(tx, h / 2 - 2, 12, 4);
+        });
+      } else {
+        const tireY = h / 2 - 14;
+        [-tireY, tireY - 10].forEach((ty) => {
+          ctx.fillRect(-w / 2 - 2, ty, 4, 12);
+          ctx.fillRect(w / 2 - 2, ty, 4, 12);
+        });
+      }
+
+      // Main chassis
+      ctx.fillStyle = pal.body;
+      ctx.strokeStyle = pal.border;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -h / 2, w, h, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cabin roof / sunroof
+      const cw = car.axis === 'h' ? w * 0.56 : w - 12;
+      const ch = car.axis === 'v' ? h * 0.56 : h - 12;
+      ctx.fillStyle = pal.roof;
+      ctx.beginPath();
+      ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 8);
+      ctx.fill();
+
+      // Sunroof Stickman Driver Head!
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, -1, 7.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cute driver eyes
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(-2.5, -2, 1.3, 0, Math.PI * 2);
+      ctx.arc(2.5, -2, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (car.isVip) {
+        // Tiny golden crown on VIP driver!
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#854d0e';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-6, -8);
+        ctx.lineTo(-4, -14);
+        ctx.lineTo(0, -10);
+        ctx.lineTo(4, -14);
+        ctx.lineTo(6, -8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Subtle axis arrows on bumpers
+      ctx.fillStyle = 'rgba(255,255,255,0.78)';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (car.axis === 'h') {
+        ctx.fillText('◂', -w / 2 + 9, 0);
+        ctx.fillText('▸', w / 2 - 9, 0);
+      } else {
+        ctx.fillText('▴', 0, -h / 2 + 9);
+        ctx.fillText('▾', 0, h / 2 - 9);
+      }
+
+      // Animated Hint Direction Arrow!
+      if (isHinted && hintDir) {
+        const bounce = Math.sin(nowSec * 12) * 5;
+        ctx.fillStyle = '#22d3ee';
+        ctx.strokeStyle = '#083344';
+        ctx.lineWidth = 3;
+        ctx.font = '900 20px sans-serif';
+        const ax = car.axis === 'h' ? hintDir * (w / 2 + 14 + bounce) : 0;
+        const ay = car.axis === 'v' ? hintDir * (h / 2 + 14 + bounce) : 0;
+        const label = car.axis === 'h' ? (hintDir === -1 ? '⬅' : '➡') : hintDir === -1 ? '⬆' : '⬇';
+        ctx.strokeText(label, ax, ay);
+        ctx.fillText(label, ax, ay);
+      }
+
+      ctx.restore();
+    };
+
+    const drawPedestrian = (
+      ctx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      facing: number,
+      angry: boolean,
+      nowSec: number
+    ) => {
+      ctx.save();
+      ctx.translate(x, y);
+      if (angry) {
+        ctx.translate(0, -Math.abs(Math.sin(nowSec * 22)) * 9);
+      }
+      ctx.scale(facing >= 0 ? 1 : -1, 1);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 9, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Legs walking
+      const leg = angry ? 7 : Math.sin(nowSec * 10) * 5.5;
+      ctx.strokeStyle = angry ? '#ef4444' : '#f8fafc';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 2);
+      ctx.lineTo(-leg, 12);
+      ctx.moveTo(0, 2);
+      ctx.lineTo(leg, 12);
+      // Torso
+      ctx.moveTo(0, 2);
+      ctx.lineTo(0, -10);
+      // Arms holding smartphone!
+      if (angry) {
+        ctx.moveTo(0, -7);
+        ctx.lineTo(-9, -16);
+        ctx.moveTo(0, -7);
+        ctx.lineTo(9, -16);
+      } else {
+        ctx.moveTo(0, -7);
+        ctx.lineTo(8, -3);
+      }
+      ctx.stroke();
+
+      // Smartphone glow!
+      if (!angry) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(8, -7, 5, 8);
+      }
+
+      // Head
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, -16, 6.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Eyes looking at phone
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(2.5, -15, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.04, (now - lastTs) / 1000);
+      lastTs = now;
+      const anim = animRef.current;
+
+      if (statusRef.current === 'playing') {
+        setElapsedSec(Math.floor((now - anim.startTime) / 1000));
+      }
+
+      if (anim.shake > 0) anim.shake = Math.max(0, anim.shake - dt * 28);
+      if (anim.pedAngryTimer > 0) anim.pedAngryTimer = Math.max(0, anim.pedAngryTimer - dt);
+
+      if (anim.recoil) {
+        anim.recoil.t += dt * 9;
+        if (anim.recoil.t >= 1) anim.recoil = null;
+      }
+
+      for (let i = anim.bubbles.length - 1; i >= 0; i--) {
+        anim.bubbles[i].life -= dt;
+        anim.bubbles[i].y -= dt * 22;
+        if (anim.bubbles[i].life <= 0) anim.bubbles.splice(i, 1);
+      }
+
+      // Advance active sliding car
+      if (anim.activeSlide) {
+        const s = anim.activeSlide;
+        const distCells = Math.max(1, Math.abs(s.toR - s.fromR) + Math.abs(s.toC - s.fromC));
+        s.progress += (dt * 17) / distCells;
+        if (s.progress >= 1) {
+          // Commit state!
+          if (s.exits) {
+            const remaining = carsRef.current.filter((c) => c.id !== s.car.id);
+            setCars(remaining);
+            carsRef.current = remaining;
+            s.progress = 1;
+            anim.exitingCars.push(s);
+            anim.activeSlide = null;
+            sound.playCoin(level.cars.length - remaining.length);
+
+            if (remaining.length === 0 && statusRef.current === 'playing') {
+              statusRef.current = 'won';
+              setStatus('won');
+              const sec = Math.max(1, Math.round((now - anim.startTime) / 1000));
+              setElapsedSec(sec);
+              let stars = 3;
+              if (heartsRef.current < 3 || usedHint) stars = 2;
+              if (heartsRef.current === 1) stars = 1;
+              const coins = stars * 40 + level.cars.length * 10;
+              setEarnedStars(stars);
+              setEarnedCoins(coins);
+              sound.playWin();
+              confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+              onLevelClear(level.id, stars, coins, sec);
+            }
+          } else {
+            const updated = carsRef.current.map((c) =>
+              c.id === s.car.id ? { ...c, row: s.toR, col: s.toC } : c
+            );
+            setCars(updated);
+            carsRef.current = updated;
+            anim.activeSlide = null;
+          }
+        }
+      }
+
+      // Advance highway zoom-away cars
+      for (let i = anim.exitingCars.length - 1; i >= 0; i--) {
+        anim.exitingCars[i].progress += dt * 2.8;
+        if (anim.exitingCars[i].progress >= 2.2) {
+          anim.exitingCars.splice(i, 1);
+        }
+      }
+
+      // Render Canvas
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const dpr = window.devicePixelRatio || 1;
+          if (canvas.width !== STAGE_SIZE * dpr || canvas.height !== STAGE_SIZE * dpr) {
+            canvas.width = STAGE_SIZE * dpr;
+            canvas.height = STAGE_SIZE * dpr;
+          }
+          ctx.save();
+          ctx.scale(dpr, dpr);
+          if (anim.shake > 0) {
+            ctx.translate((Math.random() - 0.5) * anim.shake, (Math.random() - 0.5) * anim.shake);
+          }
+
+          // 1. Outer Ring Highway Asphalt
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
+
+          // Grass corners
+          ctx.fillStyle = '#15803d';
+          [
+            [0, 0],
+            [STAGE_SIZE - 26, 0],
+            [0, STAGE_SIZE - 26],
+            [STAGE_SIZE - 26, STAGE_SIZE - 26],
+          ].forEach(([gx, gy]) => {
+            ctx.fillRect(gx, gy, 26, 26);
+          });
+
+          // Dashed highway center divider line
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([12, 12]);
+          ctx.strokeRect(41, 41, STAGE_SIZE - 82, STAGE_SIZE - 82);
+          ctx.setLineDash([]);
+
+          // 2. Inner Parking Lot Floor
+          const lotPx = level.gridSize * CELL_SIZE;
+          ctx.fillStyle = '#334155';
+          ctx.beginPath();
+          ctx.roundRect(LOT_ORIGIN, LOT_ORIGIN, lotPx, lotPx, 10);
+          ctx.fill();
+
+          // Parking stall grid lines
+          ctx.strokeStyle = 'rgba(226, 232, 240, 0.2)';
+          ctx.lineWidth = 1.8;
+          for (let i = 0; i <= level.gridSize; i++) {
+            const pos = LOT_ORIGIN + i * CELL_SIZE;
+            ctx.beginPath();
+            ctx.moveTo(pos, LOT_ORIGIN);
+            ctx.lineTo(pos, LOT_ORIGIN + lotPx);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(LOT_ORIGIN, pos);
+            ctx.lineTo(LOT_ORIGIN + lotPx, pos);
+            ctx.stroke();
+          }
+
+          // 3. Draw Open Exit Arrows vs Concrete Yellow-Black Curb Walls!
+          const drawCurbSegment = (x1: number, y1: number, x2: number, y2: number, blocked: boolean, outDir: string) => {
+            if (blocked) {
+              // Yellow-black hazard curb beam + red/white end bollards
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 10;
+              ctx.lineCap = 'butt';
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(x2, y2);
+              ctx.stroke();
+
+              ctx.strokeStyle = '#facc15';
+              ctx.lineWidth = 6;
+              ctx.setLineDash([9, 9]);
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(x2, y2);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            } else {
+              // Subtle green EXIT arrow painted on pavement!
+              const mx = (x1 + x2) * 0.5;
+              const my = (y1 + y2) * 0.5;
+              ctx.fillStyle = 'rgba(52, 211, 153, 0.65)';
+              ctx.font = '900 13px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              const ox = outDir === 'L' ? -12 : outDir === 'R' ? 12 : 0;
+              const oy = outDir === 'U' ? -12 : outDir === 'D' ? 12 : 0;
+              const sym = outDir === 'L' ? '◂' : outDir === 'R' ? '▸' : outDir === 'U' ? '▴' : '▾';
+              ctx.fillText(sym, mx + ox, my + oy);
+            }
+          };
+
+          for (let i = 0; i < level.gridSize; i++) {
+            const start = LOT_ORIGIN + i * CELL_SIZE;
+            const end = start + CELL_SIZE;
+            drawCurbSegment(start, LOT_ORIGIN, end, LOT_ORIGIN, level.curbs.top.includes(i), 'U');
+            drawCurbSegment(start, LOT_ORIGIN + lotPx, end, LOT_ORIGIN + lotPx, level.curbs.bottom.includes(i), 'D');
+            drawCurbSegment(LOT_ORIGIN, start, LOT_ORIGIN, end, level.curbs.left.includes(i), 'L');
+            drawCurbSegment(LOT_ORIGIN + lotPx, start, LOT_ORIGIN + lotPx, end, level.curbs.right.includes(i), 'R');
+          }
+
+          // 4. Draw Traffic Cones inside lot
+          for (const cn of level.cones) {
+            const cx = LOT_ORIGIN + (cn.col + 0.5) * CELL_SIZE;
+            const cy = LOT_ORIGIN + (cn.row + 0.5) * CELL_SIZE;
+            ctx.fillStyle = '#ea580c';
+            ctx.strokeStyle = '#7c2d12';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(cx - 15, cy - 15, 30, 30, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          const nowSec = now / 1000;
+
+          // 5. Draw Parked & Sliding Cars
+          for (const c of carsRef.current) {
+            if (anim.activeSlide && anim.activeSlide.car.id === c.id) continue;
+            let rx = LOT_ORIGIN + c.col * CELL_SIZE;
+            let ry = LOT_ORIGIN + c.row * CELL_SIZE;
+            if (anim.recoil && anim.recoil.carId === c.id) {
+              const wave = Math.sin(anim.recoil.t * Math.PI);
+              rx += anim.recoil.dx * wave;
+              ry += anim.recoil.dy * wave;
+            }
+            const isHinted = hintMove?.carId === c.id;
+            drawVehicle(ctx, c, rx, ry, 0, isHinted, isHinted ? hintMove!.dir : null, nowSec);
+          }
+
+          if (anim.activeSlide) {
+            const s = anim.activeSlide;
+            const r = s.fromR + (s.toR - s.fromR) * Math.min(1, s.progress);
+            const c = s.fromC + (s.toC - s.fromC) * Math.min(1, s.progress);
+            drawVehicle(ctx, s.car, LOT_ORIGIN + c * CELL_SIZE, LOT_ORIGIN + r * CELL_SIZE, 0, false, null, nowSec);
+          }
+
+          // Highway zoom-out cars!
+          for (const ex of anim.exitingCars) {
+            const p = ex.progress - 1; // 0..1.2
+            let rx = LOT_ORIGIN + ex.toC * CELL_SIZE;
+            let ry = LOT_ORIGIN + ex.toR * CELL_SIZE;
+            let rot = 0;
+            // Turn 90 degrees onto highway and zoom!
+            if (ex.car.axis === 'h') {
+              rx = ex.dir === -1 ? 14 : STAGE_SIZE - 75;
+              ry += (ex.dir === -1 ? -1 : 1) * p * 340;
+              rot = Math.PI / 2;
+            } else {
+              ry = ex.dir === -1 ? 14 : STAGE_SIZE - 75;
+              rx += (ex.dir === -1 ? 1 : -1) * p * 340;
+              rot = Math.PI / 2;
+            }
+            drawVehicle(ctx, ex.car, rx, ry, rot, false, null, nowSec);
+          }
+
+          // 6. Draw Smartphone Stickman Pedestrians!
+          for (const ped of level.pedestrians) {
+            const { cellPos, dir } = getPedCellPos(ped, now);
+            let px = 0;
+            let py = 0;
+            if (ped.side === 'top') {
+              px = LOT_ORIGIN + cellPos * CELL_SIZE;
+              py = LOT_ORIGIN - 24;
+            } else if (ped.side === 'bottom') {
+              px = LOT_ORIGIN + cellPos * CELL_SIZE;
+              py = LOT_ORIGIN + lotPx + 22;
+            } else if (ped.side === 'left') {
+              px = LOT_ORIGIN - 24;
+              py = LOT_ORIGIN + cellPos * CELL_SIZE;
+            } else {
+              px = LOT_ORIGIN + lotPx + 24;
+              py = LOT_ORIGIN + cellPos * CELL_SIZE;
+            }
+            const isAngry = anim.pedAngryId === ped.id && anim.pedAngryTimer > 0;
+            drawPedestrian(ctx, px, py, dir, isAngry, nowSec);
+          }
+
+          // 7. Draw Speech / Collision Bubbles
+          for (const b of anim.bubbles) {
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, b.life * 2);
+            ctx.font = '900 13px "Noto Sans TC", sans-serif';
+            const tw = ctx.measureText(b.text).width + 18;
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(b.x - tw / 2, b.y - 14, tw, 26, 999);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#fef08a';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(b.text, b.x, b.y - 1);
+            ctx.restore();
+          }
+
+          ctx.restore();
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [level, hintMove, usedHint, getPedCellPos, onLevelClear]);
+
+  // Pointer Controls (Swipe OR Click Front/Back half of vehicle!)
+  const getStagePos = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * STAGE_SIZE,
+      y: ((e.clientY - rect.top) / rect.height) * STAGE_SIZE,
+    };
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (status !== 'playing' || animRef.current.activeSlide) return;
+    const { x, y } = getStagePos(e);
+    const colFloat = (x - LOT_ORIGIN) / CELL_SIZE;
+    const rowFloat = (y - LOT_ORIGIN) / CELL_SIZE;
+    const col = Math.floor(colFloat);
+    const row = Math.floor(rowFloat);
+
+    const hitCar = carsRef.current.find((c) => {
+      if (c.axis === 'h') {
+        return row === c.row && col >= c.col && col < c.col + c.len;
+      }
+      return col === c.col && row >= c.row && row < c.row + c.len;
+    });
+
+    if (hitCar) {
+      const center =
+        hitCar.axis === 'h'
+          ? hitCar.col + hitCar.len / 2
+          : hitCar.row + hitCar.len / 2;
+      const halfDir: -1 | 1 =
+        (hitCar.axis === 'h' ? colFloat : rowFloat) >= center ? 1 : -1;
+      animRef.current.pointerStart = {
+        carId: hitCar.id,
+        x,
+        y,
+        halfDir,
+        triggered: false,
+      };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const ps = animRef.current.pointerStart;
+    if (!ps || ps.triggered) return;
+    const { x, y } = getStagePos(e);
+    const dx = x - ps.x;
+    const dy = y - ps.y;
+    const car = carsRef.current.find((c) => c.id === ps.carId);
+    if (!car) return;
+
+    if (car.axis === 'h' && Math.abs(dx) >= 14) {
+      ps.triggered = true;
+      attemptSlide(car.id, dx > 0 ? 1 : -1);
+    } else if (car.axis === 'v' && Math.abs(dy) >= 14) {
+      ps.triggered = true;
+      attemptSlide(car.id, dy > 0 ? 1 : -1);
+    }
+  };
+
+  const handlePointerUp = () => {
+    const ps = animRef.current.pointerStart;
+    animRef.current.pointerStart = null;
+    if (!ps || ps.triggered) return;
+    // Quick tap/click -> slide toward the half of the car clicked!
+    attemptSlide(ps.carId, ps.halfDir);
+  };
+
+  return (
+    <div className="w-full max-w-2xl mx-auto flex flex-col items-center px-3 py-3">
+      {/* Top Header */}
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-slate-900/90 border border-sky-400/30 rounded-2xl px-3.5 py-2.5 shadow-lg">
+        <button
+          onClick={() => {
+            sound.playClick();
+            onBack();
+          }}
+          className="flex items-center gap-1 text-sm font-bold text-slate-200 hover:text-sky-300 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+        >
+          <ChevronLeft className="w-4 h-4" />
+          返回大廳
+        </button>
+
+        <div className="flex flex-col items-center">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-extrabold px-2 py-0.5 rounded-full bg-sky-400/20 text-sky-300 border border-sky-400/40">
+              {challengeMode
+                ? `🏆 排名連戰 ${challengeMode.stageNum}/${challengeMode.totalStages}`
+                : endlessInfo
+                  ? `♾️ 無盡移車 第 ${endlessInfo.floor} 層（最高 ${endlessInfo.bestFloor} 層）`
+                  : `移車出庫 STAGE ${level.id}/${PARKING_LEVELS.length}`}
+            </span>
+            <span className="text-xs text-slate-400 font-mono">
+              步數 {moves} · ⏱ {elapsedSec}s
+            </span>
+          </div>
+          <h2 className="text-base sm:text-lg font-black text-white mt-0.5">{level.title}</h2>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {!challengeMode && (
+            <button
+              onClick={handleHint}
+              title="BFS 最佳下一步提示"
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-400/30 transition cursor-pointer"
+            >
+              <Lightbulb className="w-3.5 h-3.5" />
+              提示
+            </button>
+          )}
+          <button
+            onClick={handleUndo}
+            disabled={history.length === 0}
+            title="復原上一步"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 border border-slate-600 transition cursor-pointer"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+            復原
+          </button>
+          <button
+            onClick={() => {
+              sound.playClick();
+              resetLevel(level);
+            }}
+            title="重新開始 (R)"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Subtitle + Remaining Cars & Safety Hearts */}
+      <div className="w-full flex items-center justify-between gap-2 px-3 py-1.5 mb-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
+        <span className="text-slate-300 truncate">{level.subtitle}</span>
+        <div className="flex items-center gap-3 shrink-0">
+          {level.pedestrians.length > 0 && (
+            <span className="flex items-center gap-0.5" title="安全駕照愛心">
+              {[1, 2, 3].map((h) => (
+                <Heart
+                  key={h}
+                  className={`w-3.5 h-3.5 ${h <= hearts ? 'text-rose-500 fill-rose-500' : 'text-slate-600'}`}
+                />
+              ))}
+            </span>
+          )}
+          <span className="font-extrabold text-sky-300">
+            🚗 剩餘：{cars.length}/{level.cars.length}
+          </span>
+        </div>
+      </div>
+
+      {/* Square Parking Stage Canvas */}
+      <div className="relative w-full max-w-[490px] aspect-square rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_40px_rgba(15,23,42,0.9)] bg-slate-900">
+        <canvas
+          ref={canvasRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          className="w-full h-full block touch-none cursor-grab active:cursor-grabbing"
+        />
+
+        {/* Win Overlay */}
+        {status === 'won' && !challengeMode && (
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+            <div className="px-3 py-1 rounded-full bg-sky-400/20 border border-sky-400/50 text-sky-300 text-xs font-black tracking-wider mb-2">
+              PARKING CLEAR!! 全員華麗出庫！
+            </div>
+            <h3 className="text-2xl font-black text-white mb-2">🏎️ 停車場清空完畢！</h3>
+            <div className="flex items-center gap-2 text-3xl my-2">
+              {[1, 2, 3].map((s) => (
+                <span key={s} className={s <= earnedStars ? 'text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]' : 'text-slate-600'}>
+                  ★
+                </span>
+              ))}
+            </div>
+            <p className="text-sm text-amber-300 font-bold mb-5">
+              獲得賞金 +{earnedCoins} 💰 · 共 {moves} 步 · 耗時 {elapsedSec} 秒
+            </p>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  resetLevel(level);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
+              >
+                再玩一次
+              </button>
+              {endlessInfo ? (
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    endlessInfo.onNextFloor();
+                  }}
+                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-500 text-slate-950 font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
+                >
+                  邁向第 {endlessInfo.floor + 1} 層 <ChevronRight className="w-4 h-4" />
+                </button>
+              ) : levelIndex < PARKING_LEVELS.length - 1 && onSelectLevel ? (
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    onSelectLevel(levelIndex + 1);
+                  }}
+                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 text-slate-950 font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
+                >
+                  下一關 <ChevronRight className="w-4 h-4" />
+                </button>
+              ) : (
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    onBack();
+                  }}
+                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg cursor-pointer"
+                >
+                  <Trophy className="w-4 h-4" /> 返回大廳領獎
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Lose Overlay */}
+        {status === 'lost' && !challengeMode && (
+          <div className="absolute inset-0 bg-slate-950/82 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+            <div className="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 text-xs font-black tracking-wider mb-2">
+              LICENSE REVOKED!! 廣告三寶重現！
+            </div>
+            <h3 className="text-2xl font-black text-white mb-2">💥 駕照吊銷啦！</h3>
+            <p className="text-sm text-slate-300 max-w-xs leading-relaxed mb-5">{failReason}</p>
+            <button
+              onClick={() => {
+                sound.playClick();
+                resetLevel(level);
+              }}
+              className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" /> 重新考照挑戰 (R)
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Level Quick-Select Strip */}
+      {!challengeMode && !endlessInfo && onSelectLevel && (
+        <div className="w-full max-w-[490px] flex items-center justify-center flex-wrap gap-1.5 mt-3">
+          {PARKING_LEVELS.map((lv, idx) => (
+            <button
+              key={lv.id}
+              onClick={() => {
+                sound.playClick();
+                onSelectLevel(idx);
+              }}
+              className={`w-7 h-7 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                idx === levelIndex
+                  ? 'bg-sky-400 text-slate-950 shadow-[0_0_12px_rgba(56,189,248,0.6)]'
+                  : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 border border-slate-700'
+              }`}
+            >
+              {lv.id}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

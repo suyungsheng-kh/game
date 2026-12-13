@@ -104,11 +104,11 @@ export const UPGRADE_POOL: UpgradeCard[] = [
   },
   {
     id: 'side_drones',
-    name: '雙翼斜射副砲',
-    subtitle: '加裝自動刷牆副砲',
-    description: '在主砲兩側加裝斜向副砲，自動朝左右倍率牆發射常規充能彈！',
+    name: '雙翼火柴人砲手',
+    subtitle: '召喚左右翼副砲兵刷牆',
+    description: '召喚兩名火柴人副砲手駐守基地左右翼，自動朝兩側倍率牆發射充能彈！',
     rarity: 'legendary',
-    icon: '🛸',
+    icon: '🪖',
     maxStacks: 2,
   },
   {

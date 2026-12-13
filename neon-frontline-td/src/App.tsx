@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import {
   Crosshair,
   Flame,
+  Home,
   Pause,
   Play,
   RotateCcw,
@@ -28,6 +29,37 @@ const BOX_PRESETS: Array<{ label: string; kind: 'add' | 'multiply'; value: numbe
   { label: '×2', kind: 'multiply', value: 2 },
 ];
 
+const SAVE_KEY = 'stickman_barrage_save_v1';
+
+interface BarrageSave {
+  bestWave: number;
+  bestCaptures: number;
+}
+
+function loadBarrageSave(): BarrageSave {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        bestWave: Math.max(1, Number(parsed.bestWave || 1)),
+        bestCaptures: Math.max(0, Number(parsed.bestCaptures || 0)),
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { bestWave: 1, bestCaptures: 0 };
+}
+
+function computeCommanderRank(wave: number, captures: number, victory: boolean): string {
+  if (!victory && wave <= 1 && captures < 120) return '見習擦砲火柴人新兵';
+  if (wave >= 6 || captures >= 4500) return 'SSS 級假廣告終結大元帥';
+  if (wave >= 4 || captures >= 2600) return 'S 級紫晶刷牆火柴人戰神';
+  if (wave >= 2 || captures >= 1200) return 'A 級沙漏陣地火柴人砲長';
+  return victory ? 'B 級神準反彈火柴人射手' : 'C 級奮戰到底火柴人衛兵';
+}
+
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<NeonTerritoryEngine | null>(null);
@@ -37,6 +69,7 @@ export default function App() {
   const engine = engineRef.current;
 
   const [snap, setSnap] = useState<GameSnapshot>(() => engine.getSnapshot());
+  const [saveRecord, setSaveRecord] = useState<BarrageSave>(() => loadBarrageSave());
   const [draftCards, setDraftCards] = useState<UpgradeCard[]>([]);
   const [autoPickCards, setAutoPickCards] = useState(false);
   const [showSandboxDrawer, setShowSandboxDrawer] = useState(false);
@@ -97,8 +130,29 @@ export default function App() {
     }
   }, [snap.mode, snap.pendingLevelUps, snap.acquiredCards, draftCards.length, autoPickCards, engine]);
 
-  // Fire victory confetti once per win
+  // Fire victory confetti & persist best wave record once per outcome
   useEffect(() => {
+    if (snap.outcome !== 'playing') {
+      const clearedWave =
+        snap.mode === 'roguelike'
+          ? snap.outcome === 'victory'
+            ? snap.wave + 1
+            : snap.wave
+          : 1;
+      setSaveRecord((prev) => {
+        const next: BarrageSave = {
+          bestWave: Math.max(prev.bestWave, clearedWave),
+          bestCaptures: Math.max(prev.bestCaptures, snap.totalCaptures),
+        };
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    }
+
     if (snap.outcome === 'victory' && !victoryCelebratedRef.current) {
       victoryCelebratedRef.current = true;
       confetti({
@@ -110,7 +164,7 @@ export default function App() {
     } else if (snap.outcome === 'playing') {
       victoryCelebratedRef.current = false;
     }
-  }, [snap.outcome]);
+  }, [snap.outcome, snap.mode, snap.wave, snap.totalCaptures]);
 
   const toCanvasCoords = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
@@ -214,63 +268,112 @@ export default function App() {
       ? engine.boxes.find((b) => b.id === snap.selectedBoxId) ?? null
       : null;
 
+  const inLocalDist =
+    typeof window !== 'undefined' && window.location.pathname.replace(/\\/g, '/').includes('/dist/');
+  const lobbyHref = inLocalDist ? '../../index.html' : '../';
+  const siblingHref = (slug: string) =>
+    inLocalDist ? `../../${slug}/dist/index.html` : `../${slug}/`;
+
   return (
-    <div className="relative flex h-dvh w-screen flex-col items-center justify-between overflow-hidden bg-[#03060f] text-slate-100">
+    <div className="relative flex h-dvh w-screen flex-col items-center justify-between overflow-hidden bg-[radial-gradient(circle_at_50%_0%,#2a123f_0%,#090d16_62%,#020617_100%)] text-slate-100">
       {/* Subtle ambient neon glow backdrop */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-28 left-1/2 h-64 w-96 -translate-x-1/2 rounded-full bg-sky-500/10 blur-3xl" />
+        <div className="absolute -top-28 left-1/2 h-64 w-96 -translate-x-1/2 rounded-full bg-fuchsia-500/10 blur-3xl" />
         <div className="absolute -bottom-28 left-1/2 h-64 w-96 -translate-x-1/2 rounded-full bg-amber-500/10 blur-3xl" />
       </div>
 
-      {/* Top Header & Territory Tug-of-War HUD */}
-      <header className="z-10 flex w-full max-w-2xl flex-col gap-1.5 px-3 pt-2 pb-1">
+      {/* Unified Stickman Arcade Top Header & Territory Tug-of-War HUD */}
+      <header className="z-10 flex w-full max-w-4xl flex-col gap-1.5 px-3 pt-2 pb-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-amber-400 to-orange-600 text-sm font-black text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.5)]">
-              砲
-            </span>
-            <div>
-              <h1 className="text-sm font-extrabold tracking-wide text-white sm:text-base">
-                霓虹防線：極限彈幕 <span className="text-amber-400">NEON TD</span>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <a
+              href={lobbyHref}
+              title="返回網頁遊戲作品集總大廳"
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-xs font-bold text-slate-300 transition hover:border-amber-400/50 hover:bg-slate-800 hover:text-white"
+            >
+              <Home className="h-3.5 w-3.5" />
+              <span>大廳</span>
+            </a>
+            <a
+              href={siblingHref('stickman-pin-rescue')}
+              className="hidden lg:inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs font-bold text-slate-400 transition hover:border-amber-400/40 hover:bg-amber-500/20 hover:text-amber-300"
+            >
+              📍 拔插銷救人
+            </a>
+            <a
+              href={siblingHref('stickman-parking-jam')}
+              className="hidden lg:inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs font-bold text-slate-400 transition hover:border-sky-400/40 hover:bg-sky-500/20 hover:text-sky-300"
+            >
+              🏎️ 移車出庫
+            </a>
+            <a
+              href={siblingHref('stickman-number-tower')}
+              className="hidden lg:inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs font-bold text-slate-400 transition hover:border-violet-400/40 hover:bg-violet-500/20 hover:text-violet-300"
+            >
+              🏰 數字攻塔
+            </a>
+
+            <div className="flex items-center gap-2 pl-0.5">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-amber-300 via-amber-400 to-fuchsia-500 text-slate-950 shadow-[0_0_12px_rgba(217,70,239,0.45)]">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
+                  <circle cx="12" cy="11" r="4.5" fill="#ffffff" stroke="#0f172a" strokeWidth="2.2" />
+                  <path d="M8 9.5 Q12 8 16 9.5" stroke="#d97706" strokeWidth="2" strokeLinecap="round" />
+                  <path d="M12 15.5 L12 21 M12 17 L7 13 M12 17 L17 13" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
+                </svg>
+              </span>
+              <h1 className="text-sm font-black tracking-wide text-white sm:text-base">
+                火柴人：<span className="text-amber-300">極限彈幕</span>
               </h1>
             </div>
           </div>
 
-          {/* 3-Mode Switcher */}
-          <div className="flex items-center rounded-lg border border-slate-800 bg-slate-900/90 p-0.5 text-xs font-bold">
-            <button
-              onClick={() => switchMode('roguelike')}
-              className={`flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
-                snap.mode === 'roguelike'
-                  ? 'bg-amber-400 text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.45)]'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <Flame className="h-3.5 w-3.5" />
-              肉鴿闖關
-            </button>
-            <button
-              onClick={() => switchMode('classic')}
-              className={`flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
-                snap.mode === 'classic'
-                  ? 'bg-fuchsia-500 text-white shadow-[0_0_10px_rgba(217,70,239,0.5)]'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              經典對決
-            </button>
-            <button
-              onClick={() => switchMode('sandbox')}
-              className={`flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
-                snap.mode === 'sandbox'
-                  ? 'bg-cyan-400 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.5)]'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <Sliders className="h-3.5 w-3.5" />
-              自由沙盒
-            </button>
+          <div className="flex items-center gap-2">
+            {saveRecord.bestWave > 1 && (
+              <span
+                className="hidden sm:inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-slate-900/90 px-2.5 py-1 text-xs font-extrabold text-amber-300"
+                title="肉鴿闖關歷史最高紀錄"
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                最高 W{saveRecord.bestWave}
+              </span>
+            )}
+
+            {/* 3-Mode Switcher */}
+            <div className="flex items-center rounded-xl border border-slate-800 bg-slate-900/90 p-0.5 text-xs font-bold">
+              <button
+                onClick={() => switchMode('roguelike')}
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 transition ${
+                  snap.mode === 'roguelike'
+                    ? 'bg-amber-400 text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.45)]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Flame className="h-3.5 w-3.5" />
+                肉鴿闖關
+              </button>
+              <button
+                onClick={() => switchMode('classic')}
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 transition ${
+                  snap.mode === 'classic'
+                    ? 'bg-fuchsia-500 text-white shadow-[0_0_10px_rgba(217,70,239,0.5)]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                經典對決
+              </button>
+              <button
+                onClick={() => switchMode('sandbox')}
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 transition ${
+                  snap.mode === 'sandbox'
+                    ? 'bg-cyan-400 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.5)]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Sliders className="h-3.5 w-3.5" />
+                自由沙盒
+              </button>
+            </div>
           </div>
         </div>
 
@@ -450,25 +553,47 @@ export default function App() {
             </div>
           )}
 
-          {/* Victory / Defeat Modal */}
+          {/* Victory / Defeat Modal with Expressive Stickman Illustration & Rank */}
           {snap.outcome !== 'playing' && (
-            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/85 p-6 text-center backdrop-blur-md">
+            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/88 p-6 text-center backdrop-blur-md">
               <div
-                className={`mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border-2 ${
+                className={`mb-2.5 flex h-20 w-20 items-center justify-center rounded-2xl border-2 ${
                   snap.outcome === 'victory'
-                    ? 'border-amber-400 bg-amber-500/20 text-amber-300 shadow-[0_0_30px_rgba(251,191,36,0.4)]'
-                    : 'border-rose-500 bg-rose-500/20 text-rose-400 shadow-[0_0_30px_rgba(244,63,94,0.4)]'
+                    ? 'border-amber-400 bg-amber-500/15 shadow-[0_0_30px_rgba(251,191,36,0.4)]'
+                    : 'border-rose-500 bg-rose-500/15 shadow-[0_0_30px_rgba(244,63,94,0.4)]'
                 }`}
               >
-                <Trophy className="h-8 w-8" />
+                {snap.outcome === 'victory' ? (
+                  <svg viewBox="0 0 64 64" className="h-16 w-16" fill="none">
+                    <path d="M19 23 L9 20 M19 25 L10 28" stroke="#f59e0b" strokeWidth="3" strokeLinecap="round" />
+                    <circle cx="32" cy="24" r="10.5" fill="#ffffff" stroke="#0f172a" strokeWidth="3.5" />
+                    <path d="M22.5 21 Q32 17.5 41.5 21" stroke="#f59e0b" strokeWidth="3.5" strokeLinecap="round" />
+                    <path d="M26.5 23.5 Q28.5 21 30.5 23.5 M33.5 23.5 Q35.5 21 37.5 23.5" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
+                    <path d="M28 27.5 Q32 31.5 36 27.5" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
+                    <path d="M32 34.5 L32 48 M32 38 L19 27 M32 38 L45 27 M32 48 L24 58 M32 48 L40 58" stroke="#fde047" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 64 64" className="h-16 w-16" fill="none">
+                    <circle cx="24" cy="11" r="2.5" fill="#facc15" />
+                    <circle cx="40" cy="11" r="2.5" fill="#facc15" />
+                    <circle cx="32" cy="26" r="10.5" fill="#ffffff" stroke="#0f172a" strokeWidth="3.5" />
+                    <path d="M26.5 23.5 L30 27 M30 23.5 L26.5 27 M34 23.5 L37.5 27 M37.5 23.5 L34 27" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
+                    <path d="M28.5 31 Q32 28 35.5 31" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
+                    <path d="M32 36.5 L32 49 M32 40 L21 47 M32 40 L43 47 M32 49 L23 57 M32 49 L41 57" stroke="#fb7185" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
               </div>
 
+              <span className="mb-1 rounded-full border border-fuchsia-400/40 bg-fuchsia-500/20 px-3 py-0.5 text-[11px] font-black text-fuchsia-200">
+                軍階評定：{computeCommanderRank(snap.wave, snap.totalCaptures, snap.outcome === 'victory')}
+              </span>
+
               <h2 className="text-2xl font-black tracking-wide text-white">
-                {snap.outcome === 'victory' ? '藍方防線全面瓦解！' : '己方核心防線失守！'}
+                {snap.outcome === 'victory' ? '藍軍火柴人防線瓦解！' : '火柴人主砲陣地失守！'}
               </h2>
               <p className="mt-1 text-xs text-slate-300">
                 累計吞噬領地網格：<span className="font-bold text-amber-300">{snap.totalCaptures}</span> 格
-                {snap.mode === 'roguelike' && ` · 突破波次 Wave ${snap.wave}`}
+                {snap.mode === 'roguelike' && ` · 突破波次 Wave ${snap.wave}（${snap.enemyTitle}）`}
               </p>
 
               <div className="mt-5 flex flex-wrap justify-center gap-2.5">

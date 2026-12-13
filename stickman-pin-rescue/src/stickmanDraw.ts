@@ -1,0 +1,359 @@
+// Shared expressive Stickman renderer for HTML5 Canvas
+
+export type StickmanPose =
+  | 'idle'
+  | 'walk'
+  | 'knight'
+  | 'cheer'
+  | 'panic'
+  | 'burnt'
+  | 'bonked'
+  | 'goblin'
+  | 'hostage';
+
+export interface DrawStickmanOptions {
+  x: number; // foot center X
+  y: number; // foot bottom Y
+  scale?: number; // 1.0 = ~54px tall
+  color?: string;
+  pose?: StickmanPose;
+  facing?: 1 | -1;
+  time?: number; // seconds
+  hasSword?: boolean;
+  isHostage?: boolean;
+}
+
+export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOptions): void {
+  const {
+    x,
+    y,
+    scale = 1,
+    pose = 'idle',
+    facing = 1,
+    time = 0,
+    hasSword = false,
+    isHostage = false,
+  } = opts;
+
+  const isGoblin = pose === 'goblin';
+  const isBurnt = pose === 'burnt';
+  const bodyColor = isBurnt
+    ? '#27272a'
+    : opts.color ?? (isGoblin ? '#dc2626' : isHostage ? '#db2777' : '#1e293b');
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale * facing, scale);
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 13, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const jumpOffset = pose === 'cheer' ? Math.abs(Math.sin(time * 9)) * -10 : 0;
+  const breathe =
+    pose === 'idle' || pose === 'knight' || pose === 'hostage' || isGoblin
+      ? Math.sin(time * 4.5) * 1.4
+      : 0;
+  const panicShake =
+    pose === 'panic'
+      ? Math.sin(time * 38) * 2.2
+      : pose === 'hostage'
+        ? Math.sin(time * 22) * 1.1
+        : 0;
+
+  ctx.translate(panicShake, jumpOffset);
+
+  const hipY = -18;
+  const neckY = -36 + breathe;
+  const headY = -46 + breathe;
+  const headR = 9.5;
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = bodyColor;
+  ctx.lineWidth = 4.5;
+
+  // Legs
+  ctx.beginPath();
+  if (pose === 'walk') {
+    const swing = Math.sin(time * 13) * 9;
+    ctx.moveTo(0, hipY);
+    ctx.lineTo(-swing, -9);
+    ctx.lineTo(-swing * 1.1, 0);
+    ctx.moveTo(0, hipY);
+    ctx.lineTo(swing, -9);
+    ctx.lineTo(swing * 1.1, 0);
+  } else if (pose === 'cheer') {
+    ctx.moveTo(0, hipY);
+    ctx.lineTo(-9, -8);
+    ctx.lineTo(-11, 0);
+    ctx.moveTo(0, hipY);
+    ctx.lineTo(9, -8);
+    ctx.lineTo(11, 0);
+  } else if (pose === 'bonked') {
+    ctx.moveTo(0, -12);
+    ctx.lineTo(-12, -4);
+    ctx.moveTo(0, -12);
+    ctx.lineTo(11, -2);
+  } else {
+    ctx.moveTo(0, hipY);
+    ctx.lineTo(-7, 0);
+    ctx.moveTo(0, hipY);
+    ctx.lineTo(7, 0);
+  }
+  ctx.stroke();
+
+  // Torso
+  const actualHipY = pose === 'bonked' ? -12 : hipY;
+  const actualNeckY = pose === 'bonked' ? -28 : neckY;
+  ctx.beginPath();
+  ctx.moveTo(0, actualHipY);
+  ctx.lineTo(0, actualNeckY);
+  ctx.stroke();
+
+  // Arms
+  ctx.beginPath();
+  if (pose === 'cheer') {
+    const wave = Math.sin(time * 12) * 3;
+    ctx.moveTo(0, actualNeckY + 3);
+    ctx.lineTo(-13, actualNeckY - 11 + wave);
+    ctx.moveTo(0, actualNeckY + 3);
+    ctx.lineTo(13, actualNeckY - 11 - wave);
+  } else if (pose === 'panic') {
+    ctx.moveTo(0, actualNeckY + 3);
+    ctx.lineTo(-12, headY - 1);
+    ctx.moveTo(0, actualNeckY + 3);
+    ctx.lineTo(12, headY - 1);
+  } else if (pose === 'hostage') {
+    // Waving hands pleading for rescue!
+    const wave = Math.sin(time * 10) * 4;
+    ctx.moveTo(0, actualNeckY + 4);
+    ctx.lineTo(-11, actualNeckY - 5 + wave);
+    ctx.moveTo(0, actualNeckY + 4);
+    ctx.lineTo(11, actualNeckY - 5 - wave);
+  } else if (isGoblin) {
+    const clubBob = Math.sin(time * 5.5) * 3;
+    ctx.moveTo(0, actualNeckY + 4);
+    ctx.lineTo(-10, actualNeckY + 11);
+    ctx.moveTo(0, actualNeckY + 4);
+    ctx.lineTo(12, actualNeckY + 2 + clubBob);
+  } else if (hasSword || pose === 'knight') {
+    ctx.moveTo(0, actualNeckY + 4);
+    ctx.lineTo(-9, actualNeckY + 12);
+    ctx.moveTo(0, actualNeckY + 4);
+    ctx.lineTo(13, actualNeckY + 3);
+  } else if (pose === 'walk') {
+    const swing = Math.sin(time * 13) * 8;
+    ctx.moveTo(0, actualNeckY + 4);
+    ctx.lineTo(swing, actualNeckY + 13);
+    ctx.moveTo(0, actualNeckY + 4);
+    ctx.lineTo(-swing, actualNeckY + 13);
+  } else {
+    ctx.moveTo(0, actualNeckY + 4);
+    ctx.lineTo(-10, actualNeckY + 13);
+    ctx.moveTo(0, actualNeckY + 4);
+    ctx.lineTo(10, actualNeckY + 13);
+  }
+  ctx.stroke();
+
+  // Goblin club
+  if (isGoblin) {
+    const clubBob = Math.sin(time * 5.5) * 3;
+    ctx.save();
+    ctx.translate(13, actualNeckY + 2 + clubBob);
+    ctx.rotate(-0.45 + Math.sin(time * 5.5) * 0.12);
+    ctx.fillStyle = '#78350f';
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-2.5, -18, 6, 20, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Hero Sword & Knight Plume
+  if ((hasSword || pose === 'knight') && !isBurnt && pose !== 'bonked') {
+    ctx.save();
+    ctx.translate(14, actualNeckY + 3);
+    ctx.rotate(-0.45 + Math.sin(time * 6) * 0.08);
+    // Blade
+    ctx.fillStyle = '#e0f2fe';
+    ctx.strokeStyle = '#0284c7';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-2.5, 0);
+    ctx.lineTo(-2.5, -18);
+    ctx.lineTo(0, -24);
+    ctx.lineTo(2.5, -18);
+    ctx.lineTo(2.5, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Guard
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-6, 0);
+    ctx.lineTo(6, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Head
+  const actualHeadY = pose === 'bonked' ? -39 : headY;
+  ctx.fillStyle = isBurnt ? '#3f3f46' : '#ffffff';
+  ctx.strokeStyle = bodyColor;
+  ctx.lineWidth = 3.8;
+  ctx.beginPath();
+  ctx.arc(0, actualHeadY, headR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Goblin horns
+  if (isGoblin) {
+    ctx.fillStyle = '#b91c1c';
+    ctx.beginPath();
+    ctx.moveTo(-7, actualHeadY - 6);
+    ctx.lineTo(-11, actualHeadY - 15);
+    ctx.lineTo(-2, actualHeadY - 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(7, actualHeadY - 6);
+    ctx.lineTo(11, actualHeadY - 15);
+    ctx.lineTo(2, actualHeadY - 9);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Knight headband/plume
+  if ((hasSword || pose === 'knight') && !isBurnt) {
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(0, actualHeadY - 9, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cute ribbon bow on Hostage Stickman!
+  if (isHostage && !isBurnt) {
+    ctx.save();
+    ctx.translate(-3, actualHeadY - 9.5);
+    ctx.fillStyle = '#f43f5e';
+    ctx.strokeStyle = '#881337';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-6, -4);
+    ctx.lineTo(-6, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(6, -4);
+    ctx.lineTo(6, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Facial Expressions
+  ctx.strokeStyle = isBurnt ? '#fafafa' : bodyColor;
+  ctx.fillStyle = isBurnt ? '#fafafa' : bodyColor;
+  ctx.lineWidth = 1.8;
+
+  if (isBurnt || pose === 'bonked') {
+    // X_X eyes
+    [-3.5, 3.5].forEach((ex) => {
+      ctx.beginPath();
+      ctx.moveTo(ex - 2, actualHeadY - 3);
+      ctx.lineTo(ex + 2, actualHeadY + 1);
+      ctx.moveTo(ex + 2, actualHeadY - 3);
+      ctx.lineTo(ex - 2, actualHeadY + 1);
+      ctx.stroke();
+    });
+    // Wavy mouth
+    ctx.beginPath();
+    ctx.arc(0, actualHeadY + 5, 2.5, Math.PI, 0);
+    ctx.stroke();
+  } else if (pose === 'panic') {
+    // Wide eyes + O mouth + sweat drop
+    ctx.beginPath();
+    ctx.arc(-3.2, actualHeadY - 2, 1.8, 0, Math.PI * 2);
+    ctx.arc(3.5, actualHeadY - 2, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0.5, actualHeadY + 3.8, 2.5, 3.4, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Sweat drop
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(-12, actualHeadY - 8 + ((time * 24) % 8), 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (pose === 'cheer') {
+    // Happy ^ ^ eyes
+    [-3.5, 3.5].forEach((ex) => {
+      ctx.beginPath();
+      ctx.arc(ex, actualHeadY - 1, 2.3, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+    });
+    ctx.beginPath();
+    ctx.arc(0, actualHeadY + 2, 3.8, 0, Math.PI);
+    ctx.stroke();
+  } else if (isGoblin) {
+    // Angry eyebrows + grin
+    ctx.beginPath();
+    ctx.moveTo(-5.5, actualHeadY - 4);
+    ctx.lineTo(-1.2, actualHeadY - 1.5);
+    ctx.moveTo(5.5, actualHeadY - 4);
+    ctx.lineTo(1.2, actualHeadY - 1.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-3, actualHeadY - 0.5, 1.4, 0, Math.PI * 2);
+    ctx.arc(3, actualHeadY - 0.5, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, actualHeadY + 3.2, 3.2, 0.1, Math.PI - 0.1);
+    ctx.stroke();
+  } else {
+    // Cute dot eyes & slight smile
+    ctx.beginPath();
+    ctx.arc(-2.5, actualHeadY - 1.5, 1.5, 0, Math.PI * 2);
+    ctx.arc(3.5, actualHeadY - 1.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0.8, actualHeadY + 2.2, 2.8, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+  }
+
+  // Dizzy stars for bonked, smoke puff for burnt
+  if (pose === 'bonked') {
+    for (let i = 0; i < 3; i++) {
+      const ang = time * 5 + (i * Math.PI * 2) / 3;
+      const sx = Math.cos(ang) * 11;
+      const sy = actualHeadY - 13 + Math.sin(ang) * 3.5;
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (isBurnt) {
+    for (let i = 0; i < 3; i++) {
+      const puffY = ((time * 18 + i * 7) % 18);
+      ctx.fillStyle = `rgba(161, 161, 170, ${1 - puffY / 18})`;
+      ctx.beginPath();
+      ctx.arc(Math.sin(time * 4 + i) * 4, actualHeadY - 12 - puffY, 3 + i * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}

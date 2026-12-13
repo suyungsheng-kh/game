@@ -1,0 +1,1429 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import confetti from 'canvas-confetti';
+import {
+  RotateCcw,
+  Undo2,
+  Lightbulb,
+  ChevronLeft,
+  ChevronRight,
+  Trophy,
+  Shield,
+  KeyRound,
+  AlertTriangle,
+} from 'lucide-react';
+import {
+  TOWER_LEVELS,
+  TowerLevelDef,
+  TowerSimState,
+  RoomDef,
+  makeInitialTowerState,
+  isTowerUnlocked,
+  isRoomAccessible,
+  applyTowerRoomAction,
+  isTowerStageWon,
+  findNextWinningTowerMove,
+} from './towerLevels';
+import { sound } from './audio';
+
+const CANVAS_W = 760;
+const CANVAS_H = 510;
+
+interface RoomBox {
+  roomId: string;
+  tIdx: number;
+  rIdx: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface FloatingTextFx {
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+  size: number;
+}
+
+interface FlyingEnemyFx {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rot: number;
+  vrot: number;
+  color: string;
+  scale: number;
+  life: number;
+}
+
+interface HeroAnimState {
+  // Current resting perch coordinates (center foot)
+  perchX: number;
+  perchY: number;
+  // Active leap/clash animation
+  jumping: boolean;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  progress: number; // 0..1
+  slashing: number; // 0..1 countdown
+  bonkedFly: { x: number; y: number; vx: number; vy: number; rot: number } | null;
+}
+
+export interface TowerGameProps {
+  levelIndex?: number;
+  customLevel?: TowerLevelDef;
+  endlessInfo?: {
+    floor: number;
+    bestFloor: number;
+    onNextFloor: () => void;
+  };
+  onSelectLevel?: (idx: number) => void;
+  onBack: () => void;
+  onLevelClear: (
+    levelId: number,
+    stars: number,
+    coinsEarned: number,
+    elapsedSec: number,
+    finalPower: number
+  ) => void;
+  challengeMode?: {
+    stageNum: number;
+    totalStages: number;
+    onChallengeFail: () => void;
+  };
+}
+
+function formatPower(n: number): string {
+  if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+  if (n >= 100000) return `${Math.floor(n / 1000)}K`;
+  return n.toLocaleString();
+}
+
+export const TowerGame: React.FC<TowerGameProps> = ({
+  levelIndex = 0,
+  customLevel,
+  endlessInfo,
+  onSelectLevel,
+  onBack,
+  onLevelClear,
+  challengeMode,
+}) => {
+  const level: TowerLevelDef = customLevel ?? (TOWER_LEVELS[levelIndex] || TOWER_LEVELS[0]);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const [simState, setSimState] = useState<TowerSimState>(() => makeInitialTowerState(level));
+  const [history, setHistory] = useState<{ state: TowerSimState; perchX: number; perchY: number }[]>([]);
+  const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing');
+  const [failReason, setFailReason] = useState('');
+  const [hintRoomId, setHintRoomId] = useState<string | null>(null);
+  const [deadlockWarning, setDeadlockWarning] = useState<string | null>(null);
+  const [usedHint, setUsedHint] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [earnedStars, setEarnedStars] = useState(3);
+  const [earnedCoins, setEarnedCoins] = useState(0);
+
+  const stateRef = useRef(simState);
+  stateRef.current = simState;
+  const statusRef = useRef(status);
+  statusRef.current = status;
+
+  const runtimeRef = useRef<{
+    boxes: RoomBox[];
+    hoveredRoomId: string | null;
+    heroAnim: HeroAnimState;
+    texts: FloatingTextFx[];
+    flyingEnemies: FlyingEnemyFx[];
+    shake: number;
+    startTime: number;
+    pendingCommit: (() => void) | null;
+  }>({
+    boxes: [],
+    hoveredRoomId: null,
+    heroAnim: {
+      perchX: 72,
+      perchY: 430,
+      jumping: false,
+      fromX: 72,
+      fromY: 430,
+      toX: 72,
+      toY: 430,
+      progress: 0,
+      slashing: 0,
+      bonkedFly: null,
+    },
+    texts: [],
+    flyingEnemies: [],
+    shake: 0,
+    startTime: performance.now(),
+    pendingCommit: null,
+  });
+
+  // Compute tower & room geometry for current level
+  const computeLayout = useCallback((lvl: TowerLevelDef) => {
+    const numTowers = lvl.towers.length;
+    const heroColW = 104;
+    const leftPad = 24;
+    const rightPad = 24;
+    const gap = numTowers >= 4 ? 14 : 20;
+    const availW = CANVAS_W - leftPad - rightPad - heroColW - gap * numTowers;
+    const towerW = Math.min(168, Math.floor(availW / numTowers));
+    const totalUsedW = heroColW + numTowers * towerW + numTowers * gap;
+    const startX = Math.floor((CANVAS_W - totalUsedW) / 2);
+
+    const groundY = 456;
+    const heroTowerX = startX;
+    const heroPerchX = heroTowerX + heroColW / 2;
+    const heroPerchY = groundY - 12;
+
+    const boxes: RoomBox[] = [];
+    const towerFrames: { tIdx: number; x: number; y: number; w: number; h: number; name: string }[] = [];
+
+    lvl.towers.forEach((t, tIdx) => {
+      const tx = startX + heroColW + gap + tIdx * (towerW + gap);
+      const roomCount = t.rooms.length;
+      const roomH = roomCount >= 4 ? 82 : 92;
+      const th = roomCount * roomH;
+      const ty = groundY - th;
+
+      towerFrames.push({ tIdx, x: tx, y: ty, w: towerW, h: th, name: t.name });
+
+      t.rooms.forEach((r, rIdx) => {
+        // rIdx 0 is bottom floor, rIdx = roomCount-1 is top floor!
+        const ry = groundY - (rIdx + 1) * roomH;
+        boxes.push({
+          roomId: r.id,
+          tIdx,
+          rIdx,
+          x: tx + 6,
+          y: ry + 5,
+          w: towerW - 12,
+          h: roomH - 8,
+        });
+      });
+    });
+
+    return { heroTowerX, heroColW, heroPerchX, heroPerchY, groundY, boxes, towerFrames };
+  }, []);
+
+  const resetStage = useCallback(
+    (lvl: TowerLevelDef) => {
+      const fresh = makeInitialTowerState(lvl);
+      const layout = computeLayout(lvl);
+      setSimState(fresh);
+      stateRef.current = fresh;
+      setHistory([]);
+      setStatus('playing');
+      statusRef.current = 'playing';
+      setFailReason('');
+      setHintRoomId(null);
+      setDeadlockWarning(null);
+      setUsedHint(false);
+      setElapsedSec(0);
+      runtimeRef.current = {
+        boxes: layout.boxes,
+        hoveredRoomId: null,
+        heroAnim: {
+          perchX: layout.heroPerchX,
+          perchY: layout.heroPerchY,
+          jumping: false,
+          fromX: layout.heroPerchX,
+          fromY: layout.heroPerchY,
+          toX: layout.heroPerchX,
+          toY: layout.heroPerchY,
+          progress: 0,
+          slashing: 0,
+          bonkedFly: null,
+        },
+        texts: [],
+        flyingEnemies: [],
+        shake: 0,
+        startTime: performance.now(),
+        pendingCommit: null,
+      };
+    },
+    [computeLayout]
+  );
+
+  useEffect(() => {
+    resetStage(level);
+  }, [level, resetStage]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'r' || e.key === 'R') {
+        sound.playClick();
+        resetStage(level);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [level, resetStage]);
+
+  // Undo last move (even recovers from a fatal bonk!)
+  const handleUndo = () => {
+    const rt = runtimeRef.current;
+    if (rt.heroAnim.jumping) return;
+
+    if (status === 'lost') {
+      // Recover directly to pre-bonk state!
+      sound.playClick();
+      rt.heroAnim.bonkedFly = null;
+      setStatus('playing');
+      statusRef.current = 'playing';
+      setFailReason('');
+      return;
+    }
+
+    if (history.length === 0 || status !== 'playing') return;
+    sound.playClick();
+    const prev = history[history.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setSimState(prev.state);
+    stateRef.current = prev.state;
+    rt.heroAnim.perchX = prev.perchX;
+    rt.heroAnim.perchY = prev.perchY;
+    setHintRoomId(null);
+    setDeadlockWarning(null);
+  };
+
+  // Optimal DFS Hint & Deadlock Check
+  const handleHint = () => {
+    if (status !== 'playing' || runtimeRef.current.heroAnim.jumping) return;
+    sound.playClick();
+    setUsedHint(true);
+    const res = findNextWinningTowerMove(level, stateRef.current);
+    if (res.solvable && res.nextRoomId) {
+      setHintRoomId(res.nextRoomId);
+      setDeadlockWarning(null);
+    } else {
+      setHintRoomId(null);
+      setDeadlockWarning(
+        '算術死鎖警告：先前的攻略順序已導致戰力不足以擊敗魔王！請點「退回」悔棋或「重試」整關！'
+      );
+    }
+  };
+
+  // Click a Room to leap & act!
+  const handleRoomClick = (box: RoomBox) => {
+    const rt = runtimeRef.current;
+    if (statusRef.current !== 'playing' || rt.heroAnim.jumping) return;
+
+    const curState = stateRef.current;
+    const tower = level.towers[box.tIdx];
+    const room = tower.rooms[box.rIdx];
+
+    if (!isRoomAccessible(level, curState, box.tIdx, room)) {
+      // Shake locked room feedback
+      sound.playCurse();
+      rt.shake = 5;
+      const msg = room.lockColor
+        ? room.lockColor === 'red'
+          ? '🔒 需先取得紅鑰匙！'
+          : '🔒 需先取得藍鑰匙！'
+        : '⛓️ 需先肅清前塔敵人！';
+      rt.texts.push({
+        x: box.x + box.w / 2,
+        y: box.y + box.h / 2,
+        vy: -35,
+        text: msg,
+        color: '#fca5a5',
+        life: 0,
+        maxLife: 0.85,
+        size: 13,
+      });
+      return;
+    }
+
+    const outcome = applyTowerRoomAction(level, curState, box.tIdx, box.rIdx);
+    if (!outcome) return;
+
+    setHintRoomId(null);
+    setDeadlockWarning(null);
+    sound.playLeap();
+
+    const destX = box.x + box.w * 0.36;
+    const destY = box.y + box.h - 10;
+    const prevPerchX = rt.heroAnim.perchX;
+    const prevPerchY = rt.heroAnim.perchY;
+
+    rt.heroAnim.jumping = true;
+    rt.heroAnim.fromX = prevPerchX;
+    rt.heroAnim.fromY = prevPerchY;
+    rt.heroAnim.toX = destX;
+    rt.heroAnim.toY = destY;
+    rt.heroAnim.progress = 0;
+
+    rt.pendingCommit = () => {
+      rt.heroAnim.slashing = 0.28;
+
+      if (!outcome.success) {
+        // Comedic Ad-Actor Bonk!
+        sound.playFail();
+        rt.shake = 12;
+        rt.heroAnim.bonkedFly = {
+          x: destX,
+          y: destY - 20,
+          vx: -240,
+          vy: -310,
+          rot: 0,
+        };
+        rt.texts.push({
+          x: box.x + box.w / 2,
+          y: box.y + 18,
+          vy: -40,
+          text: '💥 戰力不足被反殺！',
+          color: '#fb7185',
+          life: 0,
+          maxLife: 1.1,
+          size: 15,
+        });
+        statusRef.current = 'lost';
+        setStatus('lost');
+        setFailReason(outcome.failReason || '戰力不足！');
+        challengeMode?.onChallengeFail();
+        return;
+      }
+
+      // Successful Room Clear!
+      setHistory((h) => [...h, { state: curState, perchX: prevPerchX, perchY: prevPerchY }]);
+      setSimState(outcome.nextState);
+      stateRef.current = outcome.nextState;
+      rt.heroAnim.perchX = destX;
+      rt.heroAnim.perchY = destY;
+
+      const cx = box.x + box.w / 2;
+      const cy = box.y + box.h / 2;
+      const val = curState.roomValues[room.id];
+
+      if (room.kind === 'enemy' || room.kind === 'boss') {
+        sound.playSlashWin(room.kind === 'boss');
+        rt.shake = room.kind === 'boss' ? 11 : 6;
+        rt.flyingEnemies.push({
+          x: box.x + box.w * 0.68,
+          y: destY - 18,
+          vx: 190 + Math.random() * 80,
+          vy: -260 - Math.random() * 60,
+          rot: 0,
+          vrot: 9,
+          color: room.kind === 'boss' ? '#dc2626' : '#ef4444',
+          scale: room.kind === 'boss' ? 1.15 : 0.9,
+          life: 1.0,
+        });
+        rt.texts.push({
+          x: cx,
+          y: cy - 8,
+          vy: -48,
+          text: `⚔️ +${formatPower(val)}`,
+          color: '#fde047',
+          life: 0,
+          maxLife: 0.95,
+          size: 16,
+        });
+      } else if (room.kind === 'add') {
+        sound.playBuff(false);
+        rt.texts.push({
+          x: cx,
+          y: cy - 8,
+          vy: -45,
+          text: `✨ +${formatPower(val)}`,
+          color: '#34d399',
+          life: 0,
+          maxLife: 0.9,
+          size: 15,
+        });
+      } else if (room.kind === 'mul') {
+        sound.playBuff(true);
+        rt.shake = 7;
+        rt.texts.push({
+          x: cx,
+          y: cy - 10,
+          vy: -52,
+          text: `⚡ 戰力 ×${val}！！`,
+          color: '#facc15',
+          life: 0,
+          maxLife: 1.05,
+          size: 17,
+        });
+      } else if (room.kind === 'shield') {
+        sound.playShield(false);
+        rt.texts.push({
+          x: cx,
+          y: cy - 8,
+          vy: -45,
+          text: '🛡️ 獲得神聖護盾！',
+          color: '#38bdf8',
+          life: 0,
+          maxLife: 0.95,
+          size: 14,
+        });
+      } else if (room.kind === 'curse_sub' || room.kind === 'curse_div') {
+        if (outcome.shieldBlocked) {
+          sound.playShield(true);
+          rt.texts.push({
+            x: cx,
+            y: cy - 10,
+            vy: -48,
+            text: '🛡️ 聖盾抵銷詛咒！',
+            color: '#22d3ee',
+            life: 0,
+            maxLife: 1.0,
+            size: 15,
+          });
+        } else {
+          sound.playCurse();
+          rt.shake = 5;
+          rt.texts.push({
+            x: cx,
+            y: cy - 8,
+            vy: -42,
+            text: room.kind === 'curse_div' ? `☠️ 戰力 ÷${val}` : `☠️ -${formatPower(val)}`,
+            color: '#c084fc',
+            life: 0,
+            maxLife: 0.9,
+            size: 15,
+          });
+        }
+      } else if (room.kind === 'barrel') {
+        sound.playExplosion();
+        rt.shake = 10;
+        rt.texts.push({
+          x: cx,
+          y: cy - 10,
+          vy: -48,
+          text:
+            outcome.blastedRoomIds && outcome.blastedRoomIds.length > 0
+              ? '💥 轟！上下敵人護甲減半！'
+              : '💥 引爆火藥桶！',
+          color: '#fb923c',
+          life: 0,
+          maxLife: 1.05,
+          size: 14,
+        });
+      }
+
+      if (room.grantsKey) {
+        rt.texts.push({
+          x: cx,
+          y: cy - 28,
+          vy: -55,
+          text: room.grantsKey === 'red' ? '🔑 取得紅鑰匙！' : '🔑 取得藍鑰匙！',
+          color: room.grantsKey === 'red' ? '#f87171' : '#38bdf8',
+          life: 0,
+          maxLife: 1.1,
+          size: 14,
+        });
+      }
+
+      // Check Stage Clear!
+      if (isTowerStageWon(level, outcome.nextState)) {
+        statusRef.current = 'won';
+        setStatus('won');
+        const sec = Math.max(1, Math.round((performance.now() - rt.startTime) / 1000));
+        setElapsedSec(sec);
+        let stars = 3;
+        if (usedHint) stars = 2;
+        const coins = stars * 40 + level.towers.length * 15;
+        setEarnedStars(stars);
+        setEarnedCoins(coins);
+        sound.playWin();
+        confetti({ particleCount: 75, spread: 72, origin: { y: 0.6 } });
+        onLevelClear(level.id, stars, coins, sec, outcome.nextState.power);
+      }
+    };
+  };
+
+  // Main 60FPS Canvas Render & Animation Loop
+  useEffect(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const drawMiniStickman = (
+      ctx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      opts: {
+        color: string;
+        scale?: number;
+        facing?: 1 | -1;
+        isHero?: boolean;
+        heroPower?: number;
+        hasShield?: boolean;
+        isBoss?: boolean;
+        isHostage?: boolean;
+        slashing?: number;
+        timeSec: number;
+      }
+    ) => {
+      const {
+        color,
+        scale = 1,
+        facing = 1,
+        isHero = false,
+        heroPower = 10,
+        hasShield = false,
+        isBoss = false,
+        isHostage = false,
+        slashing = 0,
+        timeSec,
+      } = opts;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale * facing, scale);
+
+      const bob = Math.sin(timeSec * (isHostage ? 9 : 4.8)) * 1.6;
+
+      // Mythic Hero Aura at high power tiers!
+      if (isHero && heroPower >= 1000) {
+        ctx.fillStyle =
+          heroPower >= 10000
+            ? 'rgba(168, 85, 247, 0.28)'
+            : 'rgba(250, 204, 21, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, -22, 22 + Math.sin(timeSec * 8) * 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Holy Shield Bubble!
+      if (hasShield) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, -22, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = isBoss ? 4.8 : 3.8;
+
+      // Legs & Torso
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(-6, 0);
+      ctx.moveTo(0, -14);
+      ctx.lineTo(6, 0);
+      ctx.moveTo(0, -14);
+      ctx.lineTo(0, -29 + bob);
+      // Arms
+      if (isHostage) {
+        const wv = Math.sin(timeSec * 11) * 4;
+        ctx.moveTo(0, -26 + bob);
+        ctx.lineTo(-9, -33 + wv);
+        ctx.moveTo(0, -26 + bob);
+        ctx.lineTo(9, -33 - wv);
+      } else {
+        ctx.moveTo(0, -26 + bob);
+        ctx.lineTo(-8, -18 + bob);
+        ctx.moveTo(0, -26 + bob);
+        ctx.lineTo(11, -24 + bob);
+      }
+      ctx.stroke();
+
+      // Evolving Hero Weapon or Boss Weapon!
+      if (isHero) {
+        ctx.save();
+        ctx.translate(11, -24 + bob);
+        const slashRot = slashing > 0 ? Math.sin(slashing * Math.PI * 4) * 1.1 : -0.4;
+        ctx.rotate(slashRot);
+        const bladeLen = heroPower >= 10000 ? 25 : heroPower >= 1000 ? 21 : heroPower >= 100 ? 17 : 13;
+        ctx.strokeStyle =
+          heroPower >= 10000 ? '#e879f9' : heroPower >= 1000 ? '#fde047' : '#38bdf8';
+        ctx.lineWidth = heroPower >= 1000 ? 3.6 : 2.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 2);
+        ctx.lineTo(0, -bladeLen);
+        ctx.stroke();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-4.5, 0);
+        ctx.lineTo(4.5, 0);
+        ctx.stroke();
+        ctx.restore();
+      } else if (!isHostage) {
+        // Enemy club / axe
+        ctx.save();
+        ctx.translate(11, -24 + bob);
+        ctx.rotate(-0.45 + Math.sin(timeSec * 5) * 0.12);
+        ctx.strokeStyle = isBoss ? '#991b1b' : '#78350f';
+        ctx.lineWidth = isBoss ? 4.5 : 3.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 2);
+        ctx.lineTo(0, isBoss ? -19 : -13);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Head
+      const headY = -37 + bob;
+      ctx.fillStyle = isHero || isHostage ? '#ffffff' : '#fee2e2';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, headY, 7.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Boss Horns or Hero Crown/Plume or Hostage Bow
+      if (isBoss) {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(-6, headY - 6);
+        ctx.lineTo(-9, headY - 14);
+        ctx.lineTo(-2, headY - 8);
+        ctx.moveTo(6, headY - 6);
+        ctx.lineTo(9, headY - 14);
+        ctx.lineTo(2, headY - 8);
+        ctx.fill();
+      } else if (isHero && heroPower >= 100) {
+        ctx.fillStyle = heroPower >= 1000 ? '#facc15' : '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(-5, headY - 7);
+        ctx.lineTo(0, headY - 14);
+        ctx.lineTo(5, headY - 7);
+        ctx.closePath();
+        ctx.fill();
+      } else if (isHostage) {
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(-3, headY - 7.5, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Eyes
+      ctx.fillStyle = isBoss ? '#dc2626' : '#0f172a';
+      ctx.beginPath();
+      ctx.arc(-2.3, headY - 1, 1.3, 0, Math.PI * 2);
+      ctx.arc(2.7, headY - 1, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    };
+
+    const drawPowerPill = (
+      ctx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      text: string,
+      bg: string,
+      fg: string,
+      border: string
+    ) => {
+      ctx.save();
+      ctx.font = '900 12px "Segoe UI", "Noto Sans TC", sans-serif';
+      const w = Math.max(34, ctx.measureText(text).width + 14);
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, y - 10, w, 19, 999);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.04, (now - lastTs) / 1000);
+      lastTs = now;
+      const rt = runtimeRef.current;
+      const layout = computeLayout(level);
+      rt.boxes = layout.boxes;
+
+      if (statusRef.current === 'playing') {
+        setElapsedSec(Math.floor((now - rt.startTime) / 1000));
+      }
+
+      if (rt.shake > 0) rt.shake = Math.max(0, rt.shake - dt * 28);
+      if (rt.heroAnim.slashing > 0) rt.heroAnim.slashing = Math.max(0, rt.heroAnim.slashing - dt);
+
+      // Advance Hero parabolic leap
+      if (rt.heroAnim.jumping) {
+        rt.heroAnim.progress += dt * 4.8;
+        if (rt.heroAnim.progress >= 1) {
+          rt.heroAnim.jumping = false;
+          rt.heroAnim.progress = 1;
+          const cb = rt.pendingCommit;
+          rt.pendingCommit = null;
+          cb?.();
+        }
+      }
+
+      // Advance bonked hero fly-out
+      if (rt.heroAnim.bonkedFly) {
+        const bf = rt.heroAnim.bonkedFly;
+        bf.vy += 760 * dt;
+        bf.x += bf.vx * dt;
+        bf.y += bf.vy * dt;
+        bf.rot += -8 * dt;
+      }
+
+      // Advance flying defeated enemies
+      for (let i = rt.flyingEnemies.length - 1; i >= 0; i--) {
+        const fe = rt.flyingEnemies[i];
+        fe.life -= dt;
+        fe.vy += 740 * dt;
+        fe.x += fe.vx * dt;
+        fe.y += fe.vy * dt;
+        fe.rot += fe.vrot * dt;
+        if (fe.life <= 0) rt.flyingEnemies.splice(i, 1);
+      }
+
+      // Advance floating texts
+      for (let i = rt.texts.length - 1; i >= 0; i--) {
+        const ft = rt.texts[i];
+        ft.life += dt;
+        ft.y += ft.vy * dt;
+        if (ft.life >= ft.maxLife) rt.texts.splice(i, 1);
+      }
+
+      // Render Stage
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const dpr = window.devicePixelRatio || 1;
+          if (canvas.width !== CANVAS_W * dpr || canvas.height !== CANVAS_H * dpr) {
+            canvas.width = CANVAS_W * dpr;
+            canvas.height = CANVAS_H * dpr;
+          }
+
+          ctx.save();
+          ctx.scale(dpr, dpr);
+          if (rt.shake > 0) {
+            ctx.translate((Math.random() - 0.5) * rt.shake, (Math.random() - 0.5) * rt.shake);
+          }
+
+          const nowSec = now / 1000;
+          const st = stateRef.current;
+
+          // 1. Twilight Castle Sky & Moon
+          const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+          sky.addColorStop(0, '#0f0a24');
+          sky.addColorStop(0.6, '#1a1438');
+          sky.addColorStop(1, '#1e293b');
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+          // Crescent Moon Glow
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.14)';
+          ctx.beginPath();
+          ctx.arc(675, 62, 34, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fef9c3';
+          ctx.beginPath();
+          ctx.arc(675, 62, 18, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Twinkling Stars
+          for (let i = 0; i < 24; i++) {
+            const sx = (i * 97 + 31) % CANVAS_W;
+            const sy = (i * 53 + 17) % 210;
+            const alpha = 0.25 + 0.45 * Math.abs(Math.sin(nowSec * 2 + i));
+            ctx.fillStyle = `rgba(248, 250, 252, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, (i % 2) + 1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Ground Stone Courtyard
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, layout.groundY, CANVAS_W, CANVAS_H - layout.groundY);
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(0, layout.groundY);
+          ctx.lineTo(CANVAS_W, layout.groundY);
+          ctx.stroke();
+
+          // 2. Hero Starting Bastion (Left)
+          const hbx = layout.heroTowerX;
+          const hbw = layout.heroColW;
+          const hbh = 108;
+          const hby = layout.groundY - hbh;
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = '#475569';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(hbx, hby, hbw, hbh, [8, 8, 0, 0]);
+          ctx.fill();
+          ctx.stroke();
+
+          // Battlements on Hero Bastion
+          for (let k = 0; k < 3; k++) {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(hbx + 6 + k * 34, hby - 10, 22, 10);
+          }
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('勇者起點', hbx + hbw / 2, layout.groundY + 22);
+
+          // 3. Enemy Castle Towers & Rooms
+          for (const tf of layout.towerFrames) {
+            const unlocked = isTowerUnlocked(level, st, tf.tIdx);
+
+            // Outer Stone Tower Frame
+            ctx.fillStyle = unlocked ? '#1e293b' : '#111827';
+            ctx.strokeStyle = unlocked ? '#64748b' : '#334155';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(tf.x, tf.y - 6, tf.w, tf.h + 6, [8, 8, 0, 0]);
+            ctx.fill();
+            ctx.stroke();
+
+            // Castle Battlements on Roof
+            const merlons = Math.max(3, Math.floor(tf.w / 34));
+            const stepM = tf.w / merlons;
+            for (let m = 0; m < merlons; m++) {
+              ctx.fillStyle = unlocked ? '#475569' : '#1f2937';
+              ctx.fillRect(tf.x + m * stepM + 5, tf.y - 17, stepM - 10, 12);
+            }
+
+            // Tower Name Footer
+            ctx.fillStyle = unlocked ? '#e2e8f0' : '#64748b';
+            ctx.font = '900 12px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(tf.name, tf.x + tf.w / 2, layout.groundY + 22);
+          }
+
+          // Draw Individual Rooms
+          for (const box of layout.boxes) {
+            const tower = level.towers[box.tIdx];
+            const room: RoomDef = tower.rooms[box.rIdx];
+            const isCleared = !!st.cleared[room.id];
+            const towerOpen = isTowerUnlocked(level, st, box.tIdx);
+            const accessible = isRoomAccessible(level, st, box.tIdx, room);
+            const isHovered = rt.hoveredRoomId === box.roomId && accessible;
+            const isHinted = hintRoomId === room.id && !isCleared;
+            const curVal = st.roomValues[room.id];
+
+            // Room Interior Background
+            ctx.save();
+            if (isCleared) {
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+              ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
+            } else if (room.kind === 'boss') {
+              ctx.fillStyle = isHovered ? '#450a0a' : '#2c0b14';
+              ctx.strokeStyle = isHovered ? '#f87171' : '#991b1b';
+            } else if (room.kind === 'add' || room.kind === 'mul' || room.kind === 'shield') {
+              ctx.fillStyle = isHovered ? '#172554' : '#0f172a';
+              ctx.strokeStyle = isHovered ? '#38bdf8' : '#1e3a8a';
+            } else if (room.kind === 'curse_sub' || room.kind === 'curse_div') {
+              ctx.fillStyle = isHovered ? '#2e1065' : '#1b0b36';
+              ctx.strokeStyle = '#7e22ce';
+            } else {
+              ctx.fillStyle = isHovered ? '#1e293b' : '#0f172a';
+              ctx.strokeStyle = isHovered ? '#fbbf24' : '#334155';
+            }
+
+            ctx.lineWidth = isHovered ? 2.8 : 1.8;
+            ctx.beginPath();
+            ctx.roundRect(box.x, box.y, box.w, box.h, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            // Hint Pulsing Cyan Frame!
+            if (isHinted) {
+              ctx.strokeStyle = '#22d3ee';
+              ctx.lineWidth = 3.5 + Math.sin(nowSec * 10) * 1.2;
+              ctx.beginPath();
+              ctx.roundRect(box.x - 2, box.y - 2, box.w + 4, box.h + 4, 10);
+              ctx.stroke();
+            }
+
+            const midX = box.x + box.w / 2;
+            const floorY = box.y + box.h - 10;
+
+            if (isCleared) {
+              // Conquered Golden Banner
+              ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
+              ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('🚩 已突破', midX, box.y + box.h / 2 + 4);
+            } else {
+              // Active Room Content!
+              if (room.kind === 'enemy' || room.kind === 'boss') {
+                const isBoss = room.kind === 'boss';
+                if (room.rescuesHostage) {
+                  drawMiniStickman(ctx, box.x + box.w - 24, floorY, {
+                    color: '#ec4899',
+                    scale: 0.76,
+                    facing: -1,
+                    isHostage: true,
+                    timeSec: nowSec,
+                  });
+                }
+                const enemyX = room.rescuesHostage ? midX + 4 : midX + 10;
+                const enemyColor = isBoss
+                  ? '#ef4444'
+                  : curVal >= 1000
+                    ? '#c084fc'
+                    : curVal >= 150
+                      ? '#f97316'
+                      : '#f87171';
+                drawMiniStickman(ctx, enemyX, floorY, {
+                  color: enemyColor,
+                  scale: isBoss ? 1.05 : 0.9,
+                  facing: -1,
+                  isBoss,
+                  timeSec: nowSec + box.rIdx,
+                });
+
+                const canBeat = st.power > curVal;
+                drawPowerPill(
+                  ctx,
+                  enemyX,
+                  box.y + 16,
+                  `${isBoss ? '👑 ' : ''}${formatPower(curVal)}`,
+                  canBeat ? 'rgba(6, 78, 59, 0.92)' : 'rgba(127, 29, 29, 0.92)',
+                  canBeat ? '#6ee7b7' : '#fecaca',
+                  canBeat ? '#10b981' : '#ef4444'
+                );
+              } else if (room.kind === 'add' || room.kind === 'mul') {
+                const isMul = room.kind === 'mul';
+                const floatY = Math.sin(nowSec * 4.5 + box.rIdx) * 3;
+                ctx.fillStyle = isMul ? 'rgba(250, 204, 21, 0.18)' : 'rgba(52, 211, 153, 0.16)';
+                ctx.beginPath();
+                ctx.arc(midX, box.y + box.h * 0.56 + floatY, 19, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.font = '22px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(isMul ? '⚔️' : '🗡️', midX, box.y + box.h * 0.58 + floatY);
+
+                drawPowerPill(
+                  ctx,
+                  midX,
+                  box.y + 16,
+                  isMul ? `×${curVal} 神兵` : `+${formatPower(curVal)}`,
+                  isMul ? '#713f12' : '#064e3b',
+                  isMul ? '#fde047' : '#6ee7b7',
+                  isMul ? '#facc15' : '#10b981'
+                );
+              } else if (room.kind === 'shield') {
+                const floatY = Math.sin(nowSec * 4) * 3;
+                ctx.font = '24px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🛡️', midX, box.y + box.h * 0.6 + floatY);
+                drawPowerPill(ctx, midX, box.y + 16, '神聖護盾', '#0c4a6e', '#7dd3fc', '#38bdf8');
+              } else if (room.kind === 'curse_sub' || room.kind === 'curse_div') {
+                ctx.font = '22px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('☠️', midX, box.y + box.h * 0.6);
+                const label = room.kind === 'curse_div' ? `詛咒 ÷${curVal}` : `陷阱 -${formatPower(curVal)}`;
+                drawPowerPill(ctx, midX, box.y + 16, label, '#3b0764', '#e9d5ff', '#a855f7');
+              } else if (room.kind === 'barrel') {
+                ctx.font = '23px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('💣', midX, box.y + box.h * 0.6);
+                drawPowerPill(ctx, midX, box.y + 16, '上下敵÷2', '#7c2d12', '#fed7aa', '#f97316');
+              }
+
+              // Key Drop Badge inside room!
+              if (room.grantsKey) {
+                ctx.fillStyle = room.grantsKey === 'red' ? '#ef4444' : '#06b6d4';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(box.x + 6, box.y + box.h - 23, 38, 17, 6);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '900 10px "Noto Sans TC", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(room.grantsKey === 'red' ? '🔑紅' : '🔑藍', box.x + 25, box.y + box.h - 14);
+              }
+
+              // Locked Padlock Overlay!
+              if (room.lockColor && !st.keys[room.lockColor]) {
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.58)';
+                ctx.beginPath();
+                ctx.roundRect(box.x, box.y, box.w, box.h, 8);
+                ctx.fill();
+
+                const isRed = room.lockColor === 'red';
+                drawPowerPill(
+                  ctx,
+                  midX,
+                  box.y + box.h - 16,
+                  isRed ? '🔒 需紅鑰' : '🔒 需藍鑰',
+                  isRed ? '#7f1d1d' : '#164e63',
+                  isRed ? '#fecaca' : '#cffafe',
+                  isRed ? '#ef4444' : '#06b6d4'
+                );
+              } else if (!towerOpen) {
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.5)';
+                ctx.beginPath();
+                ctx.roundRect(box.x, box.y, box.w, box.h, 8);
+                ctx.fill();
+              }
+            }
+
+            ctx.restore();
+          }
+
+          // 4. Draw Flying Defeated Enemies
+          for (const fe of rt.flyingEnemies) {
+            ctx.save();
+            ctx.translate(fe.x, fe.y);
+            ctx.rotate(fe.rot);
+            drawMiniStickman(ctx, 0, 18, {
+              color: fe.color,
+              scale: fe.scale,
+              timeSec: nowSec,
+            });
+            ctx.restore();
+          }
+
+          // 5. Draw Hero Stickman (perched, mid-leap, or bonked flying!)
+          if (rt.heroAnim.bonkedFly) {
+            const bf = rt.heroAnim.bonkedFly;
+            ctx.save();
+            ctx.translate(bf.x, bf.y);
+            ctx.rotate(bf.rot);
+            drawMiniStickman(ctx, 0, 18, {
+              color: '#38bdf8',
+              isHero: true,
+              heroPower: st.power,
+              timeSec: nowSec,
+            });
+            ctx.restore();
+          } else {
+            let hx = rt.heroAnim.perchX;
+            let hy = rt.heroAnim.perchY;
+            if (rt.heroAnim.jumping) {
+              const p = rt.heroAnim.progress;
+              hx = rt.heroAnim.fromX + (rt.heroAnim.toX - rt.heroAnim.fromX) * p;
+              const linearY = rt.heroAnim.fromY + (rt.heroAnim.toY - rt.heroAnim.fromY) * p;
+              const arc = Math.sin(p * Math.PI) * -52;
+              hy = linearY + arc;
+            }
+
+            drawMiniStickman(ctx, hx, hy, {
+              color: st.power >= 1000 ? '#fde047' : '#38bdf8',
+              scale: 0.96,
+              facing: 1,
+              isHero: true,
+              heroPower: st.power,
+              hasShield: st.shields > 0,
+              slashing: rt.heroAnim.slashing,
+              timeSec: nowSec,
+            });
+
+            // Hero Overhead Power Badge!
+            drawPowerPill(
+              ctx,
+              hx,
+              hy - 56,
+              `⚡ ${formatPower(st.power)}`,
+              '#f59e0b',
+              '#020617',
+              '#fef08a'
+            );
+          }
+
+          // 6. Floating Damage / Buff Texts
+          for (const ft of rt.texts) {
+            const alpha = Math.max(0, 1 - ft.life / ft.maxLife);
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.font = `900 ${ft.size}px "Noto Sans TC", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = '#020617';
+            ctx.lineWidth = 4;
+            ctx.strokeText(ft.text, ft.x, ft.y);
+            ctx.fillStyle = ft.color;
+            ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.restore();
+          }
+
+          ctx.restore();
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [level, hintRoomId, usedHint, computeLayout, onLevelClear]);
+
+  // Pointer Mapping
+  const getCanvasPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * CANVAS_W,
+      y: ((e.clientY - rect.top) / rect.height) * CANVAS_H,
+    };
+  };
+
+  const findRoomBoxAt = (x: number, y: number): RoomBox | null => {
+    for (const b of runtimeRef.current.boxes) {
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
+    }
+    return null;
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const { x, y } = getCanvasPos(e);
+    const hit = findRoomBoxAt(x, y);
+    runtimeRef.current.hoveredRoomId = hit ? hit.roomId : null;
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const { x, y } = getCanvasPos(e);
+    const hit = findRoomBoxAt(x, y);
+    if (hit) handleRoomClick(hit);
+  };
+
+  return (
+    <div className="w-full max-w-4xl mx-auto flex flex-col items-center px-3 py-3">
+      {/* Top Header */}
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-slate-900/90 border border-violet-400/35 rounded-2xl px-3.5 py-2.5 shadow-lg">
+        <button
+          onClick={() => {
+            sound.playClick();
+            onBack();
+          }}
+          className="flex items-center gap-1 text-sm font-bold text-slate-200 hover:text-violet-300 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+        >
+          <ChevronLeft className="w-4 h-4" />
+          返回選關
+        </button>
+
+        <div className="flex flex-col items-center">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-400/40">
+              {challengeMode
+                ? `🏆 極速連戰 ${challengeMode.stageNum}/${challengeMode.totalStages}`
+                : endlessInfo
+                  ? `♾️ 無盡摩天塔 第 ${endlessInfo.floor} 層（最高 ${endlessInfo.bestFloor} 層）`
+                  : `數字攻塔 STAGE ${level.id}/${TOWER_LEVELS.length}`}
+            </span>
+            <span className="text-xs text-slate-400 font-mono">⏱ {elapsedSec}s</span>
+          </div>
+          <h2 className="text-base sm:text-lg font-black text-white mt-0.5">{level.title}</h2>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {!challengeMode && (
+            <button
+              onClick={handleHint}
+              title="精確演算最佳下一步（並自動檢測算術死鎖）"
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-400/35 transition cursor-pointer"
+            >
+              <Lightbulb className="w-3.5 h-3.5" />
+              提示
+            </button>
+          )}
+          <button
+            onClick={handleUndo}
+            disabled={history.length === 0 && status !== 'lost'}
+            title="退回上一步"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 border border-slate-600 transition cursor-pointer"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+            退回
+          </button>
+          <button
+            onClick={() => {
+              sound.playClick();
+              resetStage(level);
+            }}
+            title="整關重試 (R)"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Subtitle & Hero Inventory Status Bar */}
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 mb-2.5 rounded-xl bg-slate-900/75 border border-slate-800 text-xs">
+        <span className="text-slate-300">{level.subtitle}</span>
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="font-black text-amber-300 text-sm">
+            ⚡ 戰力：{simState.power.toLocaleString()}
+          </span>
+          {simState.shields > 0 && (
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 font-bold">
+              <Shield className="w-3.5 h-3.5" /> 聖盾 ×{simState.shields}
+            </span>
+          )}
+          {simState.keys.red && (
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 font-bold">
+              <KeyRound className="w-3.5 h-3.5" /> 紅鑰
+            </span>
+          )}
+          {simState.keys.cyan && (
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-bold">
+              <KeyRound className="w-3.5 h-3.5" /> 藍鑰
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Deadlock Warning Banner */}
+      {deadlockWarning && (
+        <div className="w-full mb-2.5 px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-400/50 text-rose-200 text-xs flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
+          <span>{deadlockWarning}</span>
+        </div>
+      )}
+
+      {/* Main Castle Panorama Canvas */}
+      <div className="relative w-full aspect-[760/510] rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_45px_rgba(15,23,42,0.95)] bg-slate-950">
+        <canvas
+          ref={canvasRef}
+          onPointerMove={handlePointerMove}
+          onPointerDown={handlePointerDown}
+          className="w-full h-full block touch-none cursor-pointer"
+        />
+
+        {/* Win Overlay */}
+        {status === 'won' && !challengeMode && (
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+            <div className="px-3.5 py-1 rounded-full bg-emerald-400/20 border-2 border-emerald-400 text-emerald-300 text-xs font-black tracking-widest mb-2 rotate-[-2deg]">
+              【TOWER CONQUERED!! 全塔制霸！】
+            </div>
+            <h3 className="text-2xl font-black text-white mb-1">👑 魔王擊破・完美通關！</h3>
+            <p className="text-sm font-black text-violet-300 mb-1">
+              最終突破戰力：⚡ {simState.power.toLocaleString()}
+            </p>
+            <div className="flex items-center gap-2 text-3xl my-2">
+              {[1, 2, 3].map((s) => (
+                <span
+                  key={s}
+                  className={
+                    s <= earnedStars
+                      ? 'text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]'
+                      : 'text-slate-600'
+                  }
+                >
+                  ★
+                </span>
+              ))}
+            </div>
+            <p className="text-sm text-amber-300 font-bold mb-5">
+              攻塔賞金 +{earnedCoins} 💰 · 耗時 {elapsedSec} 秒
+            </p>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  resetStage(level);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
+              >
+                再玩一次
+              </button>
+              {endlessInfo ? (
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    endlessInfo.onNextFloor();
+                  }}
+                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-500 text-slate-950 font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
+                >
+                  邁向第 {endlessInfo.floor + 1} 層 <ChevronRight className="w-4 h-4" />
+                </button>
+              ) : levelIndex < TOWER_LEVELS.length - 1 && onSelectLevel ? (
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    onSelectLevel(levelIndex + 1);
+                  }}
+                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-amber-500 text-white font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
+                >
+                  下一座魔塔 <ChevronRight className="w-4 h-4" />
+                </button>
+              ) : (
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    onBack();
+                  }}
+                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg cursor-pointer"
+                >
+                  <Trophy className="w-4 h-4" /> 全破返回大廳
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Lose Overlay (with 1-click Undo OR Full Reset!) */}
+        {status === 'lost' && !challengeMode && (
+          <div className="absolute inset-0 bg-slate-950/82 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+            <div className="px-3.5 py-1 rounded-full bg-rose-500/20 border-2 border-rose-400 text-rose-300 text-xs font-black tracking-widest mb-2 rotate-[2deg]">
+              【MISS... 似曾相識的廣告算術慘劇！】
+            </div>
+            <h3 className="text-2xl font-black text-white mb-2">💀 被敵人一棒轟出塔外！</h3>
+            <p className="text-sm text-slate-300 max-w-md leading-relaxed mb-5">{failReason}</p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                onClick={handleUndo}
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-400/40 font-bold text-sm cursor-pointer"
+              >
+                <Undo2 className="w-4 h-4" /> 悔棋退回這一步
+              </button>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  resetStage(level);
+                }}
+                className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" /> 整關重新挑戰 (R)
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Quick Stage Strip */}
+      {!challengeMode && !endlessInfo && onSelectLevel && (
+        <div className="w-full flex items-center justify-center flex-wrap gap-1.5 mt-3">
+          {TOWER_LEVELS.map((lv, idx) => (
+            <button
+              key={lv.id}
+              onClick={() => {
+                sound.playClick();
+                onSelectLevel(idx);
+              }}
+              className={`w-7 h-7 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                idx === levelIndex
+                  ? 'bg-violet-500 text-white shadow-[0_0_12px_rgba(139,92,246,0.65)]'
+                  : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 border border-slate-700'
+              }`}
+            >
+              {lv.id}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,29 @@
+{
+  "name": "stickman-parking-jam",
+  "private": false,
+  "version": "1.0.0",
+  "description": "火柴人：移車出庫 (Stickman: Parking Jam) — 25 關護欄借位與閃避低頭族路人塞車解謎戰役 ＋ BFS 即時可解無限隨機停車場。",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5177",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --port 4177"
+  },
+  "dependencies": {
+    "canvas-confetti": "^1.9.3",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.9",
+    "@types/canvas-confetti": "^1.6.4",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.0.9",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  }
+}

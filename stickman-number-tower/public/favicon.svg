@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#7c3aed"/>
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="#0f172a" stroke="#a78bfa" stroke-width="3.5"/>
+  <!-- Castle Tower Silhouette -->
+  <path d="M16 54 L16 22 L22 22 L22 27 L29 27 L29 22 L35 22 L35 27 L42 27 L42 22 L48 22 L48 54 Z" fill="#1e293b" stroke="#c4b5fd" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Glowing 999 Power Badge -->
+  <rect x="17" y="10" width="30" height="13" rx="6.5" fill="#fbbf24"/>
+  <text x="32" y="19.5" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="9.5" fill="#0f172a">999</text>
+  <!-- Stickman Knight inside Tower -->
+  <circle cx="32" cy="36" r="5" fill="#ffffff"/>
+  <path d="M32 41 L32 50 M32 44 L25 40 M32 44 L40 38" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+  <path d="M40 38 L46 30" stroke="#38bdf8" stroke-width="2.8" stroke-linecap="round"/>
+</svg>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="./neon-frontline-td/favicon.svg" />
-    <title>Game Arcade｜網頁遊戲作品集</title>
+    <title>火柴人經典神作遊樂場｜Stickman Arcade Hall</title>
     <style>
       :root {
         color-scheme: dark;
@@ -16,173 +16,1525 @@
       }
       body {
         min-height: 100dvh;
-        background: radial-gradient(circle at 50% 0%, #0f1d3a 0%, #03060f 60%, #010206 100%);
+        background-color: #030611;
+        background-image:
+          radial-gradient(circle at 18% 8%, rgba(245, 158, 11, 0.16) 0%, transparent 42%),
+          radial-gradient(circle at 82% 10%, rgba(217, 70, 239, 0.16) 0%, transparent 42%),
+          radial-gradient(circle at 50% 95%, rgba(14, 165, 233, 0.14) 0%, transparent 48%);
         color: #f1f5f9;
         font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding: 3rem 1.25rem;
+        overflow-x: hidden;
+        position: relative;
       }
-      header {
-        text-align: center;
-        max-width: 680px;
-        margin-bottom: 2.5rem;
+
+      /* Subtle cyber arcade perspective grid backdrop */
+      .bg-grid {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          linear-gradient(to right, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
+        background-size: 40px 40px;
+        mask-image: radial-gradient(ellipse at 50% 30%, black 30%, transparent 82%);
+        -webkit-mask-image: radial-gradient(ellipse at 50% 30%, black 30%, transparent 82%);
+        z-index: 0;
+      }
+
+      .shell {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        max-width: 1160px;
+        padding: 1.75rem 1.25rem 2.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+
+      /* ================= HERO MARQUEE & CAREER DASHBOARD ================= */
+      .hero-panel {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1.35fr 1fr;
+        gap: 1.35rem;
+        padding: 1.65rem 1.75rem;
+        border-radius: 1.5rem;
+        background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(9, 13, 28, 0.94));
+        border: 1.5px solid rgba(251, 191, 36, 0.32);
+        box-shadow:
+          0 20px 50px rgba(2, 6, 23, 0.75),
+          inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+      }
+      .hero-panel::before {
+        content: "";
+        position: absolute;
+        top: -60px;
+        right: -60px;
+        width: 220px;
+        height: 220px;
+        background: radial-gradient(circle, rgba(251, 191, 36, 0.2), transparent 70%);
+        pointer-events: none;
+      }
+
+      .hero-left {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.75rem;
+      }
+      .marquee-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.55rem;
       }
       .badge {
-        display: inline-block;
-        padding: 0.25rem 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.3rem 0.85rem;
         border-radius: 999px;
-        font-size: 0.75rem;
-        font-weight: 700;
+        font-size: 0.74rem;
+        font-weight: 900;
         letter-spacing: 0.08em;
         color: #fde047;
-        background: rgba(251, 191, 36, 0.12);
-        border: 1px solid rgba(251, 191, 36, 0.35);
-        margin-bottom: 0.9rem;
+        background: rgba(251, 191, 36, 0.14);
+        border: 1px solid rgba(251, 191, 36, 0.42);
+        box-shadow: 0 0 18px rgba(251, 191, 36, 0.18);
       }
+      .pulse-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #4ade80;
+        box-shadow: 0 0 8px #4ade80;
+        animation: pulseDot 1.8s infinite;
+      }
+      @keyframes pulseDot {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.4); opacity: 0.55; }
+      }
+
+      .hero-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+      .mascot-svg {
+        width: 84px;
+        height: 72px;
+        flex-shrink: 0;
+        filter: drop-shadow(0 6px 14px rgba(251, 191, 36, 0.25));
+      }
+      .mascot-bob {
+        animation: mascotBob 2.4s ease-in-out infinite;
+      }
+      @keyframes mascotBob {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-4px); }
+      }
+
       h1 {
-        font-size: clamp(1.8rem, 4vw, 2.5rem);
+        font-size: clamp(1.75rem, 3.6vw, 2.55rem);
         font-weight: 900;
+        line-height: 1.18;
         letter-spacing: 0.02em;
-        background: linear-gradient(90deg, #ffffff, #fde047, #38bdf8);
+        background: linear-gradient(92deg, #ffffff 0%, #fde047 48%, #38bdf8 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
       }
-      header p {
-        margin-top: 0.65rem;
+      .hero-sub {
         color: #94a3b8;
-        font-size: 0.95rem;
-        line-height: 1.6;
+        font-size: 0.92rem;
+        line-height: 1.65;
+        max-width: 600px;
       }
-      .grid {
-        width: 100%;
-        max-width: 880px;
+      .hero-sub strong {
+        color: #e2e8f0;
+      }
+
+      /* Player Career Stats Box */
+      .career-box {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 1.1rem 1.25rem;
+        border-radius: 1.15rem;
+        background: rgba(2, 6, 23, 0.68);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+      }
+      .career-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+      .career-label {
+        font-size: 0.76rem;
+        font-weight: 800;
+        color: #94a3b8;
+        letter-spacing: 0.05em;
+      }
+      .rank-chip {
+        font-size: 0.74rem;
+        font-weight: 900;
+        padding: 0.2rem 0.65rem;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(251, 191, 36, 0.22), rgba(217, 70, 239, 0.25));
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        color: #fef08a;
+      }
+      .stats-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-        gap: 1.25rem;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.6rem;
+      }
+      .stat-tile {
+        padding: 0.6rem 0.65rem;
+        border-radius: 0.8rem;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.15);
+        text-align: center;
+      }
+      .stat-val {
+        font-size: 1.1rem;
+        font-weight: 900;
+        color: #ffffff;
+      }
+      .stat-val.gold { color: #fde047; }
+      .stat-val.cyan { color: #38bdf8; }
+      .stat-val.pink { color: #e879f9; }
+      .stat-name {
+        margin-top: 0.15rem;
+        font-size: 0.68rem;
+        font-weight: 700;
+        color: #94a3b8;
+      }
+      .career-bar-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+      }
+      .career-bar-meta {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: #cbd5e1;
+      }
+      .career-bar-bg {
+        height: 7px;
+        border-radius: 999px;
+        background: rgba(30, 41, 59, 0.95);
+        overflow: hidden;
+      }
+      .career-bar-fill {
+        height: 100%;
+        width: 6%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #fbbf24, #e879f9, #38bdf8);
+        transition: width 0.5s ease;
+      }
+
+      /* ================= TOOLBAR ================= */
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .filter-btn {
+        padding: 0.5rem 1rem;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        background: rgba(15, 23, 42, 0.78);
+        color: #cbd5e1;
+        font-size: 0.82rem;
+        font-weight: 800;
+        cursor: pointer;
+        transition: all 0.16s ease;
+      }
+      .filter-btn:hover {
+        border-color: rgba(251, 191, 36, 0.6);
+        color: #ffffff;
+        transform: translateY(-1px);
+      }
+      .filter-btn.active {
+        background: linear-gradient(90deg, #fbbf24, #f59e0b);
+        color: #020617;
+        border-color: transparent;
+        box-shadow: 0 0 16px rgba(251, 191, 36, 0.35);
+      }
+
+      .toolbar-right {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+      }
+      .key-hint {
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: #64748b;
+      }
+      .key-hint kbd {
+        display: inline-block;
+        padding: 0.1rem 0.4rem;
+        border-radius: 0.3rem;
+        background: #1e293b;
+        border: 1px solid #334155;
+        color: #cbd5e1;
+        font-size: 0.7rem;
+        margin: 0 1px;
+      }
+      .random-btn {
+        padding: 0.52rem 1.15rem;
+        border-radius: 999px;
+        border: 1.5px solid rgba(56, 189, 248, 0.55);
+        background: linear-gradient(90deg, rgba(14, 165, 233, 0.2), rgba(168, 85, 247, 0.22));
+        color: #e0f2fe;
+        font-size: 0.82rem;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: 0 0 20px rgba(56, 189, 248, 0.18);
+        transition: all 0.18s ease;
+      }
+      .random-btn:hover {
+        border-color: #fde047;
+        color: #ffffff;
+        box-shadow: 0 0 24px rgba(251, 191, 36, 0.35);
+        transform: translateY(-2px);
+      }
+
+      /* ================= GAME SHOWCASE CARDS ================= */
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.45rem;
       }
       .card {
         position: relative;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
-        padding: 1.5rem;
-        border-radius: 1.25rem;
-        background: rgba(15, 23, 42, 0.78);
-        border: 1px solid rgba(251, 191, 36, 0.35);
-        box-shadow: 0 0 32px rgba(245, 158, 11, 0.12);
+        border-radius: 1.4rem;
+        background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(7, 11, 24, 0.97) 100%);
+        border: 1.5px solid rgba(148, 163, 184, 0.24);
+        box-shadow: 0 14px 36px rgba(2, 6, 23, 0.7);
         text-decoration: none;
         color: inherit;
-        transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+        overflow: hidden;
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
       }
-      .card:hover {
-        transform: translateY(-4px);
+      .card.amber  { border-color: rgba(251, 191, 36, 0.36); }
+      .card.sky    { border-color: rgba(56, 189, 248, 0.36); }
+      .card.neon   { border-color: rgba(232, 121, 249, 0.38); }
+      .card.violet { border-color: rgba(167, 139, 250, 0.38); }
+
+      .card.amber:hover, .card.amber.roulette-focus {
+        transform: translateY(-7px);
         border-color: #fde047;
-        box-shadow: 0 12px 36px rgba(251, 191, 36, 0.24);
+        box-shadow: 0 20px 44px rgba(251, 191, 36, 0.26), 0 0 0 2px rgba(253, 224, 71, 0.35);
       }
-      .card-head {
+      .card.sky:hover, .card.sky.roulette-focus {
+        transform: translateY(-7px);
+        border-color: #38bdf8;
+        box-shadow: 0 20px 44px rgba(56, 189, 248, 0.26), 0 0 0 2px rgba(56, 189, 248, 0.35);
+      }
+      .card.neon:hover, .card.neon.roulette-focus {
+        transform: translateY(-7px);
+        border-color: #e879f9;
+        box-shadow: 0 20px 44px rgba(217, 70, 239, 0.28), 0 0 0 2px rgba(232, 121, 249, 0.38);
+      }
+      .card.violet:hover, .card.violet.roulette-focus {
+        transform: translateY(-7px);
+        border-color: #a78bfa;
+        box-shadow: 0 20px 44px rgba(139, 92, 246, 0.28), 0 0 0 2px rgba(167, 139, 250, 0.38);
+      }
+
+      /* Live Animated Preview Stage on top of each card */
+      .preview-stage {
+        position: relative;
+        width: 100%;
+        height: 192px;
+        background: #020617;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+        overflow: hidden;
+      }
+      .preview-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .stage-overlay-top {
+        position: absolute;
+        top: 0.65rem;
+        left: 0.75rem;
+        right: 0.75rem;
         display: flex;
         align-items: center;
-        gap: 0.85rem;
-        margin-bottom: 0.9rem;
+        justify-content: space-between;
+        pointer-events: none;
       }
-      .icon-box {
-        width: 48px;
-        height: 48px;
-        border-radius: 0.85rem;
-        background: linear-gradient(135deg, #fbbf24, #ea580c);
-        color: #020617;
+      .cabinet-num {
+        font-size: 0.68rem;
         font-weight: 900;
-        font-size: 1.35rem;
+        letter-spacing: 0.08em;
+        padding: 0.2rem 0.55rem;
+        border-radius: 0.45rem;
+        background: rgba(2, 6, 23, 0.82);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        color: #e2e8f0;
+        backdrop-filter: blur(4px);
+      }
+      .progress-pill {
+        font-size: 0.72rem;
+        font-weight: 900;
+        padding: 0.22rem 0.65rem;
+        border-radius: 999px;
+        background: rgba(2, 6, 23, 0.86);
+        border: 1px solid rgba(251, 191, 36, 0.48);
+        color: #fde047;
+        backdrop-filter: blur(4px);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+      }
+
+      /* Card Content Body */
+      .card-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 1.25rem 1.35rem 1.35rem;
+        gap: 1rem;
+      }
+      .title-row {
         display: flex;
         align-items: center;
-        justify-content: center;
-        box-shadow: 0 0 16px rgba(251, 191, 36, 0.45);
+        justify-content: space-between;
+        gap: 0.5rem;
       }
       .card h2 {
-        font-size: 1.2rem;
-        font-weight: 800;
+        font-size: 1.28rem;
+        font-weight: 900;
         color: #ffffff;
+        letter-spacing: 0.01em;
       }
       .tags {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.4rem;
-        margin-top: 0.25rem;
+        gap: 0.38rem;
+        margin-top: 0.45rem;
       }
       .tag {
         font-size: 0.7rem;
-        font-weight: 700;
-        padding: 0.12rem 0.5rem;
-        border-radius: 0.35rem;
+        font-weight: 800;
+        padding: 0.16rem 0.55rem;
+        border-radius: 0.4rem;
         background: rgba(56, 189, 248, 0.15);
+        border: 1px solid rgba(56, 189, 248, 0.25);
         color: #7dd3fc;
       }
+      .tag.amber {
+        background: rgba(251, 191, 36, 0.15);
+        border-color: rgba(251, 191, 36, 0.28);
+        color: #fde047;
+      }
       .tag.purple {
-        background: rgba(217, 70, 239, 0.18);
+        background: rgba(217, 70, 239, 0.16);
+        border-color: rgba(217, 70, 239, 0.28);
         color: #f0abfc;
       }
-      .desc {
-        color: #cbd5e1;
-        font-size: 0.88rem;
-        line-height: 1.6;
-        margin-bottom: 1.35rem;
+      .tag.emerald {
+        background: rgba(16, 185, 129, 0.16);
+        border-color: rgba(16, 185, 129, 0.28);
+        color: #6ee7b7;
       }
+
+      .desc {
+        margin-top: 0.7rem;
+        color: #cbd5e1;
+        font-size: 0.87rem;
+        line-height: 1.65;
+      }
+
+      .card-footer {
+        display: flex;
+        flex-direction: column;
+        gap: 0.7rem;
+      }
+      .meta-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.73rem;
+        font-weight: 700;
+        color: #94a3b8;
+        padding-top: 0.65rem;
+        border-top: 1px solid rgba(148, 163, 184, 0.14);
+      }
+
       .play-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        gap: 0.45rem;
         width: 100%;
-        padding: 0.7rem 1rem;
-        border-radius: 0.75rem;
-        background: linear-gradient(90deg, #fbbf24, #f59e0b);
+        padding: 0.78rem 1rem;
+        border-radius: 0.85rem;
         color: #020617;
         font-weight: 900;
-        font-size: 0.92rem;
+        font-size: 0.94rem;
         letter-spacing: 0.03em;
+        transition: filter 0.16s ease, transform 0.16s ease;
       }
+      .play-arrow {
+        transition: transform 0.18s ease;
+      }
+      .card:hover .play-arrow {
+        transform: translateX(5px);
+      }
+      .btn-amber {
+        background: linear-gradient(90deg, #fde047, #f97316);
+        box-shadow: 0 6px 20px rgba(249, 115, 22, 0.3);
+      }
+      .btn-sky {
+        background: linear-gradient(90deg, #7dd3fc, #3b82f6);
+        box-shadow: 0 6px 20px rgba(59, 130, 246, 0.3);
+      }
+      .btn-neon {
+        background: linear-gradient(90deg, #fde047, #e879f9);
+        box-shadow: 0 6px 20px rgba(217, 70, 239, 0.3);
+      }
+      .btn-violet {
+        background: linear-gradient(90deg, #c4b5fd, #8b5cf6);
+        box-shadow: 0 6px 20px rgba(139, 92, 246, 0.32);
+      }
+
       footer {
         margin-top: auto;
-        padding-top: 3rem;
+        padding: 1.5rem 1rem 2rem;
         font-size: 0.8rem;
         color: #64748b;
+        text-align: center;
+        z-index: 1;
       }
       footer a {
         color: #94a3b8;
+        text-decoration: none;
+        border-bottom: 1px dotted #64748b;
+      }
+      footer a:hover {
+        color: #fde047;
+      }
+      .hidden {
+        display: none !important;
+      }
+
+      @media (max-width: 860px) {
+        .hero-panel {
+          grid-template-columns: 1fr;
+          padding: 1.3rem;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .key-hint {
+          display: none;
+        }
       }
     </style>
   </head>
   <body>
-    <header>
-      <span class="badge">WEB GAME COLLECTION</span>
-      <h1>網頁遊戲作品集</h1>
-      <p>點擊下方遊戲卡片即可直接在瀏覽器啟動遊玩（支援電腦滑鼠與手機觸控）。</p>
-    </header>
+    <div class="bg-grid"></div>
 
-    <main class="grid">
-      <a class="card" href="./neon-frontline-td/">
-        <div>
-          <div class="card-head">
-            <div class="icon-box">砲</div>
+    <div class="shell">
+      <!-- HERO MARQUEE + LIVE PLAYER CAREER DASHBOARD -->
+      <section class="hero-panel">
+        <div class="hero-left">
+          <div class="marquee-row">
+            <span class="badge">
+              <span class="pulse-dot"></span>
+              STICKMAN ARCADE HALL · 零假廣告實機遊樂場
+            </span>
+          </div>
+
+          <div class="hero-title-wrap">
+            <!-- Expressive Animated Stickman Trio Mascot Emblem -->
+            <svg class="mascot-svg mascot-bob" viewBox="0 0 110 86" fill="none">
+              <!-- Glow platform -->
+              <ellipse cx="55" cy="77" rx="46" ry="6" fill="rgba(251,191,36,0.22)" />
+              <!-- Left Stickman (Driver Cyan) -->
+              <circle cx="24" cy="34" r="8.5" fill="#ffffff" stroke="#0f172a" stroke-width="3" />
+              <path d="M17 31 Q24 27 31 31" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" />
+              <circle cx="21.5" cy="34.5" r="1.3" fill="#0f172a" />
+              <circle cx="26.5" cy="34.5" r="1.3" fill="#0f172a" />
+              <path d="M24 42.5 L24 60 M24 47 L14 41 M24 47 L33 51 M24 60 L17 73 M24 60 L30 73" stroke="#7dd3fc" stroke-width="3.4" stroke-linecap="round" />
+              <!-- Right Stickman (Barrage Magenta-Gold) -->
+              <circle cx="86" cy="34" r="8.5" fill="#ffffff" stroke="#0f172a" stroke-width="3" />
+              <path d="M79 31 Q86 27 93 31" stroke="#e879f9" stroke-width="3" stroke-linecap="round" />
+              <circle cx="83.5" cy="34.5" r="1.3" fill="#0f172a" />
+              <circle cx="88.5" cy="34.5" r="1.3" fill="#0f172a" />
+              <path d="M86 42.5 L86 60 M86 47 L77 51 M86 47 L96 39 M86 60 L80 73 M86 60 L93 73" stroke="#f0abfc" stroke-width="3.4" stroke-linecap="round" />
+              <!-- Center Hero Stickman (Golden Headband + Giant Pin) -->
+              <path d="M44 25 L34 22 M44 27 L35 30" stroke="#f59e0b" stroke-width="2.8" stroke-linecap="round" />
+              <circle cx="55" cy="26" r="10.5" fill="#ffffff" stroke="#0f172a" stroke-width="3.4" />
+              <path d="M45.5 23 Q55 19 64.5 23" stroke="#f59e0b" stroke-width="3.4" stroke-linecap="round" />
+              <path d="M50 25.5 Q52 23 54 25.5 M56 25.5 Q58 23 60 25.5" stroke="#0f172a" stroke-width="2" stroke-linecap="round" />
+              <path d="M51 29.5 Q55 33 59 29.5" stroke="#0f172a" stroke-width="2" stroke-linecap="round" />
+              <path d="M55 36.5 L55 57 M55 42 L41 32 M55 42 L69 32 M55 57 L46 74 M55 57 L64 74" stroke="#fde047" stroke-width="4" stroke-linecap="round" />
+              <!-- Golden Pin held overhead -->
+              <line x1="36" y1="12" x2="76" y2="12" stroke="#f59e0b" stroke-width="4.2" stroke-linecap="round" />
+              <circle cx="34" cy="12" r="5" fill="#fde047" stroke="#92400e" stroke-width="2.5" />
+            </svg>
+
             <div>
-              <h2>霓虹防線：極限彈幕</h2>
-              <div class="tags">
-                <span class="tag">Roguelike 塔防</span>
-                <span class="tag purple">+99 彈幕充能</span>
-              </div>
+              <h1>火柴人經典神作・遊樂場</h1>
+              <p class="hero-sub">
+                把社群廣告裡最讓人手癢的<strong>「拔插銷救人、停車場移車、數字爬塔對決、+99 倍率彈幕」</strong>四大經典玩法，打造成<strong>零假廣告、即點即玩、自動保存戰績</strong>的高質感網頁街機廳！
+              </p>
             </div>
           </div>
-          <p class="desc">
-            沙漏型霓虹網格領地爭奪戰！利用走廊兩側倍率方塊反彈充能觸發同心圓扇形彈幕，搭配 12 種肉鴿戰術晶片與自由沙盒實驗室。
-          </p>
         </div>
-        <span class="play-btn">立即開始遊玩 ➔</span>
-      </a>
-    </main>
+
+        <!-- LIVE AGGREGATE PLAYER CAREER DASHBOARD -->
+        <aside class="career-box" aria-label="玩家街機生涯戰績">
+          <div class="career-head">
+            <span class="career-label">🏆 玩家街機生涯總覽（本機自動同步）</span>
+            <span class="rank-chip" id="overallRankChip">見習街機火柴人</span>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-tile">
+              <div class="stat-val gold" id="totalStarsStat">0 / 255</div>
+              <div class="stat-name">⭐ 戰役總星數</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-val pink" id="bestWaveStat">W1</div>
+              <div class="stat-name">💥 彈幕最高波次</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-val cyan" id="endlessBestStat">0 層</div>
+              <div class="stat-name">♾️ 無盡最高紀錄</div>
+            </div>
+          </div>
+
+          <div class="career-bar-wrap">
+            <div class="career-bar-meta">
+              <span>四部曲制霸進度</span>
+              <span id="overallPctText">0%</span>
+            </div>
+            <div class="career-bar-bg">
+              <div class="career-bar-fill" id="overallBarFill"></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- FILTER & ROULETTE TOOLBAR -->
+      <section class="toolbar">
+        <div class="filters">
+          <button class="filter-btn active" data-filter="all">全部機台 (4)</button>
+          <button class="filter-btn" data-filter="pin">📍 物理機關救人</button>
+          <button class="filter-btn" data-filter="parking">🏎️ 空間移車解謎</button>
+          <button class="filter-btn" data-filter="barrage">💥 火柴人彈幕塔防</button>
+          <button class="filter-btn" data-filter="tower">🏰 數字策略爬塔</button>
+        </div>
+
+        <div class="toolbar-right">
+          <span class="key-hint">快捷鍵 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> 直接投幣啟動</span>
+          <button class="random-btn" id="randomPlayBtn">🎲 命運輪盤抽一款開玩</button>
+        </div>
+      </section>
+
+      <!-- 3 LIVE ANIMATED GAME CABINET CARDS -->
+      <main class="grid" id="gameGrid">
+        <!-- CABINET 01: STICKMAN PIN RESCUE -->
+        <a class="card amber" href="./stickman-pin-rescue/" data-cat="pin" data-idx="0">
+          <div class="preview-stage">
+            <canvas class="preview-canvas" id="canvasPin" width="420" height="192"></canvas>
+            <div class="stage-overlay-top">
+              <span class="cabinet-num">ARCADE #01 · 按鍵 1</span>
+              <span class="progress-pill" id="pinProgressBadge">30 關 + 無盡地牢</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div>
+              <div class="title-row">
+                <h2>火柴人：拔插銷救人</h2>
+              </div>
+              <div class="tags">
+                <span class="tag amber">30 關手工戰役</span>
+                <span class="tag emerald">♾️ 無限隨機地牢</span>
+                <span class="tag purple">水火強酸彈簧機關</span>
+              </div>
+              <p class="desc">
+                先別急著亂拔針！觀察岩漿、清水與綠毒強酸流向，利用水火化黑曜石築牆、彈簧空投炸彈炸飛哥布林守衛，在火山爆發倒數前平安救出受困人質！
+              </p>
+            </div>
+            <div class="card-footer">
+              <div class="meta-strip">
+                <span>⚡ 單局 30～90 秒</span>
+                <span>🖱️ 拖拉圓環 / 點擊拔針</span>
+              </div>
+              <span class="play-btn btn-amber">
+                立即啟動拔插銷救人 <span class="play-arrow">➔</span>
+              </span>
+            </div>
+          </div>
+        </a>
+
+        <!-- CABINET 02: STICKMAN PARKING JAM -->
+        <a class="card sky" href="./stickman-parking-jam/" data-cat="parking" data-idx="1">
+          <div class="preview-stage">
+            <canvas class="preview-canvas" id="canvasParking" width="420" height="192"></canvas>
+            <div class="stage-overlay-top">
+              <span class="cabinet-num">ARCADE #02 · 按鍵 2</span>
+              <span class="progress-pill" id="parkingProgressBadge">25 關 + BFS 無盡</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div>
+              <div class="title-row">
+                <h2>火柴人：移車出庫</h2>
+              </div>
+              <div class="tags">
+                <span class="tag">25 關燒腦車陣</span>
+                <span class="tag emerald">♾️ 100% 可解隨機局</span>
+                <span class="tag amber">小心低頭族路人</span>
+              </div>
+              <p class="desc">
+                尖峰時刻停車場塞成死結！善用黃黑護欄死角暫停借位、繞開施工三角錐，看準邊走邊滑手機的火柴人路人空檔衝出車道，內建 BFS 最佳下一步提示！
+              </p>
+            </div>
+            <div class="card-footer">
+              <div class="meta-strip">
+                <span>⚡ 單局 1～3 分鐘</span>
+                <span>🖱️ 按住車身前後滑動</span>
+              </div>
+              <span class="play-btn btn-sky">
+                立即啟動移車出庫 <span class="play-arrow">➔</span>
+              </span>
+            </div>
+          </div>
+        </a>
+
+        <!-- CABINET 03: STICKMAN HYPER BARRAGE -->
+        <a class="card neon" href="./neon-frontline-td/" data-cat="barrage" data-idx="2">
+          <div class="preview-stage">
+            <canvas class="preview-canvas" id="canvasBarrage" width="420" height="192"></canvas>
+            <div class="stage-overlay-top">
+              <span class="cabinet-num">ARCADE #03 · 按鍵 3</span>
+              <span class="progress-pill" id="barrageProgressBadge">肉鴿 + 經典 + 沙盒</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div>
+              <div class="title-row">
+                <h2>火柴人：極限彈幕</h2>
+              </div>
+              <div class="tags">
+                <span class="tag purple">+99 紫晶牆充能</span>
+                <span class="tag amber">12 種肉鴿晶片</span>
+                <span class="tag">自由沙盒實驗室</span>
+              </div>
+              <p class="desc">
+                操控頭綁黃金頭帶的火柴人砲長爭奪沙漏霓虹陣地！瞄準走廊兩側倍率牆反彈充能、召喚左右翼火柴人副砲兵，傾瀉同心圓極限彈幕擊潰藍軍重裝將軍！
+              </p>
+            </div>
+            <div class="card-footer">
+              <div class="meta-strip">
+                <span>⚡ 單波 45～90 秒</span>
+                <span>🖱️ 自動掃射 / 按住瞄準刷牆</span>
+              </div>
+              <span class="play-btn btn-neon">
+                立即啟動極限彈幕 <span class="play-arrow">➔</span>
+              </span>
+            </div>
+          </div>
+        </a>
+
+        <!-- CABINET 04: STICKMAN NUMBER TOWER -->
+        <a class="card violet" href="./stickman-number-tower/" data-cat="tower" data-idx="3">
+          <div class="preview-stage">
+            <canvas class="preview-canvas" id="canvasTower" width="420" height="192"></canvas>
+            <div class="stage-overlay-top">
+              <span class="cabinet-num">ARCADE #04 · 按鍵 4</span>
+              <span class="progress-pill" id="towerProgressBadge">30 關 + 無限摩天塔</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div>
+              <div class="title-row">
+                <h2>火柴人：數字攻塔</h2>
+              </div>
+              <div class="tags">
+                <span class="tag purple">30 關算術戰役</span>
+                <span class="tag emerald">♾️ 無限隨機摩天塔</span>
+                <span class="tag amber">聖盾 × 火藥破甲</span>
+              </div>
+              <p class="desc">
+                別再像廣告演員一樣拿 15 去撞 35 啦！精算「先加後乘、聖盾抵銷減半詛咒、火藥桶雙向炸飛敵甲」的唯一生路，滾雪球突破十萬戰力一刀斬殺魔王救出人質！
+              </p>
+            </div>
+            <div class="card-footer">
+              <div class="meta-strip">
+                <span>⚡ 單局 30～90 秒</span>
+                <span>🖱️ 點擊塔層躍入對決 / Z 悔棋</span>
+              </div>
+              <span class="play-btn btn-violet">
+                立即啟動數字攻塔 <span class="play-arrow">➔</span>
+              </span>
+            </div>
+          </div>
+        </a>
+      </main>
+    </div>
 
     <footer>
-      Hosted on <a href="https://github.com/suyungsheng-kh/game" target="_blank" rel="noreferrer">GitHub Pages</a> · MIT License
+      Stickman Arcade Collection · Hosted on
+      <a href="https://github.com/suyungsheng-kh/game" target="_blank" rel="noreferrer">GitHub Pages</a>
+      · MIT Open Source License
     </footer>
+
+    <script>
+      // =========================================================================
+      // 1. Live Cross-Game Career Dashboard & Card Progress Badges
+      // =========================================================================
+      (function syncCareerStats() {
+        let pinStars = 0;
+        let parkStars = 0;
+        let towerStars = 0;
+        let endlessPin = 0;
+        let endlessPark = 0;
+        let endlessTower = 0;
+        let bestWave = 1;
+        let playedBarrage = false;
+
+        try {
+          const pinRaw =
+            localStorage.getItem('stickman_pin_rescue_save_v1') ||
+            localStorage.getItem('stickman_those_games_save_v1');
+          if (pinRaw) {
+            const p = JSON.parse(pinRaw);
+            pinStars = Object.values(p.pinStars || {}).reduce((a, b) => a + Number(b || 0), 0);
+            endlessPin = Number(p.endlessPinBest || 0);
+            if (pinStars > 0) {
+              document.getElementById('pinProgressBadge').textContent =
+                '★ ' + pinStars + '/90' + (endlessPin > 0 ? ' · 無盡 B' + endlessPin : '');
+            }
+          }
+
+          const parkRaw =
+            localStorage.getItem('stickman_parking_jam_save_v1') ||
+            localStorage.getItem('stickman_those_games_save_v1');
+          if (parkRaw) {
+            const pk = JSON.parse(parkRaw);
+            parkStars = Object.values(pk.parkingStars || {}).reduce((a, b) => a + Number(b || 0), 0);
+            endlessPark = Number(pk.endlessParkingBest || 0);
+            if (parkStars > 0) {
+              document.getElementById('parkingProgressBadge').textContent =
+                '★ ' + parkStars + '/75' + (endlessPark > 0 ? ' · 無盡 ' + endlessPark : '');
+            }
+          }
+
+          const barRaw = localStorage.getItem('stickman_barrage_save_v1');
+          if (barRaw) {
+            const br = JSON.parse(barRaw);
+            bestWave = Math.max(1, Number(br.bestWave || 1));
+            playedBarrage = Number(br.bestCaptures || 0) > 0 || bestWave > 1;
+            if (playedBarrage) {
+              document.getElementById('barrageProgressBadge').textContent =
+                '🏆 最高 Wave ' + bestWave;
+            }
+          }
+
+          const towRaw = localStorage.getItem('stickman_number_tower_save_v1');
+          if (towRaw) {
+            const tw = JSON.parse(towRaw);
+            towerStars = Object.values(tw.towerStars || {}).reduce((a, b) => a + Number(b || 0), 0);
+            endlessTower = Number(tw.endlessTowerBest || 0);
+            if (towerStars > 0 || endlessTower > 0) {
+              document.getElementById('towerProgressBadge').textContent =
+                '★ ' + towerStars + '/90' + (endlessTower > 0 ? ' · 無盡 ' + endlessTower + 'F' : '');
+            }
+          }
+        } catch (_) {}
+
+        const totalStars = pinStars + parkStars + towerStars;
+        const endlessCombined = endlessPin + endlessPark + endlessTower;
+        document.getElementById('totalStarsStat').textContent = totalStars + ' / 255';
+        document.getElementById('bestWaveStat').textContent = playedBarrage ? 'Wave ' + bestWave : '待挑戰';
+        document.getElementById('endlessBestStat').textContent =
+          endlessCombined > 0 ? endlessCombined + ' 關' : '待挑戰';
+
+        // Completion percentage (stars up to 255 + barrage wave up to W6 = 100%)
+        const starScore = Math.min(1, totalStars / 255) * 78;
+        const waveScore = playedBarrage ? Math.min(1, bestWave / 6) * 22 : 0;
+        const pct = Math.round(starScore + waveScore);
+        document.getElementById('overallPctText').textContent = pct + '%';
+        document.getElementById('overallBarFill').style.width = Math.max(5, pct) + '%';
+
+        let rank = '見習街機火柴人';
+        if (pct >= 85) rank = '👑 傳說級假廣告終結者';
+        else if (pct >= 50) rank = '🔥 黃金街機制霸王';
+        else if (pct >= 20) rank = '⚡ 進階破關火柴人';
+        else if (pct > 0) rank = '🎮 初試啼聲挑戰者';
+        document.getElementById('overallRankChip').textContent = rank;
+      })();
+
+      // =========================================================================
+      // 2. Local Workspace Auto-Routing (file:// or localhost) + Filter & Roulette
+      // =========================================================================
+      const isLocalWorkspace =
+        window.location.protocol === 'file:' ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1';
+
+      const filterBtns = document.querySelectorAll('.filter-btn');
+      const cards = Array.from(document.querySelectorAll('#gameGrid .card'));
+
+      // Automatically point to compiled ./<game>/dist/index.html when opened locally on disk!
+      // On GitHub Pages (*.github.io), deploy.yml flattens dist/ so ./<game>/ works directly.
+      if (isLocalWorkspace) {
+        cards.forEach((c) => {
+          const rawHref = c.getAttribute('href') || '';
+          if (rawHref.endsWith('/') && !rawHref.includes('/dist/')) {
+            c.setAttribute('href', rawHref + 'dist/index.html');
+          }
+        });
+      }
+      let hoveredIdx = -1;
+
+      cards.forEach((c, idx) => {
+        c.addEventListener('mouseenter', () => { hoveredIdx = idx; });
+        c.addEventListener('mouseleave', () => { if (hoveredIdx === idx) hoveredIdx = -1; });
+      });
+
+      filterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          filterBtns.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const f = btn.getAttribute('data-filter');
+          cards.forEach((c) => {
+            if (f === 'all' || c.getAttribute('data-cat') === f) {
+              c.classList.remove('hidden');
+            } else {
+              c.classList.add('hidden');
+            }
+          });
+        });
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.key === '1' && cards[0]) window.location.href = cards[0].getAttribute('href');
+        if (e.key === '2' && cards[1]) window.location.href = cards[1].getAttribute('href');
+        if (e.key === '3' && cards[2]) window.location.href = cards[2].getAttribute('href');
+        if (e.key === '4' && cards[3]) window.location.href = cards[3].getAttribute('href');
+      });
+
+      // Juicy Roulette Spotlight Spin + Web Audio Tick!
+      let spinning = false;
+      function playTick(freq, dur) {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!window._portalAudio) window._portalAudio = new AC();
+          const ctx = window._portalAudio;
+          if (ctx.state === 'suspended') ctx.resume();
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          g.gain.setValueAtTime(0.06, ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + dur);
+        } catch (_) {}
+      }
+
+      document.getElementById('randomPlayBtn')?.addEventListener('click', () => {
+        if (spinning) return;
+        const visibleCards = cards.filter((c) => !c.classList.contains('hidden'));
+        if (visibleCards.length === 0) return;
+        spinning = true;
+
+        const targetIdx = Math.floor(Math.random() * visibleCards.length);
+        const totalSteps = 9 + targetIdx;
+        let step = 0;
+
+        function nextStep() {
+          cards.forEach((c) => c.classList.remove('roulette-focus'));
+          const cur = visibleCards[step % visibleCards.length];
+          cur.classList.add('roulette-focus');
+          const isFinal = step >= totalSteps;
+          playTick(isFinal ? 880 : 420 + (step % 3) * 90, isFinal ? 0.22 : 0.06);
+
+          if (isFinal) {
+            setTimeout(() => {
+              window.location.href = cur.getAttribute('href');
+            }, 340);
+            return;
+          }
+          step++;
+          setTimeout(nextStep, 65 + step * 16);
+        }
+        nextStep();
+      });
+
+      // =========================================================================
+      // 3. Live 60FPS Mini Gameplay Diorama Renderers for All 3 Cabinets!
+      // =========================================================================
+      function drawMiniStickman(ctx, x, y, scale, limbColor, headBandColor, waveTime, isBow) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath();
+        ctx.ellipse(0, 18, 9, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const armWave = Math.sin(waveTime * 7) * 5;
+        // Dark outline + colored limbs
+        for (const pass of [
+          { w: 5.5, col: '#0f172a' },
+          { w: 3.0, col: limbColor },
+        ]) {
+          ctx.strokeStyle = pass.col;
+          ctx.lineWidth = pass.w;
+          ctx.beginPath();
+          ctx.moveTo(0, -2);
+          ctx.lineTo(0, 10);
+          ctx.moveTo(0, 10);
+          ctx.lineTo(-6, 18);
+          ctx.moveTo(0, 10);
+          ctx.lineTo(6, 18);
+          ctx.moveTo(0, 1);
+          ctx.lineTo(-9, -4 + armWave);
+          ctx.moveTo(0, 1);
+          ctx.lineTo(9, -4 - armWave);
+          ctx.stroke();
+        }
+
+        // White head
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(0, -10, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (headBandColor) {
+          ctx.strokeStyle = headBandColor;
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.arc(0, -10, 6.5, Math.PI * 1.12, Math.PI * 1.88);
+          ctx.stroke();
+        }
+        if (isBow) {
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.arc(-4, -17, 3.2, 0, Math.PI * 2);
+          ctx.arc(1, -17, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(-2.4, -10, 1.2, 0, Math.PI * 2);
+        ctx.arc(2.4, -10, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // --- Diorama 1: Stickman Pin Rescue ---
+      const cPin = document.getElementById('canvasPin')?.getContext('2d');
+      function renderPinDiorama(ctx, t, hot) {
+        const W = 420, H = 192;
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#1e160c');
+        bg.addColorStop(1, '#090d18');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Stone dungeon walls
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(74, 28, 272, 148, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner dark cavern
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.roundRect(84, 36, 252, 132, 8);
+        ctx.fill();
+
+        // Center vertical stone divider in upper half
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(205, 36, 10, 64);
+
+        // Upper-Left Lava Chamber
+        const lavaGrad = ctx.createLinearGradient(84, 44, 84, 98);
+        lavaGrad.addColorStop(0, '#fb923c');
+        lavaGrad.addColorStop(1, '#dc2626');
+        ctx.fillStyle = lavaGrad;
+        ctx.fillRect(86, 52, 118, 46);
+        for (let i = 0; i < 4; i++) {
+          const bx = 104 + i * 26;
+          const by = 86 - ((t * 22 + i * 11) % 30);
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(bx, by, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Upper-Right Water Chamber
+        const waterGrad = ctx.createLinearGradient(216, 44, 216, 98);
+        waterGrad.addColorStop(0, '#38bdf8');
+        waterGrad.addColorStop(1, '#0284c7');
+        ctx.fillStyle = waterGrad;
+        ctx.fillRect(216, 52, 118, 46);
+        ctx.strokeStyle = 'rgba(224,242,254,0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = 218; x <= 332; x += 8) {
+          const wy = 54 + Math.sin(t * 5 + x * 0.12) * 2;
+          if (x === 218) ctx.moveTo(x, wy);
+          else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
+
+        // Gleaming Golden Pins (slide slightly on hover!)
+        const slide = hot ? Math.sin(t * 6) * 14 : Math.sin(t * 2.2) * 4;
+        // Left Pin
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(64 + slide, 100);
+        ctx.lineTo(205 + slide, 100);
+        ctx.stroke();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 4.5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(56 + slide, 100, 9, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        // Right Pin
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(215 - slide, 100);
+        ctx.lineTo(356 - slide, 100);
+        ctx.stroke();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 4.5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(364 - slide, 100, 9, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        // Bottom Chamber: Hero Stickman, Treasure Chest, & Hostage Stickman!
+        drawMiniStickman(ctx, 134, 146, 0.95, '#fde047', '#f59e0b', t, false);
+        drawMiniStickman(ctx, 286, 146, 0.92, '#f9a8d4', null, t + 1.2, true);
+
+        // Sparkling Gold Chest in center
+        ctx.fillStyle = '#b45309';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(192, 142, 36, 22, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(207, 149, 6, 7);
+      }
+
+      // --- Diorama 2: Stickman Parking Jam ---
+      const cPark = document.getElementById('canvasParking')?.getContext('2d');
+      function renderParkingDiorama(ctx, t, hot) {
+        const W = 420, H = 192;
+        ctx.fillStyle = '#0b1526';
+        ctx.fillRect(0, 0, W, H);
+
+        // Asphalt parking lot
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.roundRect(78, 34, 240, 134, 10);
+        ctx.fill();
+
+        // Parking bay markings
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = 2;
+        for (let i = 1; i <= 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(78 + i * 60, 34);
+          ctx.lineTo(78 + i * 60, 62);
+          ctx.stroke();
+        }
+
+        // Yellow-black hazard border with right exit gap!
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(318, 72);
+        ctx.lineTo(318, 34);
+        ctx.lineTo(78, 34);
+        ctx.lineTo(78, 168);
+        ctx.lineTo(318, 168);
+        ctx.lineTo(318, 122);
+        ctx.stroke();
+
+        // Helper to draw sleek top-down cars
+        function drawCar(x, y, w, h, color, winColor, glowHeadlights) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          ctx.beginPath();
+          ctx.roundRect(x + 2, y + 4, w, h, 8);
+          ctx.fill();
+
+          ctx.fillStyle = color;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(x, y, w, h, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = winColor;
+          if (w > h) {
+            ctx.beginPath();
+            ctx.roundRect(x + w * 0.24, y + 4, w * 0.5, h - 8, 4);
+            ctx.fill();
+            if (glowHeadlights) {
+              ctx.fillStyle = 'rgba(254, 240, 138, 0.42)';
+              ctx.beginPath();
+              ctx.moveTo(x + w, y + 5);
+              ctx.lineTo(x + w + 34, y - 6);
+              ctx.lineTo(x + w + 34, y + h + 6);
+              ctx.lineTo(x + w, y + h - 5);
+              ctx.closePath();
+              ctx.fill();
+            }
+          } else {
+            ctx.beginPath();
+            ctx.roundRect(x + 4, y + h * 0.24, w - 8, h * 0.5, 4);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        const rev = hot ? Math.sin(t * 7) * 8 : Math.sin(t * 2.5) * 2;
+        // Red Hero Sports Car aiming for right exit!
+        drawCar(112 + rev, 82, 74, 32, '#ef4444', '#7f1d1d', true);
+        // Blocking Blue SUV (slides out of the way on hover!)
+        const slideY = hot ? Math.sin(t * 4) * -18 : 0;
+        drawCar(212, 66 + slideY, 34, 68, '#38bdf8', '#0c4a6e', false);
+        // Amber & Emerald parked cars
+        drawCar(108, 128, 66, 28, '#f59e0b', '#78350f', false);
+        drawCar(262, 108, 32, 50, '#10b981', '#064e3b', false);
+
+        // Glowing BFS hint dashed line out the exit!
+        ctx.save();
+        ctx.setLineDash([6, 5]);
+        ctx.lineDashOffset = -t * 28;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(192 + rev, 98);
+        ctx.lineTo(362, 98);
+        ctx.stroke();
+        ctx.restore();
+
+        // Strolling Low-Head Smartphone Stickman outside the exit!
+        const walkY = 104 + Math.sin(t * 1.9) * 38;
+        drawMiniStickman(ctx, 356, walkY, 0.86, '#7dd3fc', null, t * 1.5, false);
+      }
+
+      // --- Diorama 3: Stickman Hyper Barrage ---
+      const cBar = document.getElementById('canvasBarrage')?.getContext('2d');
+      function renderBarrageDiorama(ctx, t, hot) {
+        const W = 420, H = 192;
+        ctx.fillStyle = '#02040a';
+        ctx.fillRect(0, 0, W, H);
+
+        const CL = 118, CR = 302;
+        // Blue upper territory & Golden-olive lower territory
+        ctx.fillStyle = '#06163f';
+        ctx.fillRect(CL, 0, CR - CL, 82);
+        ctx.fillStyle = '#574916';
+        ctx.fillRect(CL, 82, CR - CL, H - 82);
+
+        // Jagged pixel-battlement steps + glowing white neon border!
+        const steps = [74, 86, 68, 82, 92, 76, 66, 78];
+        const sw = (CR - CL) / steps.length;
+        for (let i = 0; i < steps.length; i++) {
+          const sy = steps[i] + Math.sin(t * 2.5 + i) * 3;
+          ctx.fillStyle = '#06163f';
+          ctx.fillRect(CL + i * sw, 0, sw + 0.5, sy);
+          ctx.fillStyle = '#574916';
+          ctx.fillRect(CL + i * sw, sy, sw + 0.5, H - sy);
+        }
+
+        // Subtle grid lines
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.lineWidth = 1;
+        for (let x = CL; x <= CR; x += 23) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 24; y < H; y += 24) {
+          ctx.beginPath(); ctx.moveTo(CL, y); ctx.lineTo(CR, y); ctx.stroke();
+        }
+
+        // Glowing White Jagged Territory Contour
+        ctx.save();
+        ctx.strokeStyle = '#ffffff';
+        ctx.shadowColor = '#60a5fa';
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let i = 0; i < steps.length; i++) {
+          const sy = steps[i] + Math.sin(t * 2.5 + i) * 3;
+          const x1 = CL + i * sw;
+          const x2 = x1 + sw;
+          if (i === 0) ctx.moveTo(x1, sy);
+          else ctx.lineTo(x1, sy);
+          ctx.lineTo(x2, sy);
+        }
+        ctx.stroke();
+
+        // Neon Left/Right Corridor Walls
+        ctx.strokeStyle = '#38bdf8';
+        ctx.shadowColor = '#0ea5e9';
+        ctx.beginPath();
+        ctx.moveTo(CL, 0); ctx.lineTo(CL, 78);
+        ctx.moveTo(CR, 0); ctx.lineTo(CR, 72);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fef08a';
+        ctx.shadowColor = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(CL, 78); ctx.lineTo(CL, H);
+        ctx.moveTo(CR, 72); ctx.lineTo(CR, H);
+        ctx.stroke();
+        ctx.restore();
+
+        // Left "+1" Blue Box & Right "+99" Purple Box (with animated rising magenta bar!)
+        // Left +1
+        ctx.fillStyle = '#132a4e';
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(28, 92, 78, 48, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 20px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('+1', 67, 117);
+
+        // Right +99 Purple Box with glowing charge fill
+        const fillPct = ((t * (hot ? 0.85 : 0.4)) % 1);
+        ctx.fillStyle = '#2c0b3f';
+        ctx.beginPath(); ctx.roundRect(314, 92, 78, 48, 5); ctx.fill();
+        ctx.fillStyle = '#c026d3';
+        const fh = 46 * fillPct;
+        ctx.fillRect(315, 139 - fh, 76, fh);
+        ctx.strokeStyle = '#d946ef';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.roundRect(314, 92, 78, 48, 5); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('+99', 353, 117);
+
+        // Sweeping Concentric Fan Waves of Glowing Golden Capsules!
+        const sweep = Math.sin(t * (hot ? 4.2 : 2.4)) * 0.45;
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let w = 0; w < 3; w++) {
+          const dist = ((t * (hot ? 125 : 85) + w * 34) % 96) + 18;
+          for (let k = -2; k <= 2; k++) {
+            const ang = -Math.PI / 2 + sweep * 0.6 + k * 0.16;
+            const bx = 210 + Math.cos(ang) * dist;
+            const by = 180 + Math.sin(ang) * dist;
+            if (by < 76 || bx < CL + 5 || bx > CR - 5) continue;
+            const dx = Math.cos(ang) * 4.5;
+            const dy = Math.sin(ang) * 4.5;
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.moveTo(bx - dx, by - dy); ctx.lineTo(bx + dx, by + dy); ctx.stroke();
+            ctx.strokeStyle = '#fef9c3';
+            ctx.lineWidth = 2.8;
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+
+        // Bottom Golden Turret + Stickman Gunner Commander!
+        ctx.save();
+        ctx.translate(210, 180);
+        ctx.rotate(-Math.PI / 2 + sweep);
+        ctx.fillStyle = '#3b1506';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.roundRect(8, -8, 22, 16, 3); ctx.fill(); ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#2e1205';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.arc(210, 182, 22, Math.PI, 0); ctx.fill(); ctx.stroke();
+
+        // Stickman Commander Head with Golden Headband
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(202, 173); ctx.lineTo(192, 170 + Math.sin(t * 9) * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(210, 174, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.beginPath(); ctx.arc(210, 174, 6.4, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+      }
+
+      // --- Diorama 4: Stickman Number Tower ---
+      const cTow = document.getElementById('canvasTower')?.getContext('2d');
+      function renderTowerDiorama(ctx, t, hot) {
+        const W = 420, H = 192;
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#160b2e');
+        bg.addColorStop(1, '#070a16');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Ground Castle Bridge
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(42, 174, 336, 18);
+
+        // Left Hero Tower (2 Floors)
+        ctx.fillStyle = '#172554';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(72, 86, 98, 88, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Battlements on Hero Tower
+        for (let i = 0; i < 3; i++) {
+          ctx.fillStyle = '#1e3a8a';
+          ctx.fillRect(75 + i * 33, 76, 22, 10);
+        }
+
+        // Right Demon Tower (3 Floors: 15, x3, Boss 120)
+        ctx.fillStyle = '#241236';
+        ctx.strokeStyle = '#a78bfa';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(246, 36, 114, 138, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Battlements on Demon Tower
+        for (let i = 0; i < 3; i++) {
+          ctx.fillStyle = '#4c1d95';
+          ctx.fillRect(250 + i * 39, 26, 26, 10);
+        }
+
+        // Floor dividers in Demon Tower
+        ctx.strokeStyle = 'rgba(167, 139, 250, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(246, 82); ctx.lineTo(360, 82);
+        ctx.moveTo(246, 128); ctx.lineTo(360, 128);
+        ctx.stroke();
+
+        // Floor 1 (bottom): Goblin 25
+        drawMiniStickman(ctx, 286, 152, 0.72, '#4ade80', null, t + 0.5, false);
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = '900 13px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('25', 312, 154);
+
+        // Floor 2 (middle): Glowing x3 Golden Sword Buff
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+        ctx.fillRect(249, 84, 108, 42);
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 17px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚔️ ×3', 303, 110);
+
+        // Floor 3 (top): Demon Boss 180
+        drawMiniStickman(ctx, 282, 60, 0.78, '#f43f5e', '#fbbf24', t * 1.4, false);
+        ctx.fillStyle = '#fb7185';
+        ctx.font = '900 14px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('👑180', 304, 63);
+
+        // Glowing Parabolic Jump Trajectory Preview Arc!
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.lineDashOffset = -t * 26;
+        ctx.strokeStyle = '#c4b5fd';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(136, 132);
+        ctx.quadraticCurveTo(208, 86, 266, 146);
+        ctx.stroke();
+        ctx.restore();
+
+        // Hero Stickman with Glowing Cyan Aura + Overhead Power Number!
+        const hopY = hot ? -Math.abs(Math.sin(t * 5.5)) * 12 : Math.sin(t * 2.5) * 2;
+        drawMiniStickman(ctx, 121, 146 + hopY, 0.96, '#38bdf8', '#fde047', t, false);
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(96, 104 + hopY, 50, 20, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#7dd3fc';
+        ctx.font = '900 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚡ 40', 121, 118 + hopY);
+      }
+
+      // Unified 60fps animation loop for all 4 card dioramas
+      const startT = performance.now();
+      function animatePortals(now) {
+        const t = (now - startT) / 1000;
+        if (cPin) renderPinDiorama(cPin, t, hoveredIdx === 0);
+        if (cPark) renderParkingDiorama(cPark, t, hoveredIdx === 1);
+        if (cBar) renderBarrageDiorama(cBar, t, hoveredIdx === 2);
+        if (cTow) renderTowerDiorama(cTow, t, hoveredIdx === 3);
+        requestAnimationFrame(animatePortals);
+      }
+      requestAnimationFrame(animatePortals);
+    </script>
   </body>
 </html>
