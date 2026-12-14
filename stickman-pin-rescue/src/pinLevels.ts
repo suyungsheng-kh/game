@@ -713,39 +713,6 @@ export const PIN_LEVELS: PinLevelDef[] = [
   {
     id: 18,
     chapter: 2,
-    title: '陷阱活門與彈簧飛躍',
-    subtitle: '紅火柴人正站在強酸活門上！先抽掉活門讓他墜入酸池，再踩彈簧飛躍救人！',
-    hint: '千萬別先開主角門！1. 先拔中央紅色活門插銷，讓紅火柴人掉進底下的強酸坑溶解 → 2. 再拔主角門與右側牢門，主角會踩彈簧帥氣飛越酸坑救出夥伴！',
-    parTimeSec: 15,
-    hero: { x: 88, y: 515 },
-    hostage: { x: 405, y: 515 },
-    goblins: [{ id: 'g1', x: 260, y: 508 }],
-    walls: [
-      // Left platform with Spring at x=180
-      { x1: 45, y1: 385, x2: 45, y2: 520 },
-      { x1: 45, y1: 520, x2: 212, y2: 520 },
-      { x1: 45, y1: 385, x2: 140, y2: 385 },
-      // Sunken Acid Pit (x=212..308, y=520..564)
-      { x1: 212, y1: 520, x2: 212, y2: 564 },
-      { x1: 212, y1: 564, x2: 308, y2: 564 },
-      { x1: 308, y1: 520, x2: 308, y2: 564 },
-      // Right platform with Hostage
-      { x1: 308, y1: 520, x2: 445, y2: 520 },
-      { x1: 445, y1: 385, x2: 445, y2: 520 },
-      { x1: 355, y1: 385, x2: 445, y2: 385 },
-    ],
-    pins: [
-      { id: 'p_hero', hx: 138, hy: 350, tx: 138, ty: 522, color: 'gold' },
-      { id: 'p_trap', hx: 326, hy: 505, tx: 208, ty: 505, color: 'crimson' },
-      { id: 'p_cage', hx: 355, hy: 350, tx: 355, ty: 522, color: 'gold' },
-    ],
-    clusters: [{ kind: 'acid', x: 260, y: 545, cols: 5, rows: 2, spacing: 16 }],
-    items: [],
-    springs: [{ id: 'sp_jump', x: 180, y: 518, vx: 195, vy: -430 }],
-  },
-  {
-    id: 19,
-    chapter: 2,
     title: '雙重化學反應鏈',
     subtitle: '先用岩漿消滅二樓惡徒，再讓同一批岩漿墜入一樓強酸池雙雙氣化！',
     hint: '1. 拔左上岩漿燙死二樓紅火柴人 → 2. 拔二樓底板讓岩漿掉進一樓強酸池中和蒸發 → 3. 拔黃金與左右門救出夥伴！',
@@ -781,6 +748,39 @@ export const PIN_LEVELS: PinLevelDef[] = [
       { kind: 'gold', x: 370, y: 128, cols: 4, rows: 4, spacing: 16 },
     ],
     items: [],
+  },
+  {
+    id: 19,
+    chapter: 2,
+    title: '陷阱活門與彈簧飛躍',
+    subtitle: '紅火柴人正站在強酸活門上！先抽掉活門讓他墜入酸池，再踩彈簧飛躍救人！',
+    hint: '千萬別先開主角門！1. 先拔中央紅色活門插銷，讓紅火柴人掉進底下的強酸坑溶解 → 2. 再拔主角門與右側牢門，主角會踩彈簧帥氣飛越酸坑救出夥伴！',
+    parTimeSec: 15,
+    hero: { x: 88, y: 515 },
+    hostage: { x: 405, y: 515 },
+    goblins: [{ id: 'g1', x: 260, y: 508 }],
+    walls: [
+      // Left platform with Spring at x=180
+      { x1: 45, y1: 385, x2: 45, y2: 520 },
+      { x1: 45, y1: 520, x2: 212, y2: 520 },
+      { x1: 45, y1: 385, x2: 140, y2: 385 },
+      // Sunken Acid Pit (x=212..308, y=520..564)
+      { x1: 212, y1: 520, x2: 212, y2: 564 },
+      { x1: 212, y1: 564, x2: 308, y2: 564 },
+      { x1: 308, y1: 520, x2: 308, y2: 564 },
+      // Right platform with Hostage
+      { x1: 308, y1: 520, x2: 445, y2: 520 },
+      { x1: 445, y1: 385, x2: 445, y2: 520 },
+      { x1: 355, y1: 385, x2: 445, y2: 385 },
+    ],
+    pins: [
+      { id: 'p_hero', hx: 138, hy: 350, tx: 138, ty: 522, color: 'gold' },
+      { id: 'p_trap', hx: 326, hy: 505, tx: 208, ty: 505, color: 'crimson' },
+      { id: 'p_cage', hx: 355, hy: 350, tx: 355, ty: 522, color: 'gold' },
+    ],
+    clusters: [{ kind: 'acid', x: 260, y: 545, cols: 5, rows: 2, spacing: 16 }],
+    items: [],
+    springs: [{ id: 'sp_jump', x: 180, y: 518, vx: 195, vy: -430 }],
   },
   {
     id: 20,

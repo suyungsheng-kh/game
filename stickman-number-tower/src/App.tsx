@@ -30,6 +30,8 @@ import {
   BADGE_OPTIONS,
 } from './storage';
 import { sound } from './audio';
+import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { recordStreakWin } from './arcadeJuice';
 
 type ScreenState =
   | { view: 'hub' }
@@ -78,11 +80,13 @@ export function App() {
 
   const handleTowerClear = useCallback(
     (levelId: number, stars: number, coinsEarned: number, _sec: number, finalPower: number) => {
+      const { multiplier } = recordStreakWin('tower');
+      const finalCoins = Math.round(coinsEarned * multiplier);
       updateSave((prev) => {
         const prevStar = prev.towerStars[levelId] ?? 0;
         return {
           ...prev,
-          coins: prev.coins + coinsEarned,
+          coins: prev.coins + finalCoins,
           highestPowerReached: Math.max(prev.highestPowerReached ?? 15, finalPower),
           towerStars: {
             ...prev.towerStars,
@@ -400,6 +404,18 @@ export function App() {
                     無限隨機摩天塔（最高 {save.endlessTowerBest ?? 0} 層）
                   </button>
                 </div>
+              </div>
+
+              {/* BGM, Win Streak Flame, Wearable Skin Wardrobe & 15★-90★ Milestone Star Chests */}
+              <div className="mb-4">
+                <ArcadeMetaBar
+                  gameSlug="tower"
+                  totalStars={totalStars}
+                  coins={save.coins}
+                  onCoinsDelta={(delta) =>
+                    updateSave((prev) => ({ ...prev, coins: Math.max(0, prev.coins + delta) }))
+                  }
+                />
               </div>
 
               {/* 3 Chapter Tabs */}

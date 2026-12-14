@@ -26,6 +26,8 @@ import {
   BADGE_OPTIONS,
 } from './storage';
 import { sound } from './audio';
+import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { recordStreakWin } from './arcadeJuice';
 
 type ScreenState =
   | { view: 'hub' }
@@ -74,11 +76,13 @@ export function App() {
 
   const handlePinClear = useCallback(
     (levelId: number, stars: number, coinsEarned: number) => {
+      const { multiplier } = recordStreakWin('pin');
+      const finalCoins = Math.round(coinsEarned * multiplier);
       updateSave((prev) => {
         const prevStar = prev.pinStars[levelId] ?? 0;
         return {
           ...prev,
-          coins: prev.coins + coinsEarned,
+          coins: prev.coins + finalCoins,
           pinStars: {
             ...prev.pinStars,
             [levelId]: Math.max(prevStar, stars),
@@ -384,6 +388,18 @@ export function App() {
                     無限隨機地牢（最高 {save.endlessPinBest ?? 0} 層）
                   </button>
                 </div>
+              </div>
+
+              {/* BGM, Win Streak Flame, Wearable Skin Wardrobe & 15★-90★ Milestone Star Chests */}
+              <div className="mb-4">
+                <ArcadeMetaBar
+                  gameSlug="pin"
+                  totalStars={totalStars}
+                  coins={save.coins}
+                  onCoinsDelta={(delta) =>
+                    updateSave((prev) => ({ ...prev, coins: Math.max(0, prev.coins + delta) }))
+                  }
+                />
               </div>
 
               {/* 3 Chapter Tabs */}

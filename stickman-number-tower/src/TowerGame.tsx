@@ -37,6 +37,7 @@ import {
   type ArcadeChapter,
 } from './arcadeArt';
 import { sound } from './audio';
+import { arcadeBgm, haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
 
 const CANVAS_W = 760;
 const CANVAS_H = 510;
@@ -166,6 +167,9 @@ export const TowerGame: React.FC<TowerGameProps> = ({
     flyingEnemies: FlyingEnemyFx[];
     rings: ImpactRingFx[];
     shake: number;
+    hitStop: number;
+    flashAlpha: number;
+    comboCount: number;
     startTime: number;
     pendingCommit: (() => void) | null;
   }>({
@@ -188,6 +192,9 @@ export const TowerGame: React.FC<TowerGameProps> = ({
     flyingEnemies: [],
     rings: [],
     shake: 0,
+    hitStop: 0,
+    flashAlpha: 0,
+    comboCount: 0,
     startTime: performance.now(),
     pendingCommit: null,
   });
@@ -273,9 +280,13 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         flyingEnemies: [],
         rings: [],
         shake: 0,
+        hitStop: 0,
+        flashAlpha: 0,
+        comboCount: 0,
         startTime: performance.now(),
         pendingCommit: null,
       };
+      arcadeBgm.setIntense(false);
     },
     [computeLayout]
   );
@@ -405,6 +416,9 @@ export const TowerGame: React.FC<TowerGameProps> = ({
       if (!outcome.success) {
         // Comedic Ad-Actor Bonk!
         sound.playFail();
+        haptic('fail');
+        recordStreakLoss('tower');
+        rt.hitStop = 0.06;
         rt.shake = 12;
         rt.heroAnim.bonkedFly = {
           x: destX,
@@ -443,7 +457,11 @@ export const TowerGame: React.FC<TowerGameProps> = ({
 
       if (room.kind === 'enemy' || room.kind === 'boss') {
         sound.playSlashWin(room.kind === 'boss');
-        rt.shake = room.kind === 'boss' ? 11 : 6;
+        playComboChime(rt.comboCount++);
+        haptic(room.kind === 'boss' ? 'boss' : 'hit');
+        rt.hitStop = room.kind === 'boss' ? 0.085 : 0.042;
+        rt.flashAlpha = room.kind === 'boss' ? 0.52 : 0.22;
+        rt.shake = room.kind === 'boss' ? 12 : 6;
         rt.flyingEnemies.push({
           x: box.x + box.w * 0.68,
           y: destY - 18,
@@ -476,6 +494,8 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         });
       } else if (room.kind === 'add') {
         sound.playBuff(false);
+        playComboChime(rt.comboCount++);
+        haptic('good');
         rt.rings.push({ x: cx, y: cy, color: '#34d399', maxR: 36, life: 0, maxLife: 0.32 });
         rt.texts.push({
           x: cx,
@@ -489,6 +509,10 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         });
       } else if (room.kind === 'mul') {
         sound.playBuff(true);
+        playComboChime(rt.comboCount++ + 2);
+        haptic('combo');
+        rt.hitStop = 0.05;
+        rt.flashAlpha = 0.28;
         rt.shake = 7;
         rt.rings.push({ x: cx, y: cy, color: '#facc15', maxR: 54, life: 0, maxLife: 0.4 });
         rt.texts.push({
@@ -735,6 +759,12 @@ export const TowerGame: React.FC<TowerGameProps> = ({
       }
 
       if (rt.shake > 0) rt.shake = Math.max(0, rt.shake - dt * 28);
+      if (rt.flashAlpha > 0) rt.flashAlpha = Math.max(0, rt.flashAlpha - dt * 2.8);
+      if (rt.hitStop > 0) {
+        rt.hitStop = Math.max(0, rt.hitStop - dt);
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
       if (rt.heroAnim.slashing > 0) rt.heroAnim.slashing = Math.max(0, rt.heroAnim.slashing - dt);
       if (rt.heroAnim.squashTimer > 0) rt.heroAnim.squashTimer = Math.max(0, rt.heroAnim.squashTimer - dt);
 
@@ -1176,6 +1206,12 @@ export const TowerGame: React.FC<TowerGameProps> = ({
           for (const ft of rt.texts) {
             const alpha = Math.max(0, 1 - ft.life / ft.maxLife);
             drawComicCallout(ctx, ft.x, ft.y, ft.text, ft.color, ft.size, alpha);
+          }
+
+          // Impact White Flash Overlay (Hit-Stop Slash Finisher!)
+          if (rt.flashAlpha > 0.01) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${rt.flashAlpha.toFixed(2)})`;
+            ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
           }
 
           ctx.restore();

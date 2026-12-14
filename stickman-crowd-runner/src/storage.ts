@@ -16,6 +16,8 @@ export const TITLE_PREFIXES: NameplatePart[] = [
   { id: 'p_math', text: '秒算倍率的', rarity: 'common' },
   { id: 'p_wash', text: '射擊洗門王', rarity: 'rare' },
   { id: 'p_dodge', text: '鬼步閃電鋸的', rarity: 'rare' },
+  { id: 'p_bridge', text: '獨木橋狂奔的', rarity: 'rare' },
+  { id: 'p_plasma', text: '等離子連射的', rarity: 'rare' },
   { id: 'p_legion', text: '千人海嘯級', rarity: 'epic' },
   { id: 'p_iq250', text: '倍增算術神', rarity: 'epic' },
 ];
@@ -25,6 +27,8 @@ export const TITLE_SUFFIXES: NameplatePart[] = [
   { id: 's_commander', text: '藍軍總指揮', rarity: 'common' },
   { id: 's_breaker', text: '拆桶神槍手', rarity: 'rare' },
   { id: 's_giant', text: '巨魔終結者', rarity: 'rare' },
+  { id: 's_slider', text: '滑門算數師', rarity: 'rare' },
+  { id: 's_vanguard', text: '先鋒突擊長', rarity: 'rare' },
   { id: 's_emperor', text: '千人軍團大帝', rarity: 'epic' },
   { id: 's_legend', text: '真廣告救世主', rarity: 'epic' },
 ];

@@ -562,7 +562,7 @@ function applyStrokeStaticImpulse(
   const effInvMass = st.invMass + rCrossN * rCrossN * st.invInertia;
   if (effInvMass <= 1e-9) return;
 
-  const corr = Math.max(0, pen - 0.08) * 0.65;
+  const corr = Math.max(0, pen - 0.02) * 0.92;
   const corrImpulse = corr / effInvMass;
   st.x += nx * corrImpulse * st.invMass;
   st.y += ny * corrImpulse * st.invMass;
@@ -640,8 +640,8 @@ function resolveCircleVsRigidStroke(
     const effInv = cInvM + sInvM + rCrossN * rCrossN * sInvI;
     if (effInv <= 1e-9) continue;
 
-    // Positional separation
-    const corr = Math.max(0, pen - 0.05) * 0.8;
+    // Crisp anti-penetration positional separation
+    const corr = Math.max(0, pen - 0.02) * 0.96;
     const cImp = corr / effInv;
     circle.x += nx * cImp * cInvM;
     circle.y += ny * cImp * cInvM;
@@ -771,7 +771,7 @@ function resolveRigidStrokeVsTerrain(st: SimRigidStroke, level: DrawLevelDef, in
   const blockCorners = blocks.map(getBlockCorners);
   const stoneFriction = inWind ? 0.14 : 0.42;
 
-  for (let iter = 0; iter < 3; iter++) {
+  for (let iter = 0; iter < 5; iter++) {
     updateStrokeWorldPts(st);
     const pts = st.worldPts;
 
@@ -788,7 +788,7 @@ function resolveRigidStrokeVsTerrain(st: SimRigidStroke, level: DrawLevelDef, in
 
     updateStrokeWorldPts(st);
 
-    // 2. Stroke vertices vs Blocks & Spikes (ink rests on spikes safely!)
+    // 2. Stroke vertices AND segment midpoints vs Blocks & Spikes (prevents mid-segment sagging into terrain!)
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i];
       for (let bIdx = 0; bIdx < blocks.length; bIdx++) {
@@ -797,6 +797,18 @@ function resolveRigidStrokeVsTerrain(st: SimRigidStroke, level: DrawLevelDef, in
         if (col) {
           const fr = b.kind === 'ice' ? 0.06 : stoneFriction;
           applyStrokeStaticImpulse(st, col.contactX, col.contactY, col.nx, col.ny, col.pen, 0.06, fr);
+        }
+      }
+      if (i > 0) {
+        const mx = (pts[i - 1].x + p.x) * 0.5;
+        const my = (pts[i - 1].y + p.y) * 0.5;
+        for (let bIdx = 0; bIdx < blocks.length; bIdx++) {
+          const b = blocks[bIdx];
+          const col = circleVsBlock(mx, my, INK_RADIUS, b);
+          if (col) {
+            const fr = b.kind === 'ice' ? 0.06 : stoneFriction;
+            applyStrokeStaticImpulse(st, col.contactX, col.contactY, col.nx, col.ny, col.pen, 0.06, fr);
+          }
         }
       }
       for (const sp of spikes) {
@@ -883,7 +895,7 @@ export function stepDrawWorld(world: DrawSimWorld, dt: number): void {
   }
 
   const clampedDt = Math.min(dt, 1 / 30);
-  const substeps = 4;
+  const substeps = 6;
   const subDt = clampedDt / substeps;
   const level = world.level;
   const fans = level.fans ?? [];
@@ -962,8 +974,11 @@ export function stepDrawWorld(world: DrawSimWorld, dt: number): void {
       sm.y += sm.vy * subDt;
       resolveCircleVsTerrain(sm, level, 0.12, 0.72, false);
       if (world.stroke) {
-        resolveCircleVsRigidStroke(sm, 1.15, world.stroke, 0.08, 0.55, 0.45);
+        resolveCircleVsRigidStroke(sm, 1.15, world.stroke, 0.1, 0.55, 0.55);
         resolveCircleVsTerrain(sm, level, 0.1, 0.72, false);
+        // Second projection pass ensures falling ink NEVER visibly overlaps stickman's head!
+        resolveCircleVsRigidStroke(sm, 1.15, world.stroke, 0.05, 0.4, 0.75);
+        resolveRigidStrokeVsTerrain(world.stroke, level, strokeInWind);
       }
     }
 
@@ -1010,8 +1025,12 @@ export function stepDrawWorld(world: DrawSimWorld, dt: number): void {
       if (world.stroke) {
         const boulderMass = 6.8 * (bd.r / 22) * (bd.r / 22);
         const hit = resolveCircleVsRigidStroke(bd, boulderMass, world.stroke, 0.34, 0.14, 1.65);
-        if (hit && Math.hypot(bd.vx, bd.vy) > 95) {
-          world.events.push({ type: 'boulder_hit', x: bd.x, y: bd.y });
+        if (hit) {
+          // Second hard-separation pass prevents heavy boulders from sinking into thin ink lines!
+          resolveCircleVsRigidStroke(bd, boulderMass, world.stroke, 0.2, 0.1, 1.2);
+          if (Math.hypot(bd.vx, bd.vy) > 95) {
+            world.events.push({ type: 'boulder_hit', x: bd.x, y: bd.y });
+          }
         }
         resolveRigidStrokeVsTerrain(world.stroke, level, strokeInWind);
       }
@@ -1129,15 +1148,18 @@ export function stepDrawWorld(world: DrawSimWorld, dt: number): void {
       bee.vx = beeProxy.vx;
       bee.vy = beeProxy.vy;
 
-      // Bee vs Drawn Ink Shield!
+      // Bee vs Drawn Ink Shield (double-pass hard bounce prevents bees clipping into stroke!)
       if (world.stroke) {
-        const hit = resolveCircleVsRigidStroke(beeProxy, 1.12, world.stroke, 0.88, 0.08, 1.0);
+        const hit = resolveCircleVsRigidStroke(beeProxy, 1.12, world.stroke, 0.92, 0.08, 1.0);
+        if (hit) {
+          resolveCircleVsRigidStroke(beeProxy, 1.12, world.stroke, 0.4, 0.04, 0.5);
+        }
         bee.x = beeProxy.x;
         bee.y = beeProxy.y;
         bee.vx = beeProxy.vx;
         bee.vy = beeProxy.vy;
         if (hit) {
-          bee.hitCooldown = 0.11;
+          bee.hitCooldown = 0.12;
           world.events.push({ type: 'bee_bonk', x: bee.x, y: bee.y });
           resolveRigidStrokeVsTerrain(world.stroke, level, strokeInWind);
         }

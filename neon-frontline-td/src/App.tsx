@@ -3,7 +3,9 @@ import confetti from 'canvas-confetti';
 import {
   Crosshair,
   Flame,
+  Gift,
   Home,
+  Map,
   Pause,
   Play,
   RotateCcw,
@@ -12,10 +14,26 @@ import {
   Trophy,
   Volume2,
   VolumeX,
+  X,
   Zap,
 } from 'lucide-react';
 import { sound } from './audio';
+import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { haptic, recordStreakLoss, recordStreakWin } from './arcadeJuice';
+import { BARRAGE_CAMPAIGN_LEVELS, BARRAGE_CHAPTERS } from './campaignLevels';
 import { CANVAS_H, CANVAS_W, NeonTerritoryEngine } from './engine';
+import {
+  BADGE_OPTIONS,
+  BarrageSaveData,
+  countBarrageStars,
+  formatBarrageTitle,
+  GACHA_COST,
+  loadBarrageSave,
+  rollBarrageGacha,
+  saveBarrageData,
+  TITLE_PREFIXES,
+  TITLE_SUFFIXES,
+} from './storage';
 import { GameMode, GameSnapshot, UpgradeCard } from './types';
 import { pickThreeCards, UPGRADE_POOL } from './upgrades';
 
@@ -28,29 +46,6 @@ const BOX_PRESETS: Array<{ label: string; kind: 'add' | 'multiply'; value: numbe
   { label: '+199', kind: 'add', value: 199 },
   { label: '×2', kind: 'multiply', value: 2 },
 ];
-
-const SAVE_KEY = 'stickman_barrage_save_v1';
-
-interface BarrageSave {
-  bestWave: number;
-  bestCaptures: number;
-}
-
-function loadBarrageSave(): BarrageSave {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        bestWave: Math.max(1, Number(parsed.bestWave || 1)),
-        bestCaptures: Math.max(0, Number(parsed.bestCaptures || 0)),
-      };
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return { bestWave: 1, bestCaptures: 0 };
-}
 
 function computeCommanderRank(wave: number, captures: number, victory: boolean): string {
   if (!victory && wave <= 1 && captures < 120) return '見習擦砲火柴人新兵';
@@ -69,12 +64,20 @@ export default function App() {
   const engine = engineRef.current;
 
   const [snap, setSnap] = useState<GameSnapshot>(() => engine.getSnapshot());
-  const [saveRecord, setSaveRecord] = useState<BarrageSave>(() => loadBarrageSave());
+  const [saveRecord, setSaveRecord] = useState<BarrageSaveData>(() => loadBarrageSave());
+  const [campaignIdx, setCampaignIdx] = useState(0);
+  const [showStageModal, setShowStageModal] = useState(false);
+  const [selectedChapter, setSelectedChapter] = useState<1 | 2 | 3>(1);
+  const [showGachaModal, setShowGachaModal] = useState(false);
+  const [gachaNotice, setGachaNotice] = useState<string | null>(null);
+  const [lastEarnedStars, setLastEarnedStars] = useState(3);
+  const [lastEarnedCoins, setLastEarnedCoins] = useState(0);
   const [draftCards, setDraftCards] = useState<UpgradeCard[]>([]);
   const [autoPickCards, setAutoPickCards] = useState(false);
   const [showSandboxDrawer, setShowSandboxDrawer] = useState(false);
   const [sandboxState, setSandboxState] = useState(() => ({ ...engine.sandbox }));
   const victoryCelebratedRef = useRef(false);
+  const outcomeRecordedRef = useRef(false);
 
   // Main 60/120fps requestAnimationFrame loop
   useEffect(() => {
@@ -117,7 +120,11 @@ export default function App() {
 
   // Roll 3 Roguelike upgrade cards whenever pendingLevelUps > 0
   useEffect(() => {
-    if (snap.mode === 'roguelike' && snap.pendingLevelUps > 0 && draftCards.length === 0) {
+    if (
+      (snap.mode === 'roguelike' || snap.mode === 'campaign') &&
+      snap.pendingLevelUps > 0 &&
+      draftCards.length === 0
+    ) {
       const rolled = pickThreeCards(snap.acquiredCards);
       if (autoPickCards && rolled.length > 0) {
         engine.selectUpgrade(rolled[0].id);
@@ -130,27 +137,62 @@ export default function App() {
     }
   }, [snap.mode, snap.pendingLevelUps, snap.acquiredCards, draftCards.length, autoPickCards, engine]);
 
-  // Fire victory confetti & persist best wave record once per outcome
+  // Fire victory confetti & persist best wave / 30-stage campaign stars + coins once per outcome
   useEffect(() => {
-    if (snap.outcome !== 'playing') {
+    if (snap.outcome !== 'playing' && !outcomeRecordedRef.current) {
+      outcomeRecordedRef.current = true;
       const clearedWave =
         snap.mode === 'roguelike'
           ? snap.outcome === 'victory'
             ? snap.wave + 1
             : snap.wave
           : 1;
+
+      const stars =
+        snap.outcome === 'victory'
+          ? snap.yellowCoreHp >= 75
+            ? 3
+            : snap.yellowCoreHp >= 40
+              ? 2
+              : 1
+          : 0;
+      let coinsEarned =
+        snap.outcome === 'victory'
+          ? snap.mode === 'campaign'
+            ? stars * 45 + 30
+            : 45 + snap.wave * 15
+          : 10;
+
+      if (snap.outcome === 'victory') {
+        haptic('win');
+        const { multiplier } = recordStreakWin('barrage');
+        coinsEarned = Math.round(coinsEarned * multiplier);
+        setLastEarnedStars(stars);
+        setLastEarnedCoins(coinsEarned);
+      } else {
+        haptic('fail');
+        recordStreakLoss('barrage');
+      }
+
       setSaveRecord((prev) => {
-        const next: BarrageSave = {
+        const next: BarrageSaveData = {
+          ...prev,
           bestWave: Math.max(prev.bestWave, clearedWave),
           bestCaptures: Math.max(prev.bestCaptures, snap.totalCaptures),
+          coins: prev.coins + coinsEarned,
+          campaignStars:
+            snap.mode === 'campaign' && snap.outcome === 'victory'
+              ? {
+                  ...prev.campaignStars,
+                  [snap.campaignLevelId]: Math.max(prev.campaignStars[snap.campaignLevelId] ?? 0, stars),
+                }
+              : prev.campaignStars,
         };
-        try {
-          localStorage.setItem(SAVE_KEY, JSON.stringify(next));
-        } catch {
-          // ignore
-        }
+        saveBarrageData(next);
         return next;
       });
+    } else if (snap.outcome === 'playing') {
+      outcomeRecordedRef.current = false;
     }
 
     if (snap.outcome === 'victory' && !victoryCelebratedRef.current) {
@@ -164,7 +206,7 @@ export default function App() {
     } else if (snap.outcome === 'playing') {
       victoryCelebratedRef.current = false;
     }
-  }, [snap.outcome, snap.mode, snap.wave, snap.totalCaptures]);
+  }, [snap.outcome, snap.mode, snap.wave, snap.totalCaptures, snap.campaignLevelId, snap.yellowCoreHp]);
 
   const toCanvasCoords = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
@@ -216,9 +258,27 @@ export default function App() {
     engine.pointerActive = false;
   };
 
+  const launchCampaignStage = (idx: number) => {
+    sound.unlock();
+    const safeIdx = Math.max(0, Math.min(BARRAGE_CAMPAIGN_LEVELS.length - 1, idx));
+    const lvl = BARRAGE_CAMPAIGN_LEVELS[safeIdx];
+    setCampaignIdx(safeIdx);
+    setSelectedChapter(lvl.chapter);
+    setShowStageModal(false);
+    setDraftCards([]);
+    setShowSandboxDrawer(false);
+    engine.startCampaignLevel(lvl);
+    setSnap(engine.getSnapshot());
+  };
+
   const switchMode = (newMode: GameMode) => {
     sound.unlock();
     setDraftCards([]);
+    if (newMode === 'campaign') {
+      setShowStageModal(true);
+      setShowSandboxDrawer(false);
+      return;
+    }
     engine.startGame(newMode, 1, true);
     setShowSandboxDrawer(newMode === 'sandbox');
     setSnap(engine.getSnapshot());
@@ -242,9 +302,17 @@ export default function App() {
   const handleRestart = () => {
     sound.unlock();
     setDraftCards([]);
-    engine.startGame(engine.mode, 1, true);
+    if (engine.mode === 'campaign') {
+      engine.startCampaignLevel(BARRAGE_CAMPAIGN_LEVELS[campaignIdx] || BARRAGE_CAMPAIGN_LEVELS[0]);
+    } else {
+      engine.startGame(engine.mode, 1, true);
+    }
     setSnap(engine.getSnapshot());
   };
+
+  const totalCampaignStars = useMemo(() => countBarrageStars(saveRecord), [saveRecord]);
+  const titleInfo = useMemo(() => formatBarrageTitle(saveRecord), [saveRecord]);
+  const activeCampaignLvl = BARRAGE_CAMPAIGN_LEVELS[campaignIdx] ?? BARRAGE_CAMPAIGN_LEVELS[0];
 
   const updateSandbox = (patch: Partial<typeof sandboxState>) => {
     const next = { ...sandboxState, ...patch };
@@ -339,51 +407,76 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {saveRecord.bestWave > 1 && (
-              <span
-                className="hidden sm:inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-slate-900/90 px-2.5 py-1 text-xs font-extrabold text-amber-300"
-                title="肉鴿闖關歷史最高紀錄"
-              >
-                <Trophy className="h-3.5 w-3.5" />
-                最高 W{saveRecord.bestWave}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Nameplate & Gacha Pill (Unified 320-combo Workshop!) */}
+            <button
+              onClick={() => {
+                setGachaNotice(null);
+                setShowGachaModal(true);
+              }}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/45 bg-slate-900/90 px-2.5 py-1 text-xs font-extrabold text-amber-200 transition hover:border-amber-300 hover:bg-slate-800 cursor-pointer"
+              title="點擊開啟名牌轉蛋工坊（320 種組合）"
+            >
+              <span>{titleInfo.badge.icon}</span>
+              <span className="max-w-[120px] truncate">{titleInfo.text}</span>
+              <span className="rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] text-amber-300">
+                💰 {saveRecord.coins}
               </span>
-            )}
+            </button>
 
-            {/* 3-Mode Switcher */}
+            <span
+              className="hidden md:inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-slate-900/90 px-2 py-1 text-xs font-extrabold text-amber-300"
+              title="30 關戰役星數 / 肉鴿最高波次"
+            >
+              <Trophy className="h-3.5 w-3.5" />
+              ★{totalCampaignStars}/90 · W{saveRecord.bestWave}
+            </span>
+
+            {/* 4-Mode Switcher */}
             <div className="flex items-center rounded-xl border border-slate-800 bg-slate-900/90 p-0.5 text-xs font-bold">
               <button
+                onClick={() => switchMode('campaign')}
+                className={`flex items-center gap-1 rounded-lg px-2 py-1 transition ${
+                  snap.mode === 'campaign'
+                    ? 'bg-emerald-400 text-slate-950 shadow-[0_0_10px_rgba(52,211,153,0.5)]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Map className="h-3.5 w-3.5" />
+                30 關戰役
+              </button>
+              <button
                 onClick={() => switchMode('roguelike')}
-                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 transition ${
+                className={`flex items-center gap-1 rounded-lg px-2 py-1 transition ${
                   snap.mode === 'roguelike'
                     ? 'bg-amber-400 text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.45)]'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <Flame className="h-3.5 w-3.5" />
-                肉鴿闖關
+                無盡肉鴿
               </button>
               <button
                 onClick={() => switchMode('classic')}
-                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 transition ${
+                className={`flex items-center gap-1 rounded-lg px-2 py-1 transition ${
                   snap.mode === 'classic'
                     ? 'bg-fuchsia-500 text-white shadow-[0_0_10px_rgba(217,70,239,0.5)]'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                經典對決
+                經典
               </button>
               <button
                 onClick={() => switchMode('sandbox')}
-                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 transition ${
+                className={`flex items-center gap-1 rounded-lg px-2 py-1 transition ${
                   snap.mode === 'sandbox'
                     ? 'bg-cyan-400 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.5)]'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
                 <Sliders className="h-3.5 w-3.5" />
-                自由沙盒
+                沙盒
               </button>
             </div>
           </div>
@@ -391,6 +484,15 @@ export default function App() {
 
         {/* Territory Tug-of-War Progress Bar + Wave/XP */}
         <div className="flex items-center gap-2 text-[11px] font-bold">
+          {snap.mode === 'campaign' && (
+            <button
+              onClick={() => setShowStageModal(true)}
+              className="shrink-0 rounded border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 text-emerald-200 hover:bg-emerald-500/25 transition cursor-pointer"
+              title={activeCampaignLvl.tip}
+            >
+              S{String(snap.campaignLevelId).padStart(2, '0')} {snap.ruleBadge}
+            </button>
+          )}
           {snap.mode === 'roguelike' && (
             <span
               className="shrink-0 rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-amber-300"
@@ -603,12 +705,42 @@ export default function App() {
               <h2 className="text-2xl font-black tracking-wide text-white">
                 {snap.outcome === 'victory' ? '藍軍火柴人防線瓦解！' : '火柴人主砲陣地失守！'}
               </h2>
+              {snap.outcome === 'victory' && snap.mode === 'campaign' && (
+                <div className="flex items-center justify-center gap-2.5 text-4xl my-2">
+                  {[1, 2, 3].map((s) => (
+                    <span
+                      key={s}
+                      style={s <= lastEarnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
+                      className={
+                        s <= lastEarnedStars
+                          ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
+                          : 'text-slate-600'
+                      }
+                    >
+                      ★
+                    </span>
+                  ))}
+                </div>
+              )}
               <p className="mt-1 text-xs text-slate-300">
                 累計吞噬領地網格：<span className="font-bold text-amber-300">{snap.totalCaptures}</span> 格
+                {snap.outcome === 'victory' && (
+                  <> · 賞金 <span className="font-bold text-amber-300">+{lastEarnedCoins} 💰</span></>
+                )}
+                {snap.mode === 'campaign' && ` · 第 ${snap.campaignLevelId} 關（${snap.ruleBadge}）`}
                 {snap.mode === 'roguelike' && ` · 突破波次 Wave ${snap.wave}（${snap.enemyTitle}）`}
               </p>
 
               <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                {snap.outcome === 'victory' && snap.mode === 'campaign' && campaignIdx + 1 < BARRAGE_CAMPAIGN_LEVELS.length && (
+                  <button
+                    onClick={() => launchCampaignStage(campaignIdx + 1)}
+                    className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 px-5 py-2.5 text-sm font-black text-slate-950 shadow-[0_0_20px_rgba(52,211,153,0.5)] transition hover:brightness-110"
+                  >
+                    <Zap className="h-4 w-4" />
+                    挑戰第 {campaignIdx + 2} 關 →
+                  </button>
+                )}
                 {snap.outcome === 'victory' && snap.mode === 'roguelike' && (
                   <button
                     onClick={handleNextWave}
@@ -616,6 +748,15 @@ export default function App() {
                   >
                     <Zap className="h-4 w-4" />
                     挑戰 Wave {snap.wave + 1}（領取強化晶片）
+                  </button>
+                )}
+                {snap.mode === 'campaign' && (
+                  <button
+                    onClick={() => setShowStageModal(true)}
+                    className="flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-slate-800 px-4 py-2.5 text-sm font-bold text-emerald-200 transition hover:bg-slate-700"
+                  >
+                    <Map className="h-4 w-4" />
+                    選關
                   </button>
                 )}
                 <button
@@ -868,6 +1009,248 @@ export default function App() {
           </button>
         </div>
       </footer>
+
+      {/* 30-Stage Tactical Campaign Selector Modal */}
+      {showStageModal && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md">
+          <div className="flex max-h-[88dvh] w-full max-w-2xl flex-col rounded-2xl border border-emerald-400/40 bg-slate-900 p-4 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+              <div>
+                <h2 className="text-lg font-black text-white">🎯 極限彈幕・30 關戰術戰役（6 種規則輪換）</h2>
+                <p className="text-xs text-slate-400">
+                  已收集 <span className="font-bold text-amber-300">★ {totalCampaignStars} / 90</span> · 連續兩關絕不重複陣地規則！
+                </p>
+              </div>
+              <button
+                onClick={() => setShowStageModal(false)}
+                className="rounded-lg border border-slate-700 bg-slate-800 p-1.5 text-slate-300 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mb-3">
+              <ArcadeMetaBar
+                gameSlug="barrage"
+                totalStars={totalCampaignStars}
+                coins={saveRecord.coins}
+                onCoinsDelta={(delta) =>
+                  setSaveRecord((prev) => {
+                    const next = { ...prev, coins: Math.max(0, prev.coins + delta) };
+                    saveBarrageData(next);
+                    return next;
+                  })
+                }
+              />
+            </div>
+
+            <div className="mb-3 grid grid-cols-3 gap-2">
+              {BARRAGE_CHAPTERS.map((ch) => (
+                <button
+                  key={ch.id}
+                  onClick={() => setSelectedChapter(ch.id)}
+                  className={`rounded-xl border px-2.5 py-2 text-left transition ${
+                    selectedChapter === ch.id
+                      ? 'border-emerald-400 bg-emerald-500/20 text-white'
+                      : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-600'
+                  }`}
+                >
+                  <div className="text-xs font-black">{ch.title}</div>
+                  <div className="mt-0.5 text-[10px] text-slate-300/80">{ch.badge}</div>
+                </button>
+              ))}
+            </div>
+
+            <div className="grid flex-1 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+              {BARRAGE_CAMPAIGN_LEVELS.filter((l) => l.chapter === selectedChapter).map((lvl) => {
+                const st = saveRecord.campaignStars[lvl.id] ?? 0;
+                return (
+                  <button
+                    key={lvl.id}
+                    onClick={() => launchCampaignStage(lvl.id - 1)}
+                    className={`flex flex-col justify-between rounded-xl border p-3 text-left transition hover:-translate-y-0.5 ${
+                      st > 0
+                        ? 'border-amber-400/45 bg-slate-800/90 hover:border-amber-300'
+                        : 'border-slate-700/80 bg-slate-950/75 hover:border-emerald-400/60'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-black text-emerald-300">
+                        STAGE {String(lvl.id).padStart(2, '0')}
+                      </span>
+                      <span className="text-xs text-amber-400">
+                        {[1, 2, 3].map((k) => (k <= st ? '★' : '☆')).join('')}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-sm font-black text-white">{lvl.title}</div>
+                    <div className="mt-1 inline-flex w-fit rounded-md border border-fuchsia-400/35 bg-fuchsia-500/15 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200">
+                      {lvl.ruleBadge}
+                    </div>
+                    <p className="mt-1.5 text-[11px] leading-snug text-slate-400">{lvl.tip}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 320-Combo Gacha Nameplate Workshop Modal */}
+      {showGachaModal && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md">
+          <div className="flex max-h-[88dvh] w-full max-w-lg flex-col rounded-2xl border border-fuchsia-400/45 bg-slate-900 p-4 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2.5">
+              <div className="flex items-center gap-2">
+                <Gift className="h-5 w-5 text-amber-300" />
+                <h2 className="text-base font-black text-white">🎰 極限彈幕・名牌轉蛋工坊（320 組合）</h2>
+              </div>
+              <button
+                onClick={() => setShowGachaModal(false)}
+                className="rounded-lg border border-slate-700 bg-slate-800 p-1.5 text-slate-300 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mb-3 flex items-center justify-between rounded-xl border border-amber-400/35 bg-slate-950/80 px-3.5 py-2.5">
+              <div>
+                <div className="text-[11px] font-bold text-slate-400">目前裝備名牌</div>
+                <div className="mt-0.5 text-base font-black text-amber-200">
+                  {titleInfo.badge.icon} {titleInfo.text}
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  const res = rollBarrageGacha(saveRecord);
+                  if (!res.ok) {
+                    setGachaNotice(res.reason);
+                  } else {
+                    setSaveRecord(res.next);
+                    setGachaNotice(res.isNew ? `🎉 抽中新品：${res.itemLabel}` : `✨ ${res.itemLabel}`);
+                    confetti({ particleCount: 40, spread: 55, origin: { y: 0.55 } });
+                  }
+                }}
+                className="rounded-xl bg-gradient-to-r from-amber-400 to-fuchsia-500 px-3.5 py-2 text-xs font-black text-slate-950 shadow-lg hover:brightness-110"
+              >
+                抽轉蛋（{GACHA_COST} 💰）
+              </button>
+            </div>
+
+            {gachaNotice && (
+              <div className="mb-2.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200">
+                {gachaNotice}
+              </div>
+            )}
+
+            <div className="space-y-3 overflow-y-auto pr-1 text-xs">
+              <div>
+                <div className="mb-1.5 font-bold text-slate-300">
+                  稱號前綴（{saveRecord.ownedPrefixes.length}/{TITLE_PREFIXES.length}）
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {TITLE_PREFIXES.map((p) => {
+                    const owned = saveRecord.ownedPrefixes.includes(p.id);
+                    const active = saveRecord.equippedTitle.prefixId === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        disabled={!owned}
+                        onClick={() => {
+                          const next = {
+                            ...saveRecord,
+                            equippedTitle: { ...saveRecord.equippedTitle, prefixId: p.id },
+                          };
+                          setSaveRecord(next);
+                          saveBarrageData(next);
+                        }}
+                        className={`rounded-lg border px-2 py-1 font-bold ${
+                          active
+                            ? 'border-amber-300 bg-amber-400 text-slate-950'
+                            : owned
+                              ? 'border-slate-700 bg-slate-800 text-slate-200 hover:border-amber-400/60'
+                              : 'border-slate-800 bg-slate-950/60 text-slate-600'
+                        }`}
+                      >
+                        {owned ? p.label : '🔒 ???'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1.5 font-bold text-slate-300">
+                  稱號後綴（{saveRecord.ownedSuffixes.length}/{TITLE_SUFFIXES.length}）
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {TITLE_SUFFIXES.map((s) => {
+                    const owned = saveRecord.ownedSuffixes.includes(s.id);
+                    const active = saveRecord.equippedTitle.suffixId === s.id;
+                    return (
+                      <button
+                        key={s.id}
+                        disabled={!owned}
+                        onClick={() => {
+                          const next = {
+                            ...saveRecord,
+                            equippedTitle: { ...saveRecord.equippedTitle, suffixId: s.id },
+                          };
+                          setSaveRecord(next);
+                          saveBarrageData(next);
+                        }}
+                        className={`rounded-lg border px-2 py-1 font-bold ${
+                          active
+                            ? 'border-amber-300 bg-amber-400 text-slate-950'
+                            : owned
+                              ? 'border-slate-700 bg-slate-800 text-slate-200 hover:border-amber-400/60'
+                              : 'border-slate-800 bg-slate-950/60 text-slate-600'
+                        }`}
+                      >
+                        {owned ? s.label : '🔒 ???'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1.5 font-bold text-slate-300">
+                  指揮徽章（{saveRecord.ownedBadges.length}/{BADGE_OPTIONS.length}）
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {BADGE_OPTIONS.map((b) => {
+                    const owned = saveRecord.ownedBadges.includes(b.id);
+                    const active = saveRecord.equippedTitle.badgeId === b.id;
+                    return (
+                      <button
+                        key={b.id}
+                        disabled={!owned}
+                        onClick={() => {
+                          const next = {
+                            ...saveRecord,
+                            equippedTitle: { ...saveRecord.equippedTitle, badgeId: b.id },
+                          };
+                          setSaveRecord(next);
+                          saveBarrageData(next);
+                        }}
+                        className={`rounded-lg border px-2.5 py-1 font-bold ${
+                          active
+                            ? 'border-amber-300 bg-amber-400 text-slate-950'
+                            : owned
+                              ? 'border-slate-700 bg-slate-800 text-slate-200 hover:border-amber-400/60'
+                              : 'border-slate-800 bg-slate-950/60 text-slate-600'
+                        }`}
+                      >
+                        {owned ? `${b.icon} ${b.label}` : '🔒 ???'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

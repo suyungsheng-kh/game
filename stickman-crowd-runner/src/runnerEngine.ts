@@ -553,6 +553,9 @@ export function stepRunnerWorld(world: RunnerSimWorld, dt: number): void {
           const ratio = Math.min(1, overlap / (obj.radius + 0.14));
           const lost = Math.max(3, Math.round(world.crowd * (0.24 + ratio * 0.34)));
           world.crowd = Math.max(0, world.crowd - lost);
+          // Physical lateral recoil away from spinning saw blade!
+          const pushDir = world.playerX >= obj.x ? 1 : -1;
+          world.playerX = Math.max(-0.82, Math.min(0.82, world.playerX + pushDir * 0.12));
           addPopup(world, obj.x, obj.z, `⚙️ -${lost}`, '#fb7185');
           world.events.push({ type: 'saw', x: obj.x, z: obj.z });
           if (world.crowd <= 0) {
@@ -582,6 +585,10 @@ export function stepRunnerWorld(world: RunnerSimWorld, dt: number): void {
       if (prevZ < obj.z && world.playerZ >= obj.z) {
         obj.passed = true;
         if (Math.abs(world.playerX - obj.x) <= 0.24 + squadR * 0.45) {
+          // Physically shatter the barrel on collision so stickmen NEVER clip through a solid barrel!
+          obj.broken = true;
+          const pushDir = world.playerX >= obj.x ? 1 : -1;
+          world.playerX = Math.max(-0.82, Math.min(0.82, world.playerX + pushDir * 0.14));
           const lost = Math.min(world.crowd, Math.max(4, Math.round(world.crowd * 0.24)));
           world.crowd = Math.max(0, world.crowd - lost);
           addPopup(world, obj.x, obj.z, `💥 -${lost}`, '#fb923c');

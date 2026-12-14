@@ -34,6 +34,10 @@ export interface ParkingLevelDef {
   cones: { row: number; col: number }[];
   cars: CarDef[];
   pedestrians: PedestrianDef[];
+  lockPair?: { keyCarId: string; lockedCarId: string };
+  vipMaxExitRank?: number;
+  moveLimit?: number;
+  ruleBadge?: string;
 }
 
 export interface SimMoveResult {
@@ -161,15 +165,23 @@ export function computeSlideMove(
   }
 }
 
+export interface ParkingRuleOpts {
+  lockPair?: { keyCarId: string; lockedCarId: string };
+  vipMaxExitRank?: number;
+  totalInitialCars?: number;
+}
+
 export function findNextWinningMove(
   gridSize: number,
   curbs: CurbEdges,
   cones: { row: number; col: number }[],
   initialCars: CarDef[],
-  maxVisited = 12000
+  maxVisited = 12000,
+  rules?: ParkingRuleOpts
 ): { firstMove: { carId: string; dir: -1 | 1 } | null; minMoves: number } {
   if (initialCars.length === 0) return { firstMove: null, minMoves: 0 };
 
+  const totalCars = rules?.totalInitialCars ?? initialCars.length;
   const encode = (cars: CarDef[]) =>
     cars
       .map((c) => `${c.id}:${c.row},${c.col}`)
@@ -189,6 +201,10 @@ export function findNextWinningMove(
 
   while (head < queue.length && visited.size < maxVisited) {
     const cur = queue[head++];
+    const exitedCount = totalCars - cur.cars.length;
+    const keyStillIn = rules?.lockPair
+      ? cur.cars.some((x) => x.id === rules.lockPair!.keyCarId)
+      : false;
     const candidateMoves: {
       nextCars: CarDef[];
       move: { carId: string; dir: -1 | 1 };
@@ -196,6 +212,7 @@ export function findNextWinningMove(
     }[] = [];
 
     for (const c of cur.cars) {
+      if (rules?.lockPair && keyStillIn && c.id === rules.lockPair.lockedCarId) continue;
       for (const dir of [-1, 1] as const) {
         const res = computeSlideMove(gridSize, curbs, cones, cur.cars, c.id, dir);
         if (!res.valid) continue;
@@ -204,6 +221,10 @@ export function findNextWinningMove(
           : cur.cars.map((x) =>
               x.id === c.id ? { ...x, row: res.targetRow, col: res.targetCol } : x
             );
+        if (rules?.vipMaxExitRank && res.exits) {
+          const vipStillIn = nextCars.some((x) => x.isVip);
+          if (vipStillIn && exitedCount + 1 >= rules.vipMaxExitRank) continue;
+        }
         candidateMoves.push({ nextCars, move: { carId: c.id, dir }, exits: res.exits });
       }
     }
@@ -4228,4 +4249,46 @@ export function generateEndlessParkingLevel(floorNum: number): ParkingLevelDef {
     id: 2000 + floorNum,
     title: `無盡停車場 第 ${floorNum} 層`,
   };
+}
+
+// Rotating BFS-verified Tactical Rules for Stages 4–30 (Key-Lock / VIP Priority / Move Limit)
+// Ensures NO two consecutive stages play identically and prevents mindless edge-clearing!
+const STAGE_ROTATING_RULES: Record<
+  number,
+  Pick<ParkingLevelDef, 'lockPair' | 'vipMaxExitRank' | 'moveLimit' | 'ruleBadge'>
+> = {
+  4: { lockPair: { keyCarId: 'c8', lockedCarId: 'c1' }, ruleBadge: '🔑 鑰匙地鎖' },
+  5: { vipMaxExitRank: 3, ruleBadge: '👑 VIP 前 3 台出庫' },
+  6: { moveLimit: 11, ruleBadge: '⏱️ 限 11 步清空' },
+  7: { lockPair: { keyCarId: 'c9', lockedCarId: 'c1' }, ruleBadge: '🔑 鑰匙地鎖' },
+  8: { vipMaxExitRank: 3, ruleBadge: '👑 VIP 前 3 台出庫' },
+  9: { moveLimit: 13, ruleBadge: '⏱️ 限 13 步清空' },
+  10: { lockPair: { keyCarId: 'c10', lockedCarId: 'c1' }, ruleBadge: '🔑 鑰匙地鎖' },
+  11: { vipMaxExitRank: 3, ruleBadge: '👑 VIP 前 3 台出庫' },
+  12: { moveLimit: 11, ruleBadge: '⏱️ 限 11 步清空' },
+  13: { lockPair: { keyCarId: 'c4', lockedCarId: 'c1' }, ruleBadge: '🔑 鑰匙地鎖' },
+  14: { vipMaxExitRank: 4, ruleBadge: '👑 VIP 前 4 台出庫' },
+  15: { moveLimit: 12, ruleBadge: '⏱️ 限 12 步清空' },
+  16: { lockPair: { keyCarId: 'c10', lockedCarId: 'c1' }, ruleBadge: '🔑 鑰匙地鎖' },
+  17: { vipMaxExitRank: 2, ruleBadge: '👑 VIP 前 2 台出庫' },
+  18: { moveLimit: 12, ruleBadge: '⏱️ 限 12 步清空' },
+  19: { lockPair: { keyCarId: 'c7', lockedCarId: 'c1' }, ruleBadge: '🔑 鑰匙地鎖' },
+  20: { vipMaxExitRank: 3, ruleBadge: '👑 VIP 前 3 台出庫' },
+  21: { moveLimit: 11, ruleBadge: '⏱️ 限 11 步清空' },
+  22: { lockPair: { keyCarId: 'c11', lockedCarId: 'c1' }, ruleBadge: '🔑 鑰匙地鎖' },
+  23: { vipMaxExitRank: 2, ruleBadge: '👑 VIP 前 2 台出庫' },
+  24: { moveLimit: 12, ruleBadge: '⏱️ 限 12 步清空' },
+  25: { lockPair: { keyCarId: 'c10', lockedCarId: 'c1' }, ruleBadge: '🔑 鑰匙地鎖' },
+  26: { vipMaxExitRank: 4, ruleBadge: '👑 VIP 前 4 台出庫' },
+  27: { moveLimit: 12, ruleBadge: '⏱️ 限 12 步清空' },
+  28: { lockPair: { keyCarId: 'c28_11', lockedCarId: 'c28_1' }, ruleBadge: '🔑 鑰匙地鎖' },
+  29: { vipMaxExitRank: 2, ruleBadge: '👑 VIP 前 2 台出庫' },
+  30: { moveLimit: 12, ruleBadge: '⏱️ 限 12 步清空' },
+};
+
+for (const lvl of PARKING_LEVELS) {
+  const rule = STAGE_ROTATING_RULES[lvl.id];
+  if (rule) {
+    Object.assign(lvl, rule);
+  }
 }

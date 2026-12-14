@@ -33,6 +33,7 @@ import {
   type ArcadeChapter,
 } from './arcadeArt';
 import { sound } from './audio';
+import { arcadeBgm, getActiveSkinColors, haptic, recordStreakLoss } from './arcadeJuice';
 
 export interface DrawGameProps {
   levelIndex: number;
@@ -317,8 +318,10 @@ export const DrawGame: React.FC<DrawGameProps> = ({
       void hurtKind;
     };
 
-    const drawInkPolyline = (ctx: CanvasRenderingContext2D, pts: Vec2[], isSettled: boolean) => {
+    const drawInkPolyline = (ctx: CanvasRenderingContext2D, pts: Vec2[], isSettled: boolean, nowSec: number) => {
       if (pts.length < 2) return;
+      const skinColors = getActiveSkinColors(nowSec);
+      const useSkinInk = skinColors.skin.id !== 'classic';
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -333,19 +336,19 @@ export const DrawGame: React.FC<DrawGameProps> = ({
 
       // Outer dark casing
       trace();
-      ctx.strokeStyle = '#064e3b';
+      ctx.strokeStyle = useSkinInk ? '#0f172a' : '#064e3b';
       ctx.lineWidth = INK_RADIUS * 2 + 2.4;
       ctx.stroke();
 
-      // Core vibrant emerald ink
+      // Core vibrant ink (matches equipped skin when customized!)
       trace();
-      ctx.strokeStyle = isSettled ? '#10b981' : '#34d399';
+      ctx.strokeStyle = useSkinInk ? skinColors.limbColor : isSettled ? '#10b981' : '#34d399';
       ctx.lineWidth = INK_RADIUS * 2 - 1.5;
       ctx.stroke();
 
       // Glossy top highlight
       trace();
-      ctx.strokeStyle = 'rgba(209, 250, 229, 0.72)';
+      ctx.strokeStyle = useSkinInk ? 'rgba(255, 255, 255, 0.72)' : 'rgba(209, 250, 229, 0.72)';
       ctx.lineWidth = 2.6;
       ctx.stroke();
 
@@ -369,6 +372,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
         if (ceilSec < lastSecondTickRef.current && ceilSec > 0) {
           lastSecondTickRef.current = ceilSec;
           sound.playTick(ceilSec <= 2);
+          arcadeBgm.setIntense(ceilSec <= 2);
         }
 
         for (const ev of world.events) {
@@ -382,6 +386,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
             }
           } else if (ev.type === 'boulder_hit') {
             sound.playBoulderHit();
+            haptic('hit');
             shakeRef.current = Math.max(shakeRef.current, 6);
             if (ev.x !== undefined && ev.y !== undefined) {
               spawnSparks(ev.x, ev.y, '#cbd5e1', 6);
@@ -389,6 +394,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
             }
           } else if (ev.type === 'explosion') {
             sound.playExplosion();
+            haptic('boss');
             shakeRef.current = 14;
             if (ev.x !== undefined && ev.y !== undefined) {
               spawnSparks(ev.x, ev.y, '#fb923c', 18);
@@ -400,12 +406,17 @@ export const DrawGame: React.FC<DrawGameProps> = ({
         const nextPhase = world.phase as DrawSimWorld['phase'];
         if (prevPhase === 'running' && nextPhase === 'lost') {
           sound.playStingFail();
+          haptic('fail');
+          arcadeBgm.setIntense(false);
+          recordStreakLoss('draw');
           shakeRef.current = 11;
           setPhase('lost');
           setFailReason(world.failReason);
           challengeMode?.onChallengeFail();
         } else if (prevPhase === 'running' && nextPhase === 'won') {
           sound.playWin();
+          haptic('win');
+          arcadeBgm.setIntense(false);
           confetti({ particleCount: 75, spread: 70, origin: { y: 0.6 } });
           setPhase('won');
           const usedLen = world.stroke?.length ?? 0;
@@ -807,9 +818,9 @@ export const DrawGame: React.FC<DrawGameProps> = ({
 
           // 12. Drawn Ink Shield (Draft or Rigid-Body Simulated)
           if (world.phase === 'drawing') {
-            drawInkPolyline(ctx, draftPtsRef.current, false);
+            drawInkPolyline(ctx, draftPtsRef.current, false, nowSec);
           } else if (world.stroke) {
-            drawInkPolyline(ctx, world.stroke.worldPts, true);
+            drawInkPolyline(ctx, world.stroke.worldPts, true, nowSec);
           }
 
           // 13. Angry Buzzing Bees

@@ -10,6 +10,7 @@ import {
   findNextWinningMove,
 } from './parkingLevels';
 import { sound } from './audio';
+import { getActiveSkinColors, haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
 
 const STAGE_SIZE = 520;
 const LOT_ORIGIN = 83;
@@ -122,6 +123,8 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
 
   const carsRef = useRef<CarDef[]>(cars);
   carsRef.current = cars;
+  const movesRef = useRef(moves);
+  movesRef.current = moves;
   const heartsRef = useRef(hearts);
   heartsRef.current = hearts;
   const statusRef = useRef(status);
@@ -133,6 +136,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
     carsRef.current = fresh;
     setHistory([]);
     setMoves(0);
+    movesRef.current = 0;
     setHearts(3);
     heartsRef.current = 3;
     setStatus('playing');
@@ -181,12 +185,33 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       const car = curCars.find((c) => c.id === carId);
       if (!car) return;
 
+      // Key-Lock Rule: lockedCar cannot move until keyCar has exited the lot!
+      if (
+        level.lockPair &&
+        car.id === level.lockPair.lockedCarId &&
+        curCars.some((c) => c.id === level.lockPair!.keyCarId)
+      ) {
+        sound.playCarHonk();
+        animRef.current.recoil = { carId, dx: car.axis === 'h' ? dir * 5 : 0, dy: car.axis === 'v' ? dir * 5 : 0, t: 0 };
+        animRef.current.shake = 5;
+        const cx = LOT_ORIGIN + (car.col + (car.axis === 'h' ? car.len / 2 : 0.5)) * CELL_SIZE;
+        const cy = LOT_ORIGIN + (car.row + (car.axis === 'v' ? car.len / 2 : 0.5)) * CELL_SIZE;
+        animRef.current.bubbles.push({
+          x: cx,
+          y: cy - 18,
+          text: '🔒 請先讓 🔑 鑰匙車出庫！',
+          life: 0.95,
+        });
+        return;
+      }
+
       const res = computeSlideMove(level.gridSize, level.curbs, level.cones, curCars, carId, dir);
       setHintMove(null);
 
       if (!res.valid) {
         // Blocked immediately! Recoil & honk!
         sound.playCarHonk();
+        haptic('hit');
         const dx = car.axis === 'h' ? dir * 8 : 0;
         const dy = car.axis === 'v' ? dir * 8 : 0;
         animRef.current.recoil = { carId, dx, dy, t: 0 };
@@ -272,7 +297,9 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
 
       // Valid slide! Save undo snapshot & start smooth slide animation
       setHistory((prev) => [...prev, structuredClone(curCars)]);
-      setMoves((m) => m + 1);
+      const nextMoves = movesRef.current + 1;
+      movesRef.current = nextMoves;
+      setMoves(nextMoves);
       sound.playCarZoom(res.exits);
 
       animRef.current.activeSlide = {
@@ -295,17 +322,31 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
     sound.playClick();
     const prev = history[history.length - 1];
     setHistory((h) => h.slice(0, -1));
+    const prevMoves = Math.max(0, movesRef.current - 1);
+    movesRef.current = prevMoves;
+    setMoves(prevMoves);
     setCars(prev);
     carsRef.current = prev;
     setHintMove(null);
   };
 
-  // Real-time BFS Hint handler
+  // Real-time BFS Hint handler (respects Key-Lock & VIP Priority rules!)
   const handleHint = () => {
     if (status !== 'playing' || animRef.current.activeSlide) return;
     sound.playClick();
     setUsedHint(true);
-    const { firstMove } = findNextWinningMove(level.gridSize, level.curbs, level.cones, carsRef.current);
+    const { firstMove } = findNextWinningMove(
+      level.gridSize,
+      level.curbs,
+      level.cones,
+      carsRef.current,
+      15000,
+      {
+        lockPair: level.lockPair,
+        vipMaxExitRank: level.vipMaxExitRank,
+        totalInitialCars: level.cars.length,
+      }
+    );
     if (firstMove) {
       setHintMove(firstMove);
     }
@@ -494,9 +535,10 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       ctx.fill();
 
       if (car.isVip) {
-        // Unified Stickman Series: Golden Headband + fluttering tail + VIP crown!
+        // Unified Stickman Series + Cross-Game Wearable Skin on VIP Driver!
+        const skinInfo = getActiveSkinColors(nowSec);
         const flutter = Math.sin(nowSec * 9) * 2;
-        ctx.strokeStyle = '#f59e0b';
+        ctx.strokeStyle = skinInfo.headbandColor;
         ctx.lineWidth = 2.6;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -507,6 +549,10 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
         ctx.moveTo(-7, -4.4);
         ctx.quadraticCurveTo(-11, -3 + flutter, -14, -5.5 + flutter);
         ctx.stroke();
+        if (skinInfo.skin.hasVisor) {
+          ctx.fillStyle = '#22d3ee';
+          ctx.fillRect(-5.2, -3.2, 10.4, 3.2);
+        }
 
         // Tiny golden crown on VIP driver!
         ctx.fillStyle = '#facc15';
@@ -521,6 +567,69 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+      }
+
+      // Key-Lock Tactical Rule Overlay (Key Emblem / Steel Chains & Padlock)
+      const isKeyActive = Boolean(level.lockPair && level.lockPair.keyCarId === car.id);
+      const isLockedActive = Boolean(
+        level.lockPair &&
+          level.lockPair.lockedCarId === car.id &&
+          carsRef.current.some((x) => x.id === level.lockPair!.keyCarId)
+      );
+      if (isKeyActive) {
+        // Pulsing Cyan-Gold Key Badge on Hood!
+        ctx.save();
+        const kx = car.axis === 'h' ? w * 0.28 : 0;
+        const ky = car.axis === 'v' ? -h * 0.28 : 0;
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(kx, ky, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Vector golden key icon
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(kx - 2.5, ky, 3, 0, Math.PI * 2);
+        ctx.moveTo(kx + 0.5, ky);
+        ctx.lineTo(kx + 6, ky);
+        ctx.moveTo(kx + 4, ky);
+        ctx.lineTo(kx + 4, ky + 2.5);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (isLockedActive) {
+        // Steel chains across chassis + golden padlock!
+        ctx.save();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.42, -h * 0.42);
+        ctx.lineTo(w * 0.42, h * 0.42);
+        ctx.moveTo(w * 0.42, -h * 0.42);
+        ctx.lineTo(-w * 0.42, h * 0.42);
+        ctx.stroke();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([5, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // Padlock body
+        ctx.fillStyle = '#f59e0b';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-8, -3, 16, 13, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, -3, 5, Math.PI, 0);
+        ctx.stroke();
+        ctx.restore();
       }
 
       // Subtle axis arrows on bumpers
@@ -690,9 +799,40 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             s.progress = 1;
             anim.exitingCars.push(s);
             anim.activeSlide = null;
-            sound.playCoin(level.cars.length - remaining.length);
+            const exitedCount = level.cars.length - remaining.length;
+            sound.playCoin(exitedCount);
+            playComboChime(exitedCount - 1);
+            haptic('good');
 
-            if (remaining.length === 0 && statusRef.current === 'playing') {
+            // Key car unlock celebration!
+            if (level.lockPair && s.car.id === level.lockPair.keyCarId) {
+              const unlocked = remaining.find((c) => c.id === level.lockPair!.lockedCarId);
+              if (unlocked) {
+                anim.bubbles.push({
+                  x: LOT_ORIGIN + (unlocked.col + (unlocked.axis === 'h' ? unlocked.len / 2 : 0.5)) * CELL_SIZE,
+                  y: LOT_ORIGIN + (unlocked.row + (unlocked.axis === 'v' ? unlocked.len / 2 : 0.5)) * CELL_SIZE - 16,
+                  text: '🔓 地鎖解除！',
+                  life: 1.0,
+                });
+              }
+            }
+
+            // VIP Priority Failure Check!
+            const exitedTotal = level.cars.length - remaining.length;
+            if (
+              level.vipMaxExitRank &&
+              statusRef.current === 'playing' &&
+              remaining.some((c) => c.isVip) &&
+              exitedTotal >= level.vipMaxExitRank
+            ) {
+              statusRef.current = 'lost';
+              setStatus('lost');
+              recordStreakLoss('parking');
+              haptic('fail');
+              setFailReason(`👑 VIP 金車沒能在前 ${level.vipMaxExitRank} 台出庫，大老闆氣到取消預約啦！`);
+              sound.playFail();
+              challengeMode?.onChallengeFail();
+            } else if (remaining.length === 0 && statusRef.current === 'playing') {
               statusRef.current = 'won';
               setStatus('won');
               const sec = Math.max(1, Math.round((now - anim.startTime) / 1000));
@@ -704,8 +844,20 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
               setEarnedStars(stars);
               setEarnedCoins(coins);
               sound.playWin();
+              haptic('win');
               confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
               onLevelClear(level.id, stars, coins, sec);
+            } else if (
+              level.moveLimit &&
+              statusRef.current === 'playing' &&
+              movesRef.current >= level.moveLimit &&
+              remaining.length > 0
+            ) {
+              statusRef.current = 'lost';
+              setStatus('lost');
+              setFailReason(`⏱️ 已用完 ${level.moveLimit} 步上限！停車場尖峰大塞車！`);
+              sound.playFail();
+              challengeMode?.onChallengeFail();
             }
           } else {
             // Sudden brake tire smoke puffs on internal stop!
@@ -728,6 +880,15 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             setCars(updated);
             carsRef.current = updated;
             anim.activeSlide = null;
+
+            // Move-Limit Failure Check on non-exit move!
+            if (level.moveLimit && statusRef.current === 'playing' && movesRef.current >= level.moveLimit && updated.length > 0) {
+              statusRef.current = 'lost';
+              setStatus('lost');
+              setFailReason(`⏱️ 已用完 ${level.moveLimit} 步上限！停車場尖峰大塞車！`);
+              sound.playFail();
+              challengeMode?.onChallengeFail();
+            }
           }
         }
       }
@@ -1142,10 +1303,23 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
                   : `移車出庫 STAGE ${level.id}/${PARKING_LEVELS.length}`}
             </span>
             <span className="text-xs text-slate-400 font-mono">
-              步數 {moves} · ⏱ {elapsedSec}s
+              {level.moveLimit ? (
+                <span className={level.moveLimit - moves <= 3 ? 'text-rose-400 font-black animate-pulse' : 'text-amber-300 font-extrabold'}>
+                  ⏱ 剩餘 {Math.max(0, level.moveLimit - moves)}/{level.moveLimit} 步
+                </span>
+              ) : (
+                <>步數 {moves} · ⏱ {elapsedSec}s</>
+              )}
             </span>
           </div>
-          <h2 className="text-base sm:text-lg font-black text-white mt-0.5">{level.title}</h2>
+          <div className="flex items-center gap-2 mt-0.5">
+            <h2 className="text-base sm:text-lg font-black text-white">{level.title}</h2>
+            {level.ruleBadge && (
+              <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-400/45">
+                {level.ruleBadge}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5">

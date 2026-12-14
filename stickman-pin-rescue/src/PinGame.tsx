@@ -13,6 +13,7 @@ import {
 import { PIN_LEVELS, PIN_STAGE_W, PIN_STAGE_H, PinLevelDef } from './pinLevels';
 import { drawStickman, StickmanPose } from './stickmanDraw';
 import { sound } from './audio';
+import { haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
 
 interface PinRuntime {
   id: string;
@@ -309,6 +310,8 @@ export const PinGame: React.FC<PinGameProps> = ({
       setStatus('lost');
       setFailReason(reason);
       sound.playFail();
+      haptic('fail');
+      recordStreakLoss('pin');
       if (challengeMode) {
         challengeMode.onChallengeFail();
       }
@@ -337,6 +340,7 @@ export const PinGame: React.FC<PinGameProps> = ({
       setEarnedCoins(bonusCoins);
       setStatus('won');
       sound.playWin();
+      haptic('win');
       confetti({
         particleCount: 70,
         spread: 72,
@@ -349,6 +353,7 @@ export const PinGame: React.FC<PinGameProps> = ({
       const sim = simRef.current;
       if (!sim) return;
       sound.playExplosion();
+      haptic('boss');
       sim.shake = 10;
 
       for (let i = 0; i < 26; i++) {
@@ -448,6 +453,7 @@ export const PinGame: React.FC<PinGameProps> = ({
             sim.volcanoErupted = true;
             tp.pulled = true;
             sound.playExplosion();
+      haptic('boss');
             sim.shake = 8;
             sim.fx.push({
               x: (tp.hx + tp.tx) * 0.5,
@@ -505,7 +511,7 @@ export const PinGame: React.FC<PinGameProps> = ({
         }
       }
 
-      const subSteps = 4;
+      const subSteps = 6;
       const subDt = dt / subSteps;
       const gravity = 690;
 
@@ -585,6 +591,21 @@ export const PinGame: React.FC<PinGameProps> = ({
 
               const vn = b.vx * nx + b.vy * ny;
               if (vn < 0) {
+                if ((b.kind === 'boulder' || b.kind === 'crate') && vn < -150) {
+                  sim.shake = Math.max(sim.shake, b.kind === 'boulder' ? 3.5 : 2.2);
+                  for (let sp = 0; sp < 4; sp++) {
+                    sim.fx.push({
+                      x: cx,
+                      y: cy,
+                      vx: nx * (35 + Math.random() * 55) + (Math.random() - 0.5) * 60,
+                      vy: ny * (35 + Math.random() * 55) - Math.random() * 35,
+                      life: 0,
+                      maxLife: 0.28 + Math.random() * 0.14,
+                      color: b.kind === 'boulder' ? '#cbd5e1' : '#fcd34d',
+                      size: 3.2,
+                    });
+                  }
+                }
                 const bounce = b.kind === 'gold' || b.kind === 'boulder' ? 0.16 : 0.03;
                 b.vx -= (1 + bounce) * vn * nx;
                 b.vy -= (1 + bounce) * vn * ny;
@@ -748,6 +769,40 @@ export const PinGame: React.FC<PinGameProps> = ({
           }
         }
 
+        // Post-separation wall & pin containment pass: prevents piled beads from being squeezed into walls or through thin pins!
+        for (let i = 0; i < sim.beads.length; i++) {
+          const b = sim.beads[i];
+          if (!b.alive) continue;
+          for (let k = 0; k < activeSegs.length; k++) {
+            const seg = activeSegs[k];
+            const minR = b.r + seg.r;
+            if (
+              b.x + minR < Math.min(seg.x1, seg.x2) ||
+              b.x - minR > Math.max(seg.x1, seg.x2) ||
+              b.y + minR < Math.min(seg.y1, seg.y2) ||
+              b.y - minR > Math.max(seg.y1, seg.y2)
+            ) {
+              continue;
+            }
+            const { cx, cy } = closestPointOnSeg(b.x, b.y, seg.x1, seg.y1, seg.x2, seg.y2);
+            const dx = b.x - cx;
+            const dy = b.y - cy;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < minR * minR && dSq > 0.00001) {
+              const d = Math.sqrt(dSq);
+              const nx = dx / d;
+              const ny = dy / d;
+              b.x += nx * (minR - d);
+              b.y += ny * (minR - d);
+              const vn = b.vx * nx + b.vy * ny;
+              if (vn < 0) {
+                b.vx -= vn * nx;
+                b.vy -= vn * ny;
+              }
+            }
+          }
+        }
+
         // Actors physics (including Spring Pad launches & Crate blocking Goblins!)
         const allActors: Actor[] = [sim.hero, ...sim.goblins, ...sim.hostages];
         if (s === 0) {
@@ -880,6 +935,7 @@ export const PinGame: React.FC<PinGameProps> = ({
             g.alive = false;
             g.pose = 'bonked';
             sound.playExplosion();
+      haptic('boss');
             sim.shake = 7;
             sim.fx.push({
               x: g.x,
@@ -985,6 +1041,7 @@ export const PinGame: React.FC<PinGameProps> = ({
             h.alive = false;
             h.pose = 'bonked';
             sound.playExplosion();
+      haptic('boss');
             triggerLose('痛痛痛！！滾動巨石直接砸中受困的夥伴啦！');
             return;
           }
@@ -1013,6 +1070,7 @@ export const PinGame: React.FC<PinGameProps> = ({
           sim.hero.alive = false;
           sim.hero.pose = 'bonked';
           sound.playExplosion();
+      haptic('boss');
           triggerLose('哎呀！主角被天降巨石砸扁啦！');
           return;
         } else if (b.kind === 'sword' && dist < 36) {
@@ -1191,6 +1249,8 @@ export const PinGame: React.FC<PinGameProps> = ({
             h.vx = 0;
             h.pose = 'cheer';
             sound.playCoin(8);
+            playComboChime(6);
+            haptic('combo');
             sim.fx.push({
               x: (sim.hero.x + h.x) * 0.5,
               y: h.y - 56,
@@ -1430,29 +1490,29 @@ export const PinGame: React.FC<PinGameProps> = ({
         if (b.kind === 'lava') {
           ctx.fillStyle = '#ea580c';
           ctx.beginPath();
-          ctx.arc(b.x, b.y, b.r + 1.4, 0, Math.PI * 2);
+          ctx.arc(b.x, b.y, b.r + 0.3, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = '#facc15';
           ctx.beginPath();
-          ctx.arc(b.x - 1.5, b.y - 1.5, b.r * 0.52, 0, Math.PI * 2);
+          ctx.arc(b.x - 1.5, b.y - 1.5, b.r * 0.5, 0, Math.PI * 2);
           ctx.fill();
         } else if (b.kind === 'acid') {
           ctx.fillStyle = '#65a30d';
           ctx.beginPath();
-          ctx.arc(b.x, b.y, b.r + 1.3, 0, Math.PI * 2);
+          ctx.arc(b.x, b.y, b.r + 0.3, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = '#d9f99d';
           ctx.beginPath();
-          ctx.arc(b.x - 1.8, b.y - 1.8, b.r * 0.48, 0, Math.PI * 2);
+          ctx.arc(b.x - 1.6, b.y - 1.6, b.r * 0.46, 0, Math.PI * 2);
           ctx.fill();
         } else if (b.kind === 'water') {
           ctx.fillStyle = '#0ea5e9';
           ctx.beginPath();
-          ctx.arc(b.x, b.y, b.r + 1.1, 0, Math.PI * 2);
+          ctx.arc(b.x, b.y, b.r + 0.2, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = '#bae6fd';
           ctx.beginPath();
-          ctx.arc(b.x - 2, b.y - 2, b.r * 0.42, 0, Math.PI * 2);
+          ctx.arc(b.x - 1.8, b.y - 1.8, b.r * 0.42, 0, Math.PI * 2);
           ctx.fill();
         } else if (b.kind === 'stone') {
           ctx.fillStyle = '#475569';

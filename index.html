@@ -761,8 +761,8 @@
 
           <div class="stats-grid">
             <div class="stat-tile">
-              <div class="stat-val gold" id="totalStarsStat">0 / 450</div>
-              <div class="stat-name">⭐ 戰役總星數</div>
+              <div class="stat-val gold" id="totalStarsStat">0 / 540</div>
+              <div class="stat-name">⭐ 六作總星數</div>
             </div>
             <div class="stat-tile">
               <div class="stat-val pink" id="bestWaveStat">W1</div>
@@ -776,7 +776,7 @@
 
           <div class="career-bar-wrap">
             <div class="career-bar-meta">
-              <span>六部曲制霸進度（150 關戰役 ＋ 無限波次）</span>
+              <span>六部曲制霸進度（180 關戰役 ＋ 無限模式）</span>
               <span id="overallPctText">0%</span>
             </div>
             <div class="career-bar-bg">
@@ -917,11 +917,11 @@
               </div>
               <div class="tags">
                 <span class="tag purple">+99 紫晶牆充能</span>
-                <span class="tag amber">12 種肉鴿晶片</span>
-                <span class="tag">自由沙盒實驗室</span>
+                <span class="tag amber">30 關六規則輪換</span>
+                <span class="tag">12 晶片 ＋ 自由沙盒</span>
               </div>
               <p class="desc">
-                操控頭綁黃金頭帶的火柴人砲長爭奪沙漏霓虹陣地！瞄準走廊兩側倍率牆反彈充能、召喚左右翼火柴人副砲兵，傾瀉同心圓極限彈幕擊潰藍軍重裝將軍！
+                內建 30 關三章戰術戰役（雙翼對決／鏡像反轉／倍率狂潮／堡壘圍城／反彈風暴／魔王雙砲輪換）＋ 無盡肉鴿 ＋ 320 組合名牌轉蛋與自由沙盒！
               </p>
             </div>
             <div class="card-footer">
@@ -1059,11 +1059,13 @@
         let towerStars = 0;
         let drawStars = 0;
         let runnerStars = 0;
+        let barrageStars = 0;
         let pinCleared = 0;
         let parkCleared = 0;
         let towerCleared = 0;
         let drawCleared = 0;
         let runnerCleared = 0;
+        let barrageCleared = 0;
         let endlessPin = 0;
         let endlessPark = 0;
         let endlessTower = 0;
@@ -1109,10 +1111,13 @@
           if (barRaw) {
             const br = JSON.parse(barRaw);
             bestWave = Math.max(1, Number(br.bestWave || 1));
-            playedBarrage = Number(br.bestCaptures || 0) > 0 || bestWave > 1;
-            if (playedBarrage) {
+            const bVals = Object.values(br.campaignStars || {}).map((v) => Number(v || 0));
+            barrageStars = bVals.reduce((a, b) => a + b, 0);
+            barrageCleared = bVals.filter((v) => v > 0).length;
+            playedBarrage = Number(br.bestCaptures || 0) > 0 || bestWave > 1 || barrageStars > 0;
+            if (barrageStars > 0 || playedBarrage) {
               document.getElementById('barrageProgressBadge').textContent =
-                '🏆 最高 Wave ' + bestWave;
+                '★ ' + barrageStars + '/90' + (bestWave > 1 ? ' · W' + bestWave : '');
             }
           }
 
@@ -1158,16 +1163,16 @@
           }
         } catch (_) {}
 
-        const totalStars = pinStars + parkStars + towerStars + drawStars + runnerStars;
+        const totalStars = pinStars + parkStars + towerStars + drawStars + runnerStars + barrageStars;
         const endlessCombined = endlessPin + endlessPark + endlessTower + endlessDraw + endlessRunner;
-        document.getElementById('totalStarsStat').textContent = totalStars + ' / 450';
+        document.getElementById('totalStarsStat').textContent = totalStars + ' / 540';
         document.getElementById('bestWaveStat').textContent = playedBarrage ? 'Wave ' + bestWave : '待挑戰';
         document.getElementById('endlessBestStat').textContent =
           endlessCombined > 0 ? endlessCombined + ' 關' : '待挑戰';
 
-        // Completion percentage (stars up to 450 + barrage wave up to W6 = 100%)
-        const starScore = Math.min(1, totalStars / 450) * 85;
-        const waveScore = playedBarrage ? Math.min(1, bestWave / 6) * 15 : 0;
+        // Completion percentage (stars up to 540 + barrage wave up to W6 = 100%)
+        const starScore = Math.min(1, totalStars / 540) * 90;
+        const waveScore = playedBarrage ? Math.min(1, bestWave / 6) * 10 : 0;
         const pct = Math.round(starScore + waveScore);
         document.getElementById('overallPctText').textContent = pct + '%';
         document.getElementById('overallBarFill').style.width = Math.max(5, pct) + '%';
@@ -1185,15 +1190,15 @@
           { icon: '⭐', name: '百星收藏家', tip: '全系列累計獲得 100 顆戰役星數', ok: totalStars >= 100 },
           {
             icon: '🌟',
-            name: '五冠全能王',
-            tip: '五款關卡制遊戲皆至少通關 3 關',
-            ok: pinCleared >= 3 && parkCleared >= 3 && towerCleared >= 3 && drawCleared >= 3 && runnerCleared >= 3,
+            name: '六冠全能王',
+            tip: '全部六款遊戲皆至少通關 3 關',
+            ok: pinCleared >= 3 && parkCleared >= 3 && towerCleared >= 3 && drawCleared >= 3 && runnerCleared >= 3 && barrageCleared >= 3,
           },
           { icon: '♾️', name: '無盡探險家', tip: '全系列無盡模式合計突破 10 關', ok: endlessCombined >= 10 },
           { icon: '🏰', name: '破萬弒神者', tip: '《數字攻塔》單局最高戰力突破 10,000', ok: towerMaxPower >= 10000 },
           { icon: '👥', name: '千軍萬馬皇', tip: '《倍增跑酷》歷史最高人潮達 300 人', ok: runnerPeakCrowd >= 300 },
-          { icon: '💥', name: '彈幕指揮官', tip: '《極限彈幕》推進至 Wave 3 以上', ok: bestWave >= 3 },
-          { icon: '👑', name: '傳說制霸者', tip: '全系列戰役總星數達 250 ★ 以上', ok: totalStars >= 250 },
+          { icon: '💥', name: '彈幕指揮官', tip: '《極限彈幕》推進至 Wave 3 或戰役達 15 ★', ok: bestWave >= 3 || barrageStars >= 15 },
+          { icon: '👑', name: '傳說制霸者', tip: '全系列戰役總星數達 300 ★ 以上', ok: totalStars >= 300 },
         ];
         const unlockedCount = trophies.filter((t) => t.ok).length;
         document.getElementById('trophyCountChip').textContent = unlockedCount + ' / ' + trophies.length + ' 已解鎖';

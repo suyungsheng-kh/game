@@ -26,6 +26,7 @@ import {
   type ArcadeChapter,
 } from './arcadeArt';
 import { sound } from './audio';
+import { arcadeBgm, haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
 
 const CANVAS_W = 760;
 const CANVAS_H = 510;
@@ -106,12 +107,23 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
   const pointerDownRef = useRef(false);
   const particlesRef = useRef<BurstParticle[]>([]);
   const shakeRef = useRef(0);
+  const hitStopRef = useRef(0);
+  const flashAlphaRef = useRef(0);
+  const comboRef = useRef(0);
+  const feverChargeRef = useRef(0); // 0..100
+  const feverTimerRef = useRef(0); // >0 during 3.5s FEVER!
 
   const resetStage = useCallback((lvl: RunnerLevelDef, autoStart = false) => {
     worldRef.current = createRunnerWorld(lvl);
     readyRef.current = !autoStart;
     particlesRef.current = [];
     shakeRef.current = 0;
+    hitStopRef.current = 0;
+    flashAlphaRef.current = 0;
+    comboRef.current = 0;
+    feverChargeRef.current = 0;
+    feverTimerRef.current = 0;
+    arcadeBgm.setIntense(false);
     setPhase(autoStart ? 'running' : 'ready');
     setHudCrowd(lvl.startCount);
     setHudFirepower(1);
@@ -327,12 +339,49 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
       const nowSec = now / 1000;
       const world = worldRef.current;
 
+      if (hitStopRef.current > 0) {
+        hitStopRef.current = Math.max(0, hitStopRef.current - dt);
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+
       if (!readyRef.current && (world.phase === 'running' || world.phase === 'boss')) {
         // Keyboard horizontal velocity
         const kbDir = (keysRef.current.right ? 1 : 0) - (keysRef.current.left ? 1 : 0);
         if (kbDir !== 0) {
           world.targetX = Math.max(-0.82, Math.min(0.82, world.targetX + kbDir * dt * 2.15));
         }
+
+        // Advance FEVER Overdrive timer (rapid golden bonus shots while active!)
+        if (feverTimerRef.current > 0) {
+          feverTimerRef.current = Math.max(0, feverTimerRef.current - dt);
+          world.shootCooldown = Math.min(world.shootCooldown, 0.032);
+          if (feverTimerRef.current === 0 && world.phase !== 'boss') {
+            arcadeBgm.setIntense(false);
+          }
+        }
+
+        const addFever = (amt: number) => {
+          if (feverTimerRef.current > 0) return;
+          feverChargeRef.current = Math.min(100, feverChargeRef.current + amt);
+          if (feverChargeRef.current >= 100) {
+            feverChargeRef.current = 0;
+            feverTimerRef.current = 3.6;
+            flashAlphaRef.current = 0.38;
+            shakeRef.current = Math.max(shakeRef.current, 7);
+            haptic('combo');
+            playComboChime(8);
+            arcadeBgm.setIntense(true);
+            world.popups.push({
+              x: world.playerX,
+              z: world.playerZ + 45,
+              text: '🔥 FEVER 狂熱連射！',
+              color: '#fde047',
+              age: 0,
+              maxAge: 1.15,
+            });
+          }
+        };
 
         const prevPhase = world.phase;
         stepRunnerWorld(world, dt);
@@ -345,24 +394,45 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
               : { sx: CANVAS_W / 2, sy: PLAYER_Y - 30, scale: 1 };
           if (ev.type === 'good_gate') {
             sound.playGoodGate(ev.isMul);
+            playComboChime(comboRef.current++);
+            haptic(ev.isMul ? 'combo' : 'good');
+            addFever(ev.isMul ? 45 : 30);
+            if (ev.isMul) {
+              hitStopRef.current = 0.035;
+              flashAlphaRef.current = 0.2;
+            }
             spawnBurst(proj.sx, proj.sy - 32, ev.isMul ? '#fde047' : '#38bdf8', ev.isMul ? 20 : 14, true);
           } else if (ev.type === 'bad_gate') {
             sound.playBadGate();
+            comboRef.current = 0;
+            haptic('hit');
             shakeRef.current = 8;
             spawnBurst(proj.sx, proj.sy - 32, '#fb7185', 16, true);
           } else if (ev.type === 'gate_tick') {
             sound.playGateTickUp();
+            addFever(3.5);
+            spawnBurst(proj.sx, proj.sy - 26, '#fde047', 4, false);
           } else if (ev.type === 'barrel_break') {
             sound.playBarrelBreak();
-            spawnBurst(proj.sx, proj.sy - 18, '#fbbf24', 18, true);
+            playComboChime(comboRef.current++ + 1);
+            haptic('combo');
+            addFever(35);
+            hitStopRef.current = 0.035;
+            shakeRef.current = Math.max(shakeRef.current, 6);
+            spawnBurst(proj.sx, proj.sy - 18, '#fbbf24', 20, true);
           } else if (ev.type === 'clash') {
             sound.playClashPop();
-            shakeRef.current = Math.max(shakeRef.current, 6);
-            spawnBurst(proj.sx, proj.sy - 20, '#f87171', 14);
+            haptic('hit');
+            shakeRef.current = Math.max(shakeRef.current, 9);
+            spawnBurst(proj.sx, proj.sy - 20, '#f87171', 18, true);
+            spawnBurst(proj.sx, proj.sy - 20, '#fef08a', 8, false);
           } else if (ev.type === 'saw') {
             sound.playSawSlice();
-            shakeRef.current = Math.max(shakeRef.current, 7);
-            spawnBurst(proj.sx, proj.sy - 14, '#fb7185', 10);
+            comboRef.current = 0;
+            haptic('hit');
+            shakeRef.current = Math.max(shakeRef.current, 9);
+            spawnBurst(proj.sx, proj.sy - 14, '#fef08a', 10, false);
+            spawnBurst(proj.sx, proj.sy - 14, '#fb7185', 12, true);
           } else if (ev.type === 'boss_hit') {
             sound.playBossHit();
             shakeRef.current = Math.max(shakeRef.current, 5);
@@ -374,8 +444,14 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
         if (prevPhase !== nextPhase) {
           if (nextPhase === 'boss') {
             setPhase('boss');
+            arcadeBgm.setIntense(true);
+            haptic('boss');
           } else if (nextPhase === 'won') {
             sound.playWin();
+            haptic('boss');
+            hitStopRef.current = 0.085;
+            flashAlphaRef.current = 0.58;
+            arcadeBgm.setIntense(false);
             confetti({ particleCount: 90, spread: 80, origin: { y: 0.58 } });
             setPhase('won');
             setHudCrowd(world.crowd);
@@ -388,6 +464,9 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             onLevelClear(level.id, stars, coins, world.crowd, world.peakCrowd);
           } else if (nextPhase === 'lost') {
             sound.playFail();
+            haptic('fail');
+            arcadeBgm.setIntense(false);
+            recordStreakLoss('runner');
             shakeRef.current = 12;
             setPhase('lost');
             setHudCrowd(0);
@@ -406,6 +485,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
       }
 
       if (shakeRef.current > 0) shakeRef.current = Math.max(0, shakeRef.current - dt * 28);
+      if (flashAlphaRef.current > 0) flashAlphaRef.current = Math.max(0, flashAlphaRef.current - dt * 2.8);
       for (const p of particlesRef.current) {
         p.life += dt;
         p.x += p.vx * dt;
@@ -896,6 +976,42 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             ctx.restore();
           }
           ctx.globalAlpha = 1;
+
+          // 10. Top Canvas FEVER Gauge + Golden FEVER Frame Aura + Impact Flash!
+          const feverActive = feverTimerRef.current > 0;
+          const feverPct = feverActive ? feverTimerRef.current / 3.6 : feverChargeRef.current / 100;
+          ctx.save();
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+          ctx.strokeStyle = feverActive ? '#fde047' : 'rgba(56, 189, 248, 0.45)';
+          ctx.lineWidth = feverActive ? 2.4 : 1.5;
+          ctx.beginPath();
+          ctx.roundRect(16, 12, 168, 18, 999);
+          ctx.fill();
+          ctx.stroke();
+          if (feverPct > 0.01) {
+            const fg = ctx.createLinearGradient(18, 0, 182, 0);
+            fg.addColorStop(0, feverActive ? '#f97316' : '#38bdf8');
+            fg.addColorStop(1, '#fde047');
+            ctx.fillStyle = fg;
+            ctx.beginPath();
+            ctx.roundRect(18, 14, Math.max(8, 164 * feverPct), 14, 999);
+            ctx.fill();
+          }
+          ctx.fillStyle = feverActive ? '#020617' : '#e2e8f0';
+          ctx.font = '900 10px "Noto Sans TC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(feverActive ? '🔥 FEVER 狂熱連射!' : '⚡ FEVER 能量槽', 100, 21.5);
+          if (feverActive) {
+            ctx.strokeStyle = `rgba(250, 204, 21, ${(0.45 + Math.sin(nowSec * 18) * 0.25).toFixed(2)})`;
+            ctx.lineWidth = 8;
+            ctx.strokeRect(4, 4, CANVAS_W - 8, CANVAS_H - 8);
+          }
+          if (flashAlphaRef.current > 0.01) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${flashAlphaRef.current.toFixed(2)})`;
+            ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+          }
+          ctx.restore();
 
           ctx.restore();
         }

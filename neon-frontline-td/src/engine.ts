@@ -1,4 +1,6 @@
 import { sound } from './audio';
+import { arcadeBgm, getActiveSkinColors, haptic, playComboChime } from './arcadeJuice';
+import { BarrageCampaignLevel } from './campaignLevels';
 import {
   Bullet,
   CannonState,
@@ -89,7 +91,15 @@ export class NeonTerritoryEngine {
   public outcome: 'playing' | 'victory' | 'defeat' = 'playing';
   public acquiredCards: Record<string, number> = {};
   public enemyTitle = '火柴人哨戒兵';
+  public campaignLevelId = 1;
+  public campaignTitle = '';
+  public ruleBadge = '';
+  private campaignIsBoss = false;
   public lastStandActive = false;
+  public feverCharge = 0; // 0..100
+  public feverTimer = 0; // >0 while 4s FEVER active
+  private boxCombo = 0;
+  private flashAlpha = 0;
   private animTime = 0;
 
   public sandbox: SandboxConfig = {
@@ -338,7 +348,7 @@ export class NeonTerritoryEngine {
     this.initBoxesForMode('classic');
   }
 
-  public resetTerritory(splitMode: 'even' | 'dramatic' = 'even') {
+  public resetTerritory(splitMode: 'even' | 'dramatic' | 'enemy_adv' = 'even') {
     let yCount = 0;
     let bCount = 0;
     for (let gy = 0; gy < GRID_H; gy++) {
@@ -354,6 +364,10 @@ export class NeonTerritoryEngine {
           // Asymmetric initial battlement contour
           const colWave = Math.sin((gx - 32) * 0.28) * 32 + Math.cos(gx * 0.8) * 14;
           borderY = Y_MID - 36 + colWave;
+        } else if (splitMode === 'enemy_adv') {
+          // Fortress Siege: Enemy starts pushing down to ~64% territory!
+          const colWave = Math.sin((gx - 32) * 0.24) * 18;
+          borderY = Y_MID + 96 + colWave;
         }
         if (cy >= borderY) {
           this.grid[idx] = 1;
@@ -368,6 +382,150 @@ export class NeonTerritoryEngine {
     this.blueCells = bCount;
   }
 
+  public startCampaignLevel(lvl: BarrageCampaignLevel) {
+    this.mode = 'campaign';
+    this.wave = lvl.id;
+    this.campaignLevelId = lvl.id;
+    this.campaignTitle = lvl.title;
+    this.ruleBadge = lvl.ruleBadge;
+    this.campaignIsBoss = lvl.rule === 'twin_boss';
+    this.outcome = 'playing';
+    this.paused = false;
+    this.bullets = [];
+    this.sparks = [];
+    this.floatingTexts = [];
+    this.selectedBoxId = null;
+    this.feverCharge = 0;
+    this.feverTimer = 0;
+    this.boxCombo = 0;
+    this.flashAlpha = 0;
+    arcadeBgm.setIntense(false);
+
+    this.xp = 0;
+    this.xpToNext = 125;
+    this.level = 1;
+    this.totalCaptures = 0;
+    this.pendingLevelUps = 0;
+    this.acquiredCards = {};
+
+    const slotYs = [
+      { y: 270, wallMin: 252, wallMax: 345 },
+      { y: 348, wallMin: 345, wallMax: 432 },
+      { y: 444, wallMin: 432, wallMax: 519 },
+      { y: 522, wallMin: 519, wallMax: 612 },
+    ];
+
+    this.boxes = [];
+    this.boxCharges = [];
+    for (let i = 0; i < 4; i++) {
+      const s = slotYs[i];
+      const spec = lvl.leftBoxes[i];
+      this.boxes.push({
+        id: i,
+        side: 'left',
+        slotIndex: i,
+        x: 12,
+        y: s.y,
+        width: 120,
+        height: 72,
+        wallYMin: s.wallMin,
+        wallYMax: s.wallMax,
+        kind: spec.kind,
+        value: spec.value,
+        enemyBaseValue: Math.min(lvl.enemy.enemyBoxCap, spec.kind === 'multiply' ? 6 : spec.value),
+        owner: i < 2 ? 2 : 1,
+        tier: tierForBox(spec.kind, spec.value),
+        charge: 0,
+        maxCharge: maxChargeForBox(spec.kind, spec.value),
+        cooldown: 0,
+        maxCooldown: cooldownForBox(spec.kind, spec.value),
+        lastTeam: 1,
+        flashTimer: 0,
+        triggerPulse: 0,
+      });
+      this.boxCharges.push({ yellow: 0, blue: 0 });
+    }
+    for (let i = 0; i < 4; i++) {
+      const s = slotYs[i];
+      const spec = lvl.rightBoxes[i];
+      this.boxes.push({
+        id: 4 + i,
+        side: 'right',
+        slotIndex: i,
+        x: 444,
+        y: s.y,
+        width: 120,
+        height: 72,
+        wallYMin: s.wallMin,
+        wallYMax: s.wallMax,
+        kind: spec.kind,
+        value: spec.value,
+        enemyBaseValue: Math.min(lvl.enemy.enemyBoxCap, spec.kind === 'multiply' ? 6 : spec.value),
+        owner: i < 2 ? 2 : 1,
+        tier: tierForBox(spec.kind, spec.value),
+        charge: 0,
+        maxCharge: maxChargeForBox(spec.kind, spec.value),
+        cooldown: 0,
+        maxCooldown: cooldownForBox(spec.kind, spec.value),
+        lastTeam: 1,
+        flashTimer: 0,
+        triggerPulse: 0,
+      });
+      this.boxCharges.push({ yellow: 0, blue: 0 });
+    }
+
+    const pl = lvl.playerLoadout;
+    this.player = {
+      team: 1,
+      x: BOT_CANNON_X,
+      y: BOT_CANNON_Y,
+      angle: -Math.PI / 2 + (lvl.rule === 'mirrored' ? -0.25 : 0.25),
+      sweepDir: lvl.rule === 'mirrored' ? -1 : 1,
+      fireCooldown: 0.05,
+      overdriveCooldown: 0,
+      bonusAmmoQueue: pl.bonusAmmo,
+      recoil: 0,
+      coreHp: 100,
+      maxCoreHp: 100,
+      fireRate: pl.fireRate,
+      multishot: pl.multishot,
+      bulletSpeed: pl.bulletSpeed,
+      maxBounces: pl.maxBounces,
+      pierce: pl.pierce,
+      splashRadius: pl.splashRadius,
+      chargePower: pl.chargePower,
+      sideTurrets: pl.sideTurrets,
+    };
+
+    const en = lvl.enemy;
+    this.enemyTitle = en.title;
+    this.enemyBurstTimer = en.burstInterval;
+    this.enemy = {
+      team: 2,
+      x: TOP_CANNON_X,
+      y: TOP_CANNON_Y,
+      angle: Math.PI / 2 - 0.2,
+      sweepDir: 1,
+      fireCooldown: 0.1,
+      overdriveCooldown: 0,
+      bonusAmmoQueue: 6 + Math.floor(lvl.id * 0.5),
+      recoil: 0,
+      coreHp: en.coreHp,
+      maxCoreHp: en.coreHp,
+      fireRate: en.fireRate,
+      multishot: en.multishot,
+      bulletSpeed: en.bulletSpeed,
+      maxBounces: en.maxBounces,
+      pierce: en.pierce,
+      splashRadius: 0,
+      chargePower: 1 + lvl.id * 0.03,
+      sideTurrets: en.sideTurrets,
+    };
+
+    this.resetTerritory(lvl.territorySplit);
+    this.updateWallOwnership();
+  }
+
   public startGame(mode: GameMode, wave = 1, fullReset = true) {
     this.mode = mode;
     this.wave = wave;
@@ -377,6 +535,11 @@ export class NeonTerritoryEngine {
     this.sparks = [];
     this.floatingTexts = [];
     this.selectedBoxId = null;
+    this.feverCharge = 0;
+    this.feverTimer = 0;
+    this.boxCombo = 0;
+    this.flashAlpha = 0;
+    arcadeBgm.setIntense(false);
 
     if (fullReset) {
       this.xp = 0;
@@ -617,8 +780,14 @@ export class NeonTerritoryEngine {
   }
 
   public step(dt: number) {
+    if (this.flashAlpha > 0) this.flashAlpha = Math.max(0, this.flashAlpha - dt * 2.5);
+    if (this.feverTimer > 0) {
+      this.feverTimer = Math.max(0, this.feverTimer - dt);
+      if (this.feverTimer === 0) arcadeBgm.setIntense(false);
+    }
+
     if (this.paused || this.outcome !== 'playing') return;
-    if (this.mode === 'roguelike' && this.pendingLevelUps > 0) return;
+    if ((this.mode === 'roguelike' || this.mode === 'campaign') && this.pendingLevelUps > 0) return;
 
     const clampedDt = Math.min(0.033, dt);
     const steps = this.speedMultiplier;
@@ -638,8 +807,8 @@ export class NeonTerritoryEngine {
     this.updateCannonAimAndFire(this.player, dt, true);
     this.updateCannonAimAndFire(this.enemy, dt, false);
 
-    // Enemy periodic tactical surge in Wave 2+ so later waves stay competitive
-    if (this.mode === 'roguelike' && this.wave >= 2) {
+    // Enemy periodic tactical surge in Wave 2+ or Campaign mode
+    if ((this.mode === 'roguelike' && this.wave >= 2) || this.mode === 'campaign') {
       this.enemyBurstTimer -= dt;
       if (this.enemyBurstTimer <= 0) {
         this.enemyBurstTimer = Math.max(6.0, 10.0 - this.wave * 0.35);
@@ -714,9 +883,10 @@ export class NeonTerritoryEngine {
 
     c.recoil = Math.max(0, c.recoil - dt * 6);
 
-    // Normal volley firing (with Comeback Overdrive +45% fire rate when territory < 28%)
+    // Normal volley firing (with Comeback Overdrive +45% and FEVER +50% fire rate!)
+    const feverBoost = isPlayer && this.feverTimer > 0 ? 1.5 : 1.0;
     const effectiveFireRate =
-      isPlayer && this.lastStandActive ? c.fireRate * 1.45 : c.fireRate;
+      (isPlayer && this.lastStandActive ? c.fireRate * 1.45 : c.fireRate) * feverBoost;
     c.fireCooldown -= dt;
     if (c.fireCooldown <= 0) {
       c.fireCooldown = 1 / Math.max(0.5, effectiveFireRate);
@@ -784,7 +954,7 @@ export class NeonTerritoryEngine {
   }
 
   private updateBullets(dt: number) {
-    const subSteps = 3; // 3 substeps prevents tunneling across 9px cells
+    const subSteps = 4; // 4 substeps prevents high-speed tunneling across 9px cells & dome walls
     const subDt = dt / subSteps;
 
     for (let i = this.bullets.length - 1; i >= 0; i--) {
@@ -1020,7 +1190,7 @@ export class NeonTerritoryEngine {
 
           // Player gets full upgraded box value; in Roguelike mode Enemy uses un-upgraded enemyBaseValue!
           let added = 0;
-          if (team === 2 && this.mode === 'roguelike') {
+          if (team === 2 && (this.mode === 'roguelike' || this.mode === 'campaign')) {
             added = box.enemyBaseValue;
             cannon.bonusAmmoQueue = Math.min(queueCap, cannon.bonusAmmoQueue + added);
           } else if (box.kind === 'multiply') {
@@ -1033,10 +1203,34 @@ export class NeonTerritoryEngine {
 
           if (team === 1) {
             sound.playBoxTrigger(added);
+            playComboChime(this.boxCombo++);
+            haptic(added >= 20 ? 'combo' : 'good');
+            if (this.feverTimer <= 0) {
+              this.feverCharge = Math.min(100, this.feverCharge + (box.kind === 'multiply' ? 45 : 28));
+              if (this.feverCharge >= 100) {
+                this.feverCharge = 0;
+                this.feverTimer = 4.0;
+                this.flashAlpha = 0.36;
+                this.player.bonusAmmoQueue = Math.min(queueCap, this.player.bonusAmmoQueue + 65);
+                arcadeBgm.setIntense(true);
+                haptic('boss');
+                playComboChime(8);
+                this.floatingTexts.push({
+                  x: CANVAS_W * 0.5,
+                  y: CANVAS_H * 0.52,
+                  vy: -42,
+                  text: '🔥 FEVER 狂熱彈幕 +65!!',
+                  color: '#fde047',
+                  life: 1.25,
+                  maxLife: 1.25,
+                  scale: 1.35,
+                });
+              }
+            }
           }
 
           const popupLabel =
-            team === 2 && this.mode === 'roguelike'
+            team === 2 && (this.mode === 'roguelike' || this.mode === 'campaign')
               ? `+${added}`
               : box.kind === 'multiply'
               ? `×${box.value} 超載!`
@@ -1101,7 +1295,7 @@ export class NeonTerritoryEngine {
 
     if (capturedForPlayer > 0) {
       this.totalCaptures += capturedForPlayer;
-      if (this.mode === 'roguelike') {
+      if (this.mode === 'roguelike' || this.mode === 'campaign') {
         this.xp += capturedForPlayer;
         while (this.xp >= this.xpToNext) {
           this.xp -= this.xpToNext;
@@ -1177,6 +1371,9 @@ export class NeonTerritoryEngine {
     return {
       mode: this.mode,
       wave: this.wave,
+      campaignLevelId: this.campaignLevelId,
+      campaignTitle: this.campaignTitle,
+      ruleBadge: this.ruleBadge,
       enemyTitle: this.enemyTitle,
       lastStandActive: this.lastStandActive,
       paused: this.paused,
@@ -1780,11 +1977,28 @@ export class NeonTerritoryEngine {
     ctx.lineWidth = 3.2;
     ctx.stroke();
 
-    // Fluttering hero headband tails (Player)
-    if (isPlayer) {
+    // Fluttering hero headband tails & Cape (Player with Cross-Game Wearable Skins!)
+    const playerSkin = isPlayer ? getActiveSkinColors(this.animTime) : null;
+    if (isPlayer && playerSkin) {
+      if (playerSkin.skin.hasCape) {
+        const cw = Math.sin(this.animTime * 9) * 4;
+        ctx.save();
+        ctx.fillStyle = playerSkin.skin.id === 'emperor' ? '#facc15' : '#dc2626';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-6, bodyY - 2);
+        ctx.quadraticCurveTo(-18, bodyY + 10 + cw, -14, bodyY + 26 + cw);
+        ctx.lineTo(14, bodyY + 26 - cw * 0.5);
+        ctx.quadraticCurveTo(18, bodyY + 10, 6, bodyY - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
       const wave1 = Math.sin(this.animTime * 9) * 3;
       const wave2 = Math.cos(this.animTime * 11) * 3;
-      ctx.strokeStyle = '#f59e0b';
+      ctx.strokeStyle = playerSkin.headbandColor;
       ctx.lineWidth = 3.4;
       ctx.beginPath();
       ctx.moveTo(-headR + 1, headY - 2);
@@ -1807,22 +2021,55 @@ export class NeonTerritoryEngine {
     ctx.fill();
     ctx.stroke();
 
-    // Headgear per faction & wave archetype!
-    if (isPlayer) {
-      // Hero golden tactical headband across forehead
-      ctx.strokeStyle = '#f59e0b';
+    // Headgear per faction, wearable skin & wave archetype!
+    if (isPlayer && playerSkin) {
+      // Hero tactical headband across forehead (colored by equipped skin!)
+      ctx.strokeStyle = playerSkin.headbandColor;
       ctx.lineWidth = 3.6;
       ctx.beginPath();
       ctx.arc(hx, hy, headR - 1.2, Math.PI * 1.12, Math.PI * 1.88);
       ctx.stroke();
-      ctx.fillStyle = '#fde047';
+      ctx.fillStyle = playerSkin.accentColor;
       ctx.beginPath();
       ctx.arc(hx, hy - headR + 2.2, 2.6, 0, Math.PI * 2);
       ctx.fill();
+      if (playerSkin.skin.hasCrown) {
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(hx - 6, hy - headR + 1);
+        ctx.lineTo(hx - 7, hy - headR - 8);
+        ctx.lineTo(hx - 2, hy - headR - 4);
+        ctx.lineTo(hx, hy - headR - 10);
+        ctx.lineTo(hx + 2, hy - headR - 4);
+        ctx.lineTo(hx + 7, hy - headR - 8);
+        ctx.lineTo(hx + 6, hy - headR + 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (playerSkin.skin.hasVisor) {
+        ctx.fillStyle = '#22d3ee';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(hx - 7, hy - 3.5, 14, 5, 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (playerSkin.skin.hasScarf) {
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(hx - 6, bodyY - 2);
+        ctx.lineTo(hx + 6, bodyY - 2);
+        ctx.stroke();
+      }
     } else {
       // Enemy Boss Archetype headgear
       const cycle = this.mode === 'roguelike' ? (this.wave - 1) % 5 : 0;
-      if (cycle === 4) {
+      if (cycle === 4 || (this.mode === 'campaign' && this.campaignIsBoss)) {
         // Boss Horns (Heavy General!)
         ctx.fillStyle = '#e11d48';
         ctx.strokeStyle = outline;
@@ -2072,6 +2319,42 @@ export class NeonTerritoryEngine {
       ctx.arc(mx + 2, my, 9, -0.75, 0.75);
       ctx.stroke();
     }
+
+    // Bottom-left FEVER Overdrive Gauge + Golden Aura + Flash!
+    const feverActive = this.feverTimer > 0;
+    const feverPct = feverActive ? this.feverTimer / 4.0 : this.feverCharge / 100;
+    ctx.save();
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
+    ctx.strokeStyle = feverActive ? '#fde047' : 'rgba(232, 121, 249, 0.5)';
+    ctx.lineWidth = feverActive ? 2.4 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(14, CANVAS_H - 36, 152, 20, 999);
+    ctx.fill();
+    ctx.stroke();
+    if (feverPct > 0.01) {
+      const fg = ctx.createLinearGradient(16, 0, 164, 0);
+      fg.addColorStop(0, feverActive ? '#f97316' : '#e879f9');
+      fg.addColorStop(1, '#fde047');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.roundRect(16, CANVAS_H - 34, Math.max(8, 148 * feverPct), 16, 999);
+      ctx.fill();
+    }
+    ctx.fillStyle = feverActive ? '#020617' : '#f8fafc';
+    ctx.font = '900 10px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(feverActive ? '🔥 FEVER 狂熱彈幕!' : '⚡ FEVER 能量槽', 90, CANVAS_H - 25.5);
+    if (feverActive) {
+      ctx.strokeStyle = `rgba(250, 204, 21, ${(0.45 + Math.sin(this.animTime * 18) * 0.25).toFixed(2)})`;
+      ctx.lineWidth = 7;
+      ctx.strokeRect(4, 4, CANVAS_W - 8, CANVAS_H - 8);
+    }
+    if (this.flashAlpha > 0.01) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${this.flashAlpha.toFixed(2)})`;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    }
+    ctx.restore();
 
     ctx.restore();
   }

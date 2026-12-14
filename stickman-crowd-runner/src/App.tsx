@@ -27,6 +27,8 @@ import {
   BADGE_OPTIONS,
 } from './storage';
 import { sound } from './audio';
+import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { recordStreakWin } from './arcadeJuice';
 
 type ScreenState =
   | { view: 'hub' }
@@ -82,9 +84,11 @@ export function App() {
 
   const handleRunClear = useCallback(
     (levelId: number, stars: number, coinsEarned: number, _remain: number, peakCrowd: number) => {
+      const { multiplier } = recordStreakWin('runner');
+      const finalCoins = Math.round(coinsEarned * multiplier);
       updateSave((prev) => ({
         ...prev,
-        coins: prev.coins + coinsEarned,
+        coins: prev.coins + finalCoins,
         peakCrowdEver: Math.max(prev.peakCrowdEver ?? 10, peakCrowd),
         runnerStars: {
           ...prev.runnerStars,
@@ -404,6 +408,18 @@ export function App() {
                     )}
                   </button>
                 </div>
+              </div>
+
+              {/* BGM, Win Streak Flame, Wearable Skin Wardrobe & 15★-90★ Milestone Star Chests */}
+              <div className="mb-4">
+                <ArcadeMetaBar
+                  gameSlug="runner"
+                  totalStars={totalStars}
+                  coins={save.coins}
+                  onCoinsDelta={(delta) =>
+                    updateSave((prev) => ({ ...prev, coins: Math.max(0, prev.coins + delta) }))
+                  }
+                />
               </div>
 
               {/* 3 Chapter Tabs */}

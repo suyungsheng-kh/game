@@ -16,6 +16,8 @@ export const TITLE_PREFIXES: NameplatePart[] = [
   { id: 'p_calm', text: '一筆封神的', rarity: 'common' },
   { id: 'p_ink', text: '省墨大師級', rarity: 'rare' },
   { id: 'p_arch', text: '鋼鐵穹頂的', rarity: 'rare' },
+  { id: 'p_anchor', text: '鐵釘吊掛的', rarity: 'rare' },
+  { id: 'p_ramp', text: '斜坡導流的', rarity: 'rare' },
   { id: 'p_davinci', text: '達文西附體的', rarity: 'epic' },
   { id: 'p_iq250', text: '蜂群剋星', rarity: 'epic' },
 ];
@@ -25,6 +27,8 @@ export const TITLE_SUFFIXES: NameplatePart[] = [
   { id: 's_shield', text: '護罩建築師', rarity: 'common' },
   { id: 's_beekeeper', text: '養蜂場終結者', rarity: 'rare' },
   { id: 's_bridge', text: '岩漿造橋王', rarity: 'rare' },
+  { id: 's_wind', text: '抗風工程師', rarity: 'rare' },
+  { id: 's_twin', text: '雙人質救星', rarity: 'rare' },
   { id: 's_legend', text: '神筆救世主', rarity: 'epic' },
   { id: 's_god', text: '牛頓本人', rarity: 'epic' },
 ];

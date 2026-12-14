@@ -4,6 +4,8 @@
 // props, and manga-style comic impact VFX across the Stickman Arcade series!
 // =============================================================================
 
+import { getActiveSkinColors } from './arcadeJuice';
+
 export type ArcadeChapter = 1 | 2 | 3;
 export type StickmanMood = 'calm' | 'fierce' | 'panic' | 'cool' | 'dizzy';
 
@@ -192,22 +194,30 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
   const isKnight = role === 'knight';
   const isDemon = role === 'demon';
 
+  const activeSkinInfo = isHero ? getActiveSkinColors(timeSec) : null;
+  const activeSkin = activeSkinInfo?.skin ?? null;
+
   const coreColor =
-    o.limbColor ??
-    (isHero
-      ? '#38bdf8'
-      : isHostage
-        ? '#f472b6'
-        : isBoss
-          ? '#ef4444'
-          : isGoblin
-            ? '#4ade80'
-            : isKnight
-              ? '#94a3b8'
-              : isDemon
-                ? '#f97316'
-                : '#f87171');
-  const hbColor = o.headbandColor ?? (isHero ? '#fbbf24' : null);
+    isHero && activeSkinInfo
+      ? activeSkinInfo.limbColor
+      : (o.limbColor ??
+        (isHero
+          ? '#38bdf8'
+          : isHostage
+            ? '#f472b6'
+            : isBoss
+              ? '#ef4444'
+              : isGoblin
+                ? '#4ade80'
+                : isKnight
+                  ? '#94a3b8'
+                  : isDemon
+                    ? '#f97316'
+                    : '#f87171'));
+  const hbColor =
+    isHero && activeSkinInfo
+      ? activeSkinInfo.headbandColor
+      : (o.headbandColor ?? (isHero ? '#fbbf24' : null));
 
   ctx.save();
   ctx.translate(x, y);
@@ -229,6 +239,24 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
 
   ctx.scale(sx, sy);
   ctx.translate(0, bounce);
+
+  // Hero Flowing Cape (Inferno / Emperor Skins) behind body!
+  if (isHero && activeSkin?.hasCape) {
+    const capeWave = Math.sin(timeSec * (stride > 0 ? 16 : 6.5)) * 4;
+    ctx.save();
+    ctx.fillStyle = activeSkin.id === 'emperor' ? '#facc15' : '#dc2626';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-1, -27);
+    ctx.quadraticCurveTo(-15, -20 + capeWave * 0.5, -20, -6 + capeWave);
+    ctx.lineTo(-10, -4 + capeWave * 0.6);
+    ctx.quadraticCurveTo(-7, -14, 0, -22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Hero high-tier radiant aura / Demon flame aura / Boss dark bat wings!
   if (isHero && weaponTier >= 2) {
@@ -468,7 +496,53 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
     ctx.stroke();
   }
 
-  // Role Headgear (Boss Horns + Crown / Knight Crested Helm / Demon Horns / Goblin Pointed Ears / Hostage Ribbon Bow)
+  // Role Headgear (Hero Skin Crown/Visor/Scarf + Boss Horns + Crown / Knight / Demon / Goblin / Hostage)
+  if (isHero && activeSkin?.hasCrown) {
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-5.5, headY - 7);
+    ctx.lineTo(-6, headY - 14);
+    ctx.lineTo(-2, headY - 10.5);
+    ctx.lineTo(0, headY - 15.5);
+    ctx.lineTo(2, headY - 10.5);
+    ctx.lineTo(6, headY - 14);
+    ctx.lineTo(5.5, headY - 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (isHero && activeSkin?.hasScarf) {
+    const sw = Math.sin(timeSec * 12) * 3;
+    ctx.save();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(-5, neckY + 1);
+    ctx.lineTo(5, neckY + 1);
+    ctx.moveTo(-4, neckY + 1);
+    ctx.quadraticCurveTo(-13, neckY + 3 + sw, -18, neckY + 8 + sw);
+    ctx.stroke();
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 2.8;
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (isHero && activeSkin?.hasVisor && mood !== 'dizzy') {
+    ctx.save();
+    ctx.fillStyle = '#22d3ee';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-6.5, headY - 3.6, 13, 4.8, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-4, headY - 2.4, 5, 1.4);
+    ctx.restore();
+  }
+
   if (isBoss) {
     ctx.fillStyle = '#dc2626';
     ctx.strokeStyle = INK;

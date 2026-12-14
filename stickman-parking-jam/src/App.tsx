@@ -30,6 +30,8 @@ import {
   BADGE_OPTIONS,
 } from './storage';
 import { sound } from './audio';
+import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { recordStreakWin } from './arcadeJuice';
 
 type ScreenState =
   | { view: 'hub' }
@@ -77,11 +79,13 @@ export function App() {
 
   const handleParkingClear = useCallback(
     (levelId: number, stars: number, coinsEarned: number) => {
+      const { multiplier } = recordStreakWin('parking');
+      const finalCoins = Math.round(coinsEarned * multiplier);
       updateSave((prev) => {
         const prevStar = prev.parkingStars[levelId] ?? 0;
         return {
           ...prev,
-          coins: prev.coins + coinsEarned,
+          coins: prev.coins + finalCoins,
           parkingStars: {
             ...prev.parkingStars,
             [levelId]: Math.max(prevStar, stars),
@@ -388,6 +392,18 @@ export function App() {
                     無限隨機停車場（最高 {save.endlessParkingBest ?? 0} 層）
                   </button>
                 </div>
+              </div>
+
+              {/* BGM, Win Streak Flame, Wearable Skin Wardrobe & 15★-90★ Milestone Star Chests */}
+              <div className="mb-4">
+                <ArcadeMetaBar
+                  gameSlug="parking"
+                  totalStars={totalStars}
+                  coins={save.coins}
+                  onCoinsDelta={(delta) =>
+                    updateSave((prev) => ({ ...prev, coins: Math.max(0, prev.coins + delta) }))
+                  }
+                />
               </div>
 
               {/* 3 Chapter Tabs */}

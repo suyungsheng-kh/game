@@ -1,6 +1,14 @@
 export type Team = 1 | 2; // 1 = Yellow (Player / Bottom), 2 = Blue (Enemy / Top)
 
-export type GameMode = 'roguelike' | 'classic' | 'sandbox';
+export type GameMode = 'campaign' | 'roguelike' | 'classic' | 'sandbox';
+
+export type ArenaRuleId =
+  | 'balanced'
+  | 'mirrored'
+  | 'multiply_blitz'
+  | 'fortress_siege'
+  | 'ricochet_storm'
+  | 'twin_boss';
 
 export type BoxTier = 'blue' | 'cyan' | 'gold' | 'purple' | 'mythic';
 
@@ -114,6 +122,9 @@ export interface SandboxConfig {
 export interface GameSnapshot {
   mode: GameMode;
   wave: number;
+  campaignLevelId: number;
+  campaignTitle: string;
+  ruleBadge: string;
   enemyTitle: string;
   lastStandActive: boolean;
   paused: boolean;

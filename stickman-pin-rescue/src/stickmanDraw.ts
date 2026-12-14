@@ -1,4 +1,5 @@
 // Shared expressive Stickman renderer for HTML5 Canvas
+import { getActiveSkinColors } from './arcadeJuice';
 
 export type StickmanPose =
   | 'idle'
@@ -39,9 +40,14 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
 
   const isGoblin = pose === 'goblin';
   const isBurnt = pose === 'burnt';
+  const isHero = !isGoblin && !isHostage && !isBurnt;
+  const skinInfo = isHero ? getActiveSkinColors(time) : null;
+  const activeSkin = skinInfo?.skin ?? null;
   const bodyColor = isBurnt
     ? '#27272a'
-    : opts.color ?? (isGoblin ? '#dc2626' : isHostage ? '#db2777' : '#1e293b');
+    : isHero && activeSkin && activeSkin.id !== 'classic'
+      ? skinInfo!.limbColor
+      : (opts.color ?? (isGoblin ? '#dc2626' : isHostage ? '#db2777' : '#1e293b'));
 
   ctx.save();
   ctx.translate(x, y);
@@ -206,8 +212,24 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
     ctx.restore();
   }
 
-  // Flowing Signature Golden Headband Tails behind Hero head (Unified Series Emblem!)
-  if (!isGoblin && !isHostage && !isBurnt) {
+  // Flowing Signature Headband Tails & Cape behind Hero (Unified Series Emblem + Cross-Game Skins!)
+  if (isHero) {
+    if (activeSkin?.hasCape) {
+      const capeWave = Math.sin(time * (pose === 'walk' ? 16 : 6.5)) * 4;
+      ctx.save();
+      ctx.fillStyle = activeSkin.id === 'emperor' ? '#facc15' : '#dc2626';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-1, -34);
+      ctx.quadraticCurveTo(-18, -24 + capeWave * 0.5, -24, -8 + capeWave);
+      ctx.lineTo(-12, -5 + capeWave * 0.6);
+      ctx.quadraticCurveTo(-8, -18, 0, -28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     const tailWave = Math.sin(time * (pose === 'walk' ? 16 : 7)) * 3;
     ctx.save();
     ctx.lineCap = 'round';
@@ -217,7 +239,7 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
     ctx.moveTo(-7, headY - 2);
     ctx.quadraticCurveTo(-15, headY - 4 + tailWave, -20, headY + tailWave * 1.2);
     ctx.stroke();
-    ctx.strokeStyle = '#f59e0b';
+    ctx.strokeStyle = skinInfo!.headbandColor;
     ctx.lineWidth = 2.6;
     ctx.stroke();
     ctx.restore();
@@ -226,20 +248,66 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
   // Head
   const actualHeadY = pose === 'bonked' ? -39 : headY;
   ctx.fillStyle = isBurnt ? '#3f3f46' : '#ffffff';
-  ctx.strokeStyle = bodyColor;
+  ctx.strokeStyle = isHero ? '#0f172a' : bodyColor;
   ctx.lineWidth = 3.8;
   ctx.beginPath();
   ctx.arc(0, actualHeadY, headR, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Signature Golden Headband across Hero forehead!
-  if (!isGoblin && !isHostage && !isBurnt) {
-    ctx.strokeStyle = '#fbbf24';
+  // Signature Headband & Wearable Skin Accessories!
+  if (isHero) {
+    ctx.strokeStyle = skinInfo!.headbandColor;
     ctx.lineWidth = 3.2;
     ctx.beginPath();
     ctx.arc(0, actualHeadY, headR - 1.3, Math.PI * 1.12, Math.PI * 1.88);
     ctx.stroke();
+
+    if (activeSkin?.hasCrown) {
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-6, actualHeadY - 8);
+      ctx.lineTo(-7, actualHeadY - 16);
+      ctx.lineTo(-2, actualHeadY - 12);
+      ctx.lineTo(0, actualHeadY - 18);
+      ctx.lineTo(2, actualHeadY - 12);
+      ctx.lineTo(7, actualHeadY - 16);
+      ctx.lineTo(6, actualHeadY - 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (activeSkin?.hasScarf) {
+      const sw = Math.sin(time * 12) * 3;
+      ctx.save();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-6, actualNeckY + 1);
+      ctx.lineTo(6, actualNeckY + 1);
+      ctx.moveTo(-4, actualNeckY + 1);
+      ctx.quadraticCurveTo(-15, actualNeckY + 4 + sw, -21, actualNeckY + 9 + sw);
+      ctx.stroke();
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (activeSkin?.hasVisor && pose !== 'bonked') {
+      ctx.save();
+      ctx.fillStyle = '#22d3ee';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-7, actualHeadY - 4, 14, 5.2, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-4.5, actualHeadY - 2.6, 5, 1.5);
+      ctx.restore();
+    }
   }
 
   // Goblin horns
