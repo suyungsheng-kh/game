@@ -1248,11 +1248,36 @@ export const PinGame: React.FC<PinGameProps> = ({
         ctx.translate((Math.random() - 0.5) * sim.shake, (Math.random() - 0.5) * sim.shake);
       }
 
+      const ch = level.chapter ?? (level.id <= 12 ? 1 : level.id <= 22 ? 2 : 3);
       const bgGrad = ctx.createLinearGradient(0, 0, 0, PIN_STAGE_H);
-      bgGrad.addColorStop(0, '#fefce8');
-      bgGrad.addColorStop(1, '#f1f5f9');
+      if (ch === 1) {
+        bgGrad.addColorStop(0, '#fefce8');
+        bgGrad.addColorStop(1, '#e2e8f0');
+      } else if (ch === 2) {
+        bgGrad.addColorStop(0, '#fff7ed');
+        bgGrad.addColorStop(1, '#fed7aa');
+      } else {
+        bgGrad.addColorStop(0, '#fff1f2');
+        bgGrad.addColorStop(1, '#fecdd3');
+      }
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, PIN_STAGE_W, PIN_STAGE_H);
+
+      // Subtle atmospheric embers / dust motes per chapter
+      const tSec = now / 1000;
+      for (let i = 0; i < 14; i++) {
+        const mx = (i * 83 + 25) % PIN_STAGE_W;
+        const my = PIN_STAGE_H - (((tSec * (18 + (i % 3) * 8) + i * 47) % PIN_STAGE_H));
+        ctx.fillStyle =
+          ch === 3
+            ? 'rgba(225, 29, 72, 0.16)'
+            : ch === 2
+              ? 'rgba(234, 88, 12, 0.14)'
+              : 'rgba(14, 165, 233, 0.1)';
+        ctx.beginPath();
+        ctx.arc(mx + Math.sin(tSec * 2 + i) * 6, my, 2 + (i % 2), 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
       ctx.lineWidth = 1;

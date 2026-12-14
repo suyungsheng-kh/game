@@ -19,6 +19,12 @@ import {
   getSquadHalfWidth,
 } from './runnerEngine';
 import { RUNNER_LEVELS } from './runnerLevels';
+import {
+  drawChapterBackdrop,
+  drawBrandStickman,
+  drawComicCallout,
+  type ArcadeChapter,
+} from './arcadeArt';
 import { sound } from './audio';
 
 const CANVAS_W = 760;
@@ -58,6 +64,9 @@ interface BurstParticle {
   r: number;
   life: number;
   maxLife: number;
+  shard?: boolean;
+  rot?: number;
+  vrot?: number;
 }
 
 function project(trackX: number, dz: number): { sx: number; sy: number; scale: number } {
@@ -149,19 +158,22 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
     };
   }, [level, resetStage]);
 
-  const spawnBurst = (sx: number, sy: number, color: string, count = 12) => {
+  const spawnBurst = (sx: number, sy: number, color: string, count = 12, shard = false) => {
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 60 + Math.random() * 190;
+      const spd = (shard ? 110 : 60) + Math.random() * 210;
       particlesRef.current.push({
-        x: sx,
-        y: sy,
+        x: sx + (shard ? (Math.random() - 0.5) * 70 : 0),
+        y: sy + (shard ? (Math.random() - 0.5) * 40 : 0),
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 65,
+        vy: Math.sin(ang) * spd - (shard ? 110 : 65),
         color,
-        r: 2.5 + Math.random() * 3.5,
+        r: (shard ? 6 : 2.5) + Math.random() * (shard ? 7 : 3.5),
         life: 0,
-        maxLife: 0.4 + Math.random() * 0.25,
+        maxLife: 0.45 + Math.random() * 0.28,
+        shard,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 14,
       });
     }
   };
@@ -210,24 +222,39 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
       headband: string | null,
       t: number,
       seed: number,
-      isBoss = false
+      isBoss = false,
+      isHero = false
     ) => {
-      const s = scale * (isBoss ? 2.85 : 0.95);
-      if (s < 0.14) return;
+      if (scale < 0.14) return;
+      if (isBoss || (isHero && scale >= 0.72)) {
+        drawBrandStickman(ctx, {
+          x: sx,
+          y: sy,
+          scale: isBoss ? scale * 2.15 : scale * 0.84,
+          facing: 1,
+          role: isBoss ? 'boss' : 'hero',
+          limbColor: color,
+          headbandColor: headband ?? undefined,
+          mood: isBoss ? 'fierce' : worldRef.current.phase === 'won' ? 'cool' : 'fierce',
+          timeSec: t + seed * 0.09,
+          stride: isBoss ? 0 : 1.15,
+        });
+        return;
+      }
+
+      const s = scale * 0.9;
       ctx.save();
       ctx.translate(sx, sy);
       const stride = Math.sin(t * 16 + seed) * 6 * s;
       const bounce = Math.abs(Math.sin(t * 16 + seed)) * 3 * s;
       ctx.translate(0, -bounce);
 
-      // Ground shadow
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.beginPath();
       ctx.ellipse(0, 0, 8 * s, 3 * s, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.lineCap = 'round';
-      // Dark outline + colored core
       for (const pass of [
         { w: 5.0 * s, col: '#0f172a' },
         { w: 2.8 * s, col: color },
@@ -235,15 +262,12 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
         ctx.strokeStyle = pass.col;
         ctx.lineWidth = Math.max(1, pass.w);
         ctx.beginPath();
-        // Legs
         ctx.moveTo(0, -10 * s);
         ctx.lineTo(-4.5 * s + stride * 0.45, -1 * s);
         ctx.moveTo(0, -10 * s);
         ctx.lineTo(4.5 * s - stride * 0.45, -1 * s);
-        // Torso
         ctx.moveTo(0, -10 * s);
         ctx.lineTo(0, -21 * s);
-        // Arms
         ctx.moveTo(0, -19 * s);
         ctx.lineTo(-7.5 * s, -15 * s + stride * 0.4);
         ctx.moveTo(0, -19 * s);
@@ -251,8 +275,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
         ctx.stroke();
       }
 
-      // Head
-      ctx.fillStyle = isBoss ? '#fee2e2' : '#ffffff';
+      ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = Math.max(1.2, 2.2 * s);
       ctx.beginPath();
@@ -267,31 +290,6 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
         ctx.arc(0, -26 * s, 5.4 * s, Math.PI * 1.12, Math.PI * 1.88);
         ctx.stroke();
       }
-
-      if (isBoss) {
-        // Golden Demon Crown & Angry Eyes
-        ctx.fillStyle = '#fbbf24';
-        ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-12, -33 * s);
-        ctx.lineTo(-16, -44 * s);
-        ctx.lineTo(-5, -38 * s);
-        ctx.lineTo(0, -47 * s);
-        ctx.lineTo(5, -38 * s);
-        ctx.lineTo(16, -44 * s);
-        ctx.lineTo(12, -33 * s);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#dc2626';
-        ctx.beginPath();
-        ctx.arc(-5.5, -26 * s, 3, 0, Math.PI * 2);
-        ctx.arc(5.5, -26 * s, 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
       ctx.restore();
     };
 
@@ -347,16 +345,16 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
               : { sx: CANVAS_W / 2, sy: PLAYER_Y - 30, scale: 1 };
           if (ev.type === 'good_gate') {
             sound.playGoodGate(ev.isMul);
-            spawnBurst(proj.sx, proj.sy - 28, ev.isMul ? '#fde047' : '#38bdf8', ev.isMul ? 18 : 12);
+            spawnBurst(proj.sx, proj.sy - 32, ev.isMul ? '#fde047' : '#38bdf8', ev.isMul ? 20 : 14, true);
           } else if (ev.type === 'bad_gate') {
             sound.playBadGate();
             shakeRef.current = 8;
-            spawnBurst(proj.sx, proj.sy - 28, '#fb7185', 14);
+            spawnBurst(proj.sx, proj.sy - 32, '#fb7185', 16, true);
           } else if (ev.type === 'gate_tick') {
             sound.playGateTickUp();
           } else if (ev.type === 'barrel_break') {
             sound.playBarrelBreak();
-            spawnBurst(proj.sx, proj.sy - 18, '#fbbf24', 18);
+            spawnBurst(proj.sx, proj.sy - 18, '#fbbf24', 18, true);
           } else if (ev.type === 'clash') {
             sound.playClashPop();
             shakeRef.current = Math.max(shakeRef.current, 6);
@@ -413,6 +411,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.vy += 320 * dt;
+        if (p.rot !== undefined && p.vrot !== undefined) p.rot += p.vrot * dt;
       }
       particlesRef.current = particlesRef.current.filter((p) => p.life < p.maxLife);
 
@@ -438,27 +437,48 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             );
           }
 
-          // 1. Cyber Sunset Horizon Sky
-          const sky = ctx.createLinearGradient(0, 0, 0, HORIZON_Y + 30);
-          sky.addColorStop(0, '#040a1e');
-          sky.addColorStop(0.65, '#0e1e42');
-          sky.addColorStop(1, '#1e3a5f');
-          ctx.fillStyle = sky;
-          ctx.fillRect(0, 0, CANVAS_W, HORIZON_Y + 25);
+          // 1. Unified 3-Chapter Scenic Horizon Sky & Citadel Backdrop!
+          const chapter: ArcadeChapter =
+            level.chapter ?? (((Math.floor(((level.id - 1) % 30) / 10) % 3) + 1) as ArcadeChapter);
+          drawChapterBackdrop(ctx, CANVAS_W, HORIZON_Y + 34, chapter, nowSec, HORIZON_Y + 8);
 
-          // Glowing Horizon Sun / Moon
-          const sunG = ctx.createRadialGradient(CANVAS_W / 2, HORIZON_Y, 8, CANVAS_W / 2, HORIZON_Y, 115);
-          sunG.addColorStop(0, 'rgba(56, 189, 248, 0.36)');
-          sunG.addColorStop(1, 'rgba(56, 189, 248, 0)');
-          ctx.fillStyle = sunG;
-          ctx.fillRect(CANVAS_W / 2 - 120, 0, 240, HORIZON_Y + 20);
-
-          // Abyss Ocean Backdrop below horizon
+          // Abyss Ocean / Lava Fog Backdrop below horizon
           const sea = ctx.createLinearGradient(0, HORIZON_Y, 0, CANVAS_H);
-          sea.addColorStop(0, '#07162e');
-          sea.addColorStop(1, '#020617');
+          if (chapter === 3) {
+            sea.addColorStop(0, '#2a0918');
+            sea.addColorStop(1, '#09040d');
+          } else if (chapter === 2) {
+            sea.addColorStop(0, '#291522');
+            sea.addColorStop(1, '#0b0a14');
+          } else {
+            sea.addColorStop(0, '#07162e');
+            sea.addColorStop(1, '#020617');
+          }
           ctx.fillStyle = sea;
           ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
+
+          // Dynamic High-Speed Anime Edge Speed Lines while running!
+          if (!readyRef.current && world.phase === 'running') {
+            ctx.save();
+            ctx.strokeStyle =
+              chapter === 3
+                ? 'rgba(251, 113, 133, 0.22)'
+                : chapter === 2
+                  ? 'rgba(251, 191, 36, 0.22)'
+                  : 'rgba(125, 211, 252, 0.22)';
+            ctx.lineWidth = 2;
+            for (let sl = 0; sl < 8; sl++) {
+              const side = sl % 2 === 0 ? -1 : 1;
+              const prog = (nowSec * 3.4 + sl * 0.37) % 1;
+              const x0 = CANVAS_W * 0.5 + side * (160 + sl * 18);
+              const y0 = HORIZON_Y + prog * 360;
+              ctx.beginPath();
+              ctx.moveTo(x0, y0);
+              ctx.lineTo(x0 + side * 26, y0 + 52);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
 
           // 2. 3D Perspective Highway Trapezoid
           const farL = project(-1.05, DRAW_MAX_DZ);
@@ -504,9 +524,9 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             ctx.stroke();
           }
 
-          // Glowing Neon Bridge Guard Rails
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 4;
+          // Glowing Chapter-Themed Neon Bridge Guard Rails
+          ctx.strokeStyle = chapter === 3 ? '#fb7185' : chapter === 2 ? '#fbbf24' : '#38bdf8';
+          ctx.lineWidth = 4.5;
           ctx.beginPath();
           ctx.moveTo(farL.sx, farL.sy);
           ctx.lineTo(nearL.sx, nearL.sy);
@@ -723,6 +743,16 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
                 ctx.fill();
                 ctx.stroke();
 
+                // Diagonal glossy glass highlight slash!
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+                ctx.beginPath();
+                ctx.moveTo(gx + w * 0.14, gy + 3);
+                ctx.lineTo(gx + w * 0.34, gy + 3);
+                ctx.lineTo(gx + w * 0.18, gy + h - 3);
+                ctx.lineTo(gx + w * 0.04, gy + h - 3);
+                ctx.closePath();
+                ctx.fill();
+
                 // Giant crisp operation label
                 ctx.globalAlpha = obj.triggered ? 0.45 : 1;
                 ctx.fillStyle = '#ffffff';
@@ -786,7 +816,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
               world.firepower >= 3 ? '#e879f9' : world.firepower === 2 ? '#fbbf24' : '#38bdf8';
             for (const m of list) {
               const mp = project(m.x, m.dz);
-              drawRunnerStickman(ctx, mp.sx, mp.sy, mp.scale, limbColor, '#fde047', nowSec, m.idx * 0.7);
+              drawRunnerStickman(ctx, mp.sx, mp.sy, mp.scale, limbColor, '#fde047', nowSec, m.idx * 0.7, false, true);
             }
 
             // Overhead Bold Squad Count Badge!
@@ -803,31 +833,38 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             );
           }
 
-          // 8. Floating Combat Popups
+          // 8. Manga-Style Floating Combat Popups
           for (const pop of world.popups) {
             const p = project(pop.x, Math.max(-20, pop.z - world.playerZ));
             const alpha = Math.max(0, 1 - pop.age / pop.maxAge);
-            ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.font = '900 22px system-ui, "Noto Sans TC", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.strokeStyle = '#020617';
-            ctx.lineWidth = 4;
             const py = p.sy - 54 - pop.age * 55;
-            ctx.strokeText(pop.text, p.sx, py);
-            ctx.fillStyle = pop.color;
-            ctx.fillText(pop.text, p.sx, py);
-            ctx.restore();
+            drawComicCallout(ctx, p.sx, py, pop.text, pop.color, 22, alpha);
           }
 
-          // 9. Particle Bursts
+          // 9. Glass-Shard Polygons & Particle Bursts
           for (const pt of particlesRef.current) {
             const a = 1 - pt.life / pt.maxLife;
+            ctx.save();
             ctx.fillStyle = pt.color;
             ctx.globalAlpha = Math.max(0, a);
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, pt.r * a, 0, Math.PI * 2);
-            ctx.fill();
+            if (pt.shard) {
+              ctx.translate(pt.x, pt.y);
+              ctx.rotate(pt.rot ?? 0);
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.moveTo(-pt.r, -pt.r * 0.5);
+              ctx.lineTo(pt.r, -pt.r * 0.2);
+              ctx.lineTo(pt.r * 0.2, pt.r);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+            } else {
+              ctx.beginPath();
+              ctx.arc(pt.x, pt.y, pt.r * a, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
           }
           ctx.globalAlpha = 1;
 

@@ -25,6 +25,17 @@ import {
   isTowerStageWon,
   findNextWinningTowerMove,
 } from './towerLevels';
+import {
+  drawChapterBackdrop,
+  drawBrandStickman,
+  drawVectorSword,
+  drawVectorShield,
+  drawVectorCurse,
+  drawVectorBarrel,
+  drawVectorFlag,
+  drawComicCallout,
+  type ArcadeChapter,
+} from './arcadeArt';
 import { sound } from './audio';
 
 const CANVAS_W = 760;
@@ -61,6 +72,16 @@ interface FlyingEnemyFx {
   color: string;
   scale: number;
   life: number;
+}
+
+interface ImpactRingFx {
+  x: number;
+  y: number;
+  color: string;
+  maxR: number;
+  life: number;
+  maxLife: number;
+  slashArc?: boolean;
 }
 
 interface HeroAnimState {
@@ -142,6 +163,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
     heroAnim: HeroAnimState;
     texts: FloatingTextFx[];
     flyingEnemies: FlyingEnemyFx[];
+    rings: ImpactRingFx[];
     shake: number;
     startTime: number;
     pendingCommit: (() => void) | null;
@@ -162,6 +184,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
     },
     texts: [],
     flyingEnemies: [],
+    rings: [],
     shake: 0,
     startTime: performance.now(),
     pendingCommit: null,
@@ -245,6 +268,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         },
         texts: [],
         flyingEnemies: [],
+        rings: [],
         shake: 0,
         startTime: performance.now(),
         pendingCommit: null,
@@ -428,11 +452,20 @@ export const TowerGame: React.FC<TowerGameProps> = ({
           scale: room.kind === 'boss' ? 1.15 : 0.9,
           life: 1.0,
         });
+        rt.rings.push({
+          x: cx,
+          y: cy,
+          color: room.kind === 'boss' ? '#facc15' : '#fde047',
+          maxR: room.kind === 'boss' ? 58 : 42,
+          life: 0,
+          maxLife: 0.36,
+          slashArc: true,
+        });
         rt.texts.push({
           x: cx,
           y: cy - 8,
           vy: -48,
-          text: `⚔️ +${formatPower(val)}`,
+          text: room.kind === 'boss' ? `K.O.! +${formatPower(val)}` : `SLASH! +${formatPower(val)}`,
           color: '#fde047',
           life: 0,
           maxLife: 0.95,
@@ -440,11 +473,12 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         });
       } else if (room.kind === 'add') {
         sound.playBuff(false);
+        rt.rings.push({ x: cx, y: cy, color: '#34d399', maxR: 36, life: 0, maxLife: 0.32 });
         rt.texts.push({
           x: cx,
           y: cy - 8,
           vy: -45,
-          text: `✨ +${formatPower(val)}`,
+          text: `+${formatPower(val)} UP!`,
           color: '#34d399',
           life: 0,
           maxLife: 0.9,
@@ -453,36 +487,39 @@ export const TowerGame: React.FC<TowerGameProps> = ({
       } else if (room.kind === 'mul') {
         sound.playBuff(true);
         rt.shake = 7;
+        rt.rings.push({ x: cx, y: cy, color: '#facc15', maxR: 54, life: 0, maxLife: 0.4 });
         rt.texts.push({
           x: cx,
           y: cy - 10,
           vy: -52,
-          text: `⚡ 戰力 ×${val}！！`,
+          text: `×${val} POWER!!`,
           color: '#facc15',
           life: 0,
           maxLife: 1.05,
-          size: 17,
+          size: 18,
         });
       } else if (room.kind === 'shield') {
         sound.playShield(false);
+        rt.rings.push({ x: cx, y: cy, color: '#38bdf8', maxR: 40, life: 0, maxLife: 0.35 });
         rt.texts.push({
           x: cx,
           y: cy - 8,
           vy: -45,
-          text: '🛡️ 獲得神聖護盾！',
+          text: 'SHIELD UP!',
           color: '#38bdf8',
           life: 0,
           maxLife: 0.95,
-          size: 14,
+          size: 15,
         });
       } else if (room.kind === 'curse_sub' || room.kind === 'curse_div') {
         if (outcome.shieldBlocked) {
           sound.playShield(true);
+          rt.rings.push({ x: cx, y: cy, color: '#22d3ee', maxR: 50, life: 0, maxLife: 0.38 });
           rt.texts.push({
             x: cx,
             y: cy - 10,
             vy: -48,
-            text: '🛡️ 聖盾抵銷詛咒！',
+            text: 'BLOCK! 聖盾破咒',
             color: '#22d3ee',
             life: 0,
             maxLife: 1.0,
@@ -491,11 +528,12 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         } else {
           sound.playCurse();
           rt.shake = 5;
+          rt.rings.push({ x: cx, y: cy, color: '#a855f7', maxR: 42, life: 0, maxLife: 0.35 });
           rt.texts.push({
             x: cx,
             y: cy - 8,
             vy: -42,
-            text: room.kind === 'curse_div' ? `☠️ 戰力 ÷${val}` : `☠️ -${formatPower(val)}`,
+            text: room.kind === 'curse_div' ? `CURSE ÷${val}` : `-${formatPower(val)}`,
             color: '#c084fc',
             life: 0,
             maxLife: 0.9,
@@ -505,18 +543,32 @@ export const TowerGame: React.FC<TowerGameProps> = ({
       } else if (room.kind === 'barrel') {
         sound.playExplosion();
         rt.shake = 10;
+        rt.rings.push({ x: cx, y: cy, color: '#fb923c', maxR: 62, life: 0, maxLife: 0.42 });
+        for (const bid of outcome.blastedRoomIds ?? []) {
+          const bBox = rt.boxes.find((b) => b.roomId === bid);
+          if (bBox) {
+            rt.rings.push({
+              x: bBox.x + bBox.w / 2,
+              y: bBox.y + bBox.h / 2,
+              color: '#f97316',
+              maxR: 48,
+              life: 0,
+              maxLife: 0.4,
+            });
+          }
+        }
         rt.texts.push({
           x: cx,
           y: cy - 10,
           vy: -48,
           text:
             outcome.blastedRoomIds && outcome.blastedRoomIds.length > 0
-              ? '💥 轟！上方與左右敵人戰力減半！'
-              : '💥 引爆火藥桶！',
+              ? 'BOOM!! 十字破甲 ÷2'
+              : 'BOOM!!',
           color: '#fb923c',
           life: 0,
           maxLife: 1.05,
-          size: 14,
+          size: 16,
         });
       }
 
@@ -586,141 +638,55 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         timeSec,
       } = opts;
 
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(scale * facing, scale);
-
-      const bob = Math.sin(timeSec * (isHostage ? 9 : 4.8)) * 1.6;
-
-      // Mythic Hero Aura at high power tiers!
-      if (isHero && heroPower >= 1000) {
-        ctx.fillStyle =
-          heroPower >= 10000
-            ? 'rgba(168, 85, 247, 0.28)'
-            : 'rgba(250, 204, 21, 0.22)';
-        ctx.beginPath();
-        ctx.arc(0, -22, 22 + Math.sin(timeSec * 8) * 2.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Holy Shield Bubble!
+      // Holy Shield Bubble behind unified brand stickman!
       if (hasShield) {
+        ctx.save();
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
         ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.arc(0, -22, 24, 0, Math.PI * 2);
+        ctx.arc(x, y - 22 * scale, 24 * scale, 0, Math.PI * 2);
         ctx.fill();
-        ctx.stroke();
-      }
-
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = color;
-      ctx.lineWidth = isBoss ? 4.8 : 3.8;
-
-      // Legs & Torso
-      ctx.beginPath();
-      ctx.moveTo(0, -14);
-      ctx.lineTo(-6, 0);
-      ctx.moveTo(0, -14);
-      ctx.lineTo(6, 0);
-      ctx.moveTo(0, -14);
-      ctx.lineTo(0, -29 + bob);
-      // Arms
-      if (isHostage) {
-        const wv = Math.sin(timeSec * 11) * 4;
-        ctx.moveTo(0, -26 + bob);
-        ctx.lineTo(-9, -33 + wv);
-        ctx.moveTo(0, -26 + bob);
-        ctx.lineTo(9, -33 - wv);
-      } else {
-        ctx.moveTo(0, -26 + bob);
-        ctx.lineTo(-8, -18 + bob);
-        ctx.moveTo(0, -26 + bob);
-        ctx.lineTo(11, -24 + bob);
-      }
-      ctx.stroke();
-
-      // Evolving Hero Weapon or Boss Weapon!
-      if (isHero) {
-        ctx.save();
-        ctx.translate(11, -24 + bob);
-        const slashRot = slashing > 0 ? Math.sin(slashing * Math.PI * 4) * 1.1 : -0.4;
-        ctx.rotate(slashRot);
-        const bladeLen = heroPower >= 10000 ? 25 : heroPower >= 1000 ? 21 : heroPower >= 100 ? 17 : 13;
-        ctx.strokeStyle =
-          heroPower >= 10000 ? '#e879f9' : heroPower >= 1000 ? '#fde047' : '#38bdf8';
-        ctx.lineWidth = heroPower >= 1000 ? 3.6 : 2.6;
-        ctx.beginPath();
-        ctx.moveTo(0, 2);
-        ctx.lineTo(0, -bladeLen);
-        ctx.stroke();
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(-4.5, 0);
-        ctx.lineTo(4.5, 0);
-        ctx.stroke();
-        ctx.restore();
-      } else if (!isHostage) {
-        // Enemy club / axe
-        ctx.save();
-        ctx.translate(11, -24 + bob);
-        ctx.rotate(-0.45 + Math.sin(timeSec * 5) * 0.12);
-        ctx.strokeStyle = isBoss ? '#991b1b' : '#78350f';
-        ctx.lineWidth = isBoss ? 4.5 : 3.2;
-        ctx.beginPath();
-        ctx.moveTo(0, 2);
-        ctx.lineTo(0, isBoss ? -19 : -13);
         ctx.stroke();
         ctx.restore();
       }
 
-      // Head
-      const headY = -37 + bob;
-      ctx.fillStyle = isHero || isHostage ? '#ffffff' : '#fee2e2';
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, headY, 7.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      const weaponTier = isHero
+        ? heroPower >= 10000
+          ? 4
+          : heroPower >= 1000
+            ? 3
+            : heroPower >= 100
+              ? 2
+              : 1
+        : 0;
+      const role = isHero ? 'hero' : isHostage ? 'hostage' : isBoss ? 'boss' : 'enemy';
+      const mood = isHero
+        ? statusRef.current === 'won'
+          ? 'cool'
+          : statusRef.current === 'lost'
+            ? 'dizzy'
+            : slashing > 0
+              ? 'fierce'
+              : 'calm'
+        : isHostage
+          ? statusRef.current === 'won'
+            ? 'cool'
+            : 'panic'
+          : 'fierce';
 
-      // Boss Horns or Hero Crown/Plume or Hostage Bow
-      if (isBoss) {
-        ctx.fillStyle = '#facc15';
-        ctx.beginPath();
-        ctx.moveTo(-6, headY - 6);
-        ctx.lineTo(-9, headY - 14);
-        ctx.lineTo(-2, headY - 8);
-        ctx.moveTo(6, headY - 6);
-        ctx.lineTo(9, headY - 14);
-        ctx.lineTo(2, headY - 8);
-        ctx.fill();
-      } else if (isHero && heroPower >= 100) {
-        ctx.fillStyle = heroPower >= 1000 ? '#facc15' : '#38bdf8';
-        ctx.beginPath();
-        ctx.moveTo(-5, headY - 7);
-        ctx.lineTo(0, headY - 14);
-        ctx.lineTo(5, headY - 7);
-        ctx.closePath();
-        ctx.fill();
-      } else if (isHostage) {
-        ctx.fillStyle = '#f43f5e';
-        ctx.beginPath();
-        ctx.arc(-3, headY - 7.5, 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Eyes
-      ctx.fillStyle = isBoss ? '#dc2626' : '#0f172a';
-      ctx.beginPath();
-      ctx.arc(-2.3, headY - 1, 1.3, 0, Math.PI * 2);
-      ctx.arc(2.7, headY - 1, 1.3, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.restore();
+      drawBrandStickman(ctx, {
+        x,
+        y,
+        scale,
+        facing,
+        role,
+        limbColor: color,
+        mood,
+        timeSec,
+        weaponTier,
+        slashing,
+      });
     };
 
     const drawPowerPill = (
@@ -795,12 +761,16 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         if (fe.life <= 0) rt.flyingEnemies.splice(i, 1);
       }
 
-      // Advance floating texts
+      // Advance floating texts & shockwave rings
       for (let i = rt.texts.length - 1; i >= 0; i--) {
         const ft = rt.texts[i];
         ft.life += dt;
         ft.y += ft.vy * dt;
         if (ft.life >= ft.maxLife) rt.texts.splice(i, 1);
+      }
+      for (let i = rt.rings.length - 1; i >= 0; i--) {
+        rt.rings[i].life += dt;
+        if (rt.rings[i].life >= rt.rings[i].maxLife) rt.rings.splice(i, 1);
       }
 
       // Render Stage
@@ -823,34 +793,10 @@ export const TowerGame: React.FC<TowerGameProps> = ({
           const nowSec = now / 1000;
           const st = stateRef.current;
 
-          // 1. Twilight Castle Sky & Moon
-          const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-          sky.addColorStop(0, '#0f0a24');
-          sky.addColorStop(0.6, '#1a1438');
-          sky.addColorStop(1, '#1e293b');
-          ctx.fillStyle = sky;
-          ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-          // Crescent Moon Glow
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.14)';
-          ctx.beginPath();
-          ctx.arc(675, 62, 34, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#fef9c3';
-          ctx.beginPath();
-          ctx.arc(675, 62, 18, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Twinkling Stars
-          for (let i = 0; i < 24; i++) {
-            const sx = (i * 97 + 31) % CANVAS_W;
-            const sy = (i * 53 + 17) % 210;
-            const alpha = 0.25 + 0.45 * Math.abs(Math.sin(nowSec * 2 + i));
-            ctx.fillStyle = `rgba(248, 250, 252, ${alpha})`;
-            ctx.beginPath();
-            ctx.arc(sx, sy, (i % 2) + 1, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          // 1. Unified 3-Chapter Atmospheric Sky & Distant Citadel!
+          const chapter: ArcadeChapter =
+            level.chapter ?? (((Math.floor(((level.id - 1) % 30) / 10) % 3) + 1) as ArcadeChapter);
+          drawChapterBackdrop(ctx, CANVAS_W, CANVAS_H, chapter, nowSec, layout.groundY);
 
           // Ground Stone Courtyard
           ctx.fillStyle = '#0f172a';
@@ -995,11 +941,12 @@ export const TowerGame: React.FC<TowerGameProps> = ({
             const compact = box.h < 74;
 
             if (isCleared) {
-              // Conquered Golden Banner
-              ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
-              ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+              // Conquered Flowing Golden Pennant Flag (Zero Emoji!)
+              drawVectorFlag(ctx, midX - 24, box.y + box.h * 0.54, 0.88, nowSec);
+              ctx.fillStyle = 'rgba(253, 224, 71, 0.65)';
+              ctx.font = '900 12px "Noto Sans TC", sans-serif';
               ctx.textAlign = 'center';
-              ctx.fillText('🚩 已突破', midX, box.y + box.h / 2 + 4);
+              ctx.fillText('已突破', midX + 12, box.y + box.h / 2 + 4);
             } else {
               // Active Room Content!
               if (room.kind === 'enemy' || room.kind === 'boss') {
@@ -1034,23 +981,21 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                   ctx,
                   enemyX,
                   box.y + 15,
-                  `${isBoss ? '👑 ' : ''}${formatPower(curVal)}`,
+                  `${isBoss ? 'BOSS ' : ''}${formatPower(curVal)}`,
                   canBeat ? 'rgba(6, 78, 59, 0.92)' : 'rgba(127, 29, 29, 0.92)',
                   canBeat ? '#6ee7b7' : '#fecaca',
                   canBeat ? '#10b981' : '#ef4444'
                 );
               } else if (room.kind === 'add' || room.kind === 'mul') {
                 const isMul = room.kind === 'mul';
-                const floatY = Math.sin(nowSec * 4.5 + box.rIdx) * 3;
-                ctx.fillStyle = isMul ? 'rgba(250, 204, 21, 0.18)' : 'rgba(52, 211, 153, 0.16)';
-                ctx.beginPath();
-                ctx.arc(midX, box.y + box.h * 0.58 + floatY, compact ? 15 : 19, 0, Math.PI * 2);
-                ctx.fill();
-
-                ctx.font = compact ? '19px sans-serif' : '22px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(isMul ? '⚔️' : '🗡️', midX, box.y + box.h * 0.6 + floatY);
+                drawVectorSword(
+                  ctx,
+                  midX,
+                  box.y + box.h * 0.62,
+                  compact ? 0.82 : 0.98,
+                  isMul,
+                  nowSec + box.rIdx
+                );
 
                 drawPowerPill(
                   ctx,
@@ -1062,24 +1007,14 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                   isMul ? '#facc15' : '#10b981'
                 );
               } else if (room.kind === 'shield') {
-                const floatY = Math.sin(nowSec * 4) * 3;
-                ctx.font = compact ? '20px sans-serif' : '24px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('🛡️', midX, box.y + box.h * 0.62 + floatY);
+                drawVectorShield(ctx, midX, box.y + box.h * 0.64, compact ? 0.82 : 0.96, nowSec);
                 drawPowerPill(ctx, midX, box.y + 15, '神聖護盾', '#0c4a6e', '#7dd3fc', '#38bdf8');
               } else if (room.kind === 'curse_sub' || room.kind === 'curse_div') {
-                ctx.font = compact ? '19px sans-serif' : '22px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('☠️', midX, box.y + box.h * 0.62);
+                drawVectorCurse(ctx, midX, box.y + box.h * 0.64, compact ? 0.8 : 0.95, nowSec);
                 const label = room.kind === 'curse_div' ? `詛咒 ÷${curVal}` : `陷阱 -${formatPower(curVal)}`;
                 drawPowerPill(ctx, midX, box.y + 15, label, '#3b0764', '#e9d5ff', '#a855f7');
               } else if (room.kind === 'barrel') {
-                ctx.font = compact ? '20px sans-serif' : '23px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('💣', midX, box.y + box.h * 0.62);
+                drawVectorBarrel(ctx, midX, box.y + box.h * 0.64, compact ? 0.8 : 0.95, nowSec);
                 drawPowerPill(ctx, midX, box.y + 15, '十字敵÷2', '#7c2d12', '#fed7aa', '#f97316');
               }
 
@@ -1193,19 +1128,32 @@ export const TowerGame: React.FC<TowerGameProps> = ({
             );
           }
 
-          // 6. Floating Damage / Buff Texts
-          for (const ft of rt.texts) {
-            const alpha = Math.max(0, 1 - ft.life / ft.maxLife);
+          // 5.5 Expanding Shockwave Rings & Golden Slash Arcs!
+          for (const rg of rt.rings) {
+            const p = rg.life / rg.maxLife;
+            const alpha = Math.max(0, 1 - p);
             ctx.save();
             ctx.globalAlpha = alpha;
-            ctx.font = `900 ${ft.size}px "Noto Sans TC", sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.strokeStyle = '#020617';
-            ctx.lineWidth = 4;
-            ctx.strokeText(ft.text, ft.x, ft.y);
-            ctx.fillStyle = ft.color;
-            ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.strokeStyle = rg.color;
+            ctx.lineWidth = Math.max(1.5, (1 - p) * 6);
+            ctx.beginPath();
+            ctx.arc(rg.x, rg.y, 8 + rg.maxR * p, 0, Math.PI * 2);
+            ctx.stroke();
+            if (rg.slashArc) {
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = Math.max(2, (1 - p) * 7);
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.arc(rg.x - 10, rg.y + 6, rg.maxR * 0.85, -Math.PI * 0.85, -Math.PI * 0.05);
+              ctx.stroke();
+            }
             ctx.restore();
+          }
+
+          // 6. Manga-Style Floating Combat Callouts
+          for (const ft of rt.texts) {
+            const alpha = Math.max(0, 1 - ft.life / ft.maxLife);
+            drawComicCallout(ctx, ft.x, ft.y, ft.text, ft.color, ft.size, alpha);
           }
 
           ctx.restore();

@@ -309,7 +309,9 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       angleRad: number,
       isHinted: boolean,
       hintDir: -1 | 1 | null,
-      nowSec: number
+      nowSec: number,
+      isRecoiling = false,
+      chapter = 1
     ) => {
       const w = (car.axis === 'h' ? car.len : 1) * CELL_SIZE - 8;
       const h = (car.axis === 'v' ? car.len : 1) * CELL_SIZE - 8;
@@ -319,10 +321,41 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       ctx.translate(px + w / 2 + 4, py + h / 2 + 4);
       ctx.rotate(angleRad);
 
+      // Subtle headlight beams (stronger at dusk/midnight chapters)
+      const beamAlpha = chapter === 3 ? 0.28 : chapter === 2 ? 0.16 : 0.08;
+      const beamLen = chapter === 3 ? 28 : 18;
+      ctx.save();
+      if (car.axis === 'h') {
+        const gR = ctx.createLinearGradient(w / 2, 0, w / 2 + beamLen, 0);
+        gR.addColorStop(0, `rgba(254, 240, 138, ${beamAlpha})`);
+        gR.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = gR;
+        ctx.beginPath();
+        ctx.moveTo(w / 2 - 2, -h * 0.34);
+        ctx.lineTo(w / 2 + beamLen, -h * 0.56);
+        ctx.lineTo(w / 2 + beamLen, h * 0.56);
+        ctx.lineTo(w / 2 - 2, h * 0.34);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        const gT = ctx.createLinearGradient(0, -h / 2, 0, -h / 2 - beamLen);
+        gT.addColorStop(0, `rgba(254, 240, 138, ${beamAlpha})`);
+        gT.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = gT;
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.34, -h / 2 + 2);
+        ctx.lineTo(-w * 0.56, -h / 2 - beamLen);
+        ctx.lineTo(w * 0.56, -h / 2 - beamLen);
+        ctx.lineTo(w * 0.34, -h / 2 + 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
       // Drop shadow
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.38)';
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
       ctx.beginPath();
-      ctx.roundRect(-w / 2 + 2, -h / 2 + 4, w, h, 13);
+      ctx.roundRect(-w / 2 + 2, -h / 2 + 5, w, h, 13);
       ctx.fill();
 
       // Hint pulsing halo
@@ -339,42 +372,87 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       if (car.axis === 'h') {
         const tireX = w / 2 - 14;
         [-tireX, tireX - 10].forEach((tx) => {
-          ctx.fillRect(tx, -h / 2 - 2, 12, 4);
-          ctx.fillRect(tx, h / 2 - 2, 12, 4);
+          ctx.fillRect(tx, -h / 2 - 2.5, 12, 5);
+          ctx.fillRect(tx, h / 2 - 2.5, 12, 5);
         });
       } else {
         const tireY = h / 2 - 14;
         [-tireY, tireY - 10].forEach((ty) => {
-          ctx.fillRect(-w / 2 - 2, ty, 4, 12);
-          ctx.fillRect(w / 2 - 2, ty, 4, 12);
+          ctx.fillRect(-w / 2 - 2.5, ty, 5, 12);
+          ctx.fillRect(w / 2 - 2.5, ty, 5, 12);
         });
       }
 
-      // Main chassis
+      // Main chassis (cel-shaded dark ink outline + metallic sheen)
       ctx.fillStyle = pal.body;
-      ctx.strokeStyle = pal.border;
-      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.roundRect(-w / 2, -h / 2, w, h, 12);
       ctx.fill();
       ctx.stroke();
 
+      // Inner color trim stroke
+      ctx.strokeStyle = pal.border;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 10);
+      ctx.stroke();
+
+      // Glossy diagonal hood highlight
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 10);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, -h / 2);
+      ctx.lineTo(w * 0.2, -h / 2);
+      ctx.lineTo(-w * 0.15, h / 2);
+      ctx.lineTo(-w / 2, h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Recoil brake-light crimson flash!
+      if (isRecoiling) {
+        ctx.save();
+        ctx.fillStyle = '#ef4444';
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 12;
+        if (car.axis === 'h') {
+          ctx.fillRect(-w / 2 - 1, -h * 0.34, 4, h * 0.22);
+          ctx.fillRect(-w / 2 - 1, h * 0.12, 4, h * 0.22);
+          ctx.fillRect(w / 2 - 3, -h * 0.34, 4, h * 0.22);
+          ctx.fillRect(w / 2 - 3, h * 0.12, 4, h * 0.22);
+        } else {
+          ctx.fillRect(-w * 0.34, -h / 2 - 1, w * 0.22, 4);
+          ctx.fillRect(w * 0.12, -h / 2 - 1, w * 0.22, 4);
+          ctx.fillRect(-w * 0.34, h / 2 - 3, w * 0.22, 4);
+          ctx.fillRect(w * 0.12, h / 2 - 3, w * 0.22, 4);
+        }
+        ctx.restore();
+      }
+
       // Cabin roof / sunroof
       const cw = car.axis === 'h' ? w * 0.56 : w - 12;
       const ch = car.axis === 'v' ? h * 0.56 : h - 12;
       ctx.fillStyle = pal.roof;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 8);
       ctx.fill();
+      ctx.stroke();
 
       // Sunroof Stickman Driver Head!
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.arc(0, 0, 10.2, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#1e293b';
+      ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(0, -1, 7.8, 0, Math.PI * 2);
@@ -382,21 +460,35 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       ctx.stroke();
 
       // Cute driver eyes
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.arc(-2.5, -2, 1.3, 0, Math.PI * 2);
-      ctx.arc(2.5, -2, 1.3, 0, Math.PI * 2);
+      ctx.arc(-2.5, -1.6, 1.35, 0, Math.PI * 2);
+      ctx.arc(2.5, -1.6, 1.35, 0, Math.PI * 2);
       ctx.fill();
 
       if (car.isVip) {
+        // Unified Stickman Series: Golden Headband + fluttering tail + VIP crown!
+        const flutter = Math.sin(nowSec * 9) * 2;
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-7.2, -4.4);
+        ctx.lineTo(7.2, -4.4);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-7, -4.4);
+        ctx.quadraticCurveTo(-11, -3 + flutter, -14, -5.5 + flutter);
+        ctx.stroke();
+
         // Tiny golden crown on VIP driver!
         ctx.fillStyle = '#facc15';
-        ctx.strokeStyle = '#854d0e';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(-6, -8);
         ctx.lineTo(-4, -14);
-        ctx.lineTo(0, -10);
+        ctx.lineTo(0, -10.5);
         ctx.lineTo(4, -14);
         ctx.lineTo(6, -8);
         ctx.closePath();
@@ -405,7 +497,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       }
 
       // Subtle axis arrows on bumpers
-      ctx.fillStyle = 'rgba(255,255,255,0.78)';
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
       ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -417,18 +509,33 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
         ctx.fillText('▾', 0, h / 2 - 9);
       }
 
-      // Animated Hint Direction Arrow!
+      // Animated Hint Direction Vector Arrow (0 system emojis!)
       if (isHinted && hintDir) {
         const bounce = Math.sin(nowSec * 12) * 5;
+        const ax = car.axis === 'h' ? hintDir * (w / 2 + 16 + bounce) : 0;
+        const ay = car.axis === 'v' ? hintDir * (h / 2 + 16 + bounce) : 0;
+        ctx.save();
+        ctx.translate(ax, ay);
+        if (car.axis === 'h') {
+          ctx.rotate(hintDir === 1 ? 0 : Math.PI);
+        } else {
+          ctx.rotate(hintDir === 1 ? Math.PI / 2 : -Math.PI / 2);
+        }
         ctx.fillStyle = '#22d3ee';
-        ctx.strokeStyle = '#083344';
-        ctx.lineWidth = 3;
-        ctx.font = '900 20px sans-serif';
-        const ax = car.axis === 'h' ? hintDir * (w / 2 + 14 + bounce) : 0;
-        const ay = car.axis === 'v' ? hintDir * (h / 2 + 14 + bounce) : 0;
-        const label = car.axis === 'h' ? (hintDir === -1 ? '⬅' : '➡') : hintDir === -1 ? '⬆' : '⬇';
-        ctx.strokeText(label, ax, ay);
-        ctx.fillText(label, ax, ay);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(11, 0);
+        ctx.lineTo(-3, -9);
+        ctx.lineTo(-3, -4);
+        ctx.lineTo(-10, -4);
+        ctx.lineTo(-10, 4);
+        ctx.lineTo(-3, 4);
+        ctx.lineTo(-3, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
 
       ctx.restore();
@@ -455,30 +562,34 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       ctx.ellipse(0, 12, 9, 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Legs walking
+      // Legs walking (cel-shaded ink under-stroke + bright body)
       const leg = angry ? 7 : Math.sin(nowSec * 10) * 5.5;
-      ctx.strokeStyle = angry ? '#ef4444' : '#f8fafc';
-      ctx.lineWidth = 3.2;
+      const strokeLimbs = () => {
+        ctx.beginPath();
+        ctx.moveTo(0, 2);
+        ctx.lineTo(-leg, 12);
+        ctx.moveTo(0, 2);
+        ctx.lineTo(leg, 12);
+        ctx.moveTo(0, 2);
+        ctx.lineTo(0, -10);
+        if (angry) {
+          ctx.moveTo(0, -7);
+          ctx.lineTo(-9, -16);
+          ctx.moveTo(0, -7);
+          ctx.lineTo(9, -16);
+        } else {
+          ctx.moveTo(0, -7);
+          ctx.lineTo(8, -3);
+        }
+        ctx.stroke();
+      };
       ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(0, 2);
-      ctx.lineTo(-leg, 12);
-      ctx.moveTo(0, 2);
-      ctx.lineTo(leg, 12);
-      // Torso
-      ctx.moveTo(0, 2);
-      ctx.lineTo(0, -10);
-      // Arms holding smartphone!
-      if (angry) {
-        ctx.moveTo(0, -7);
-        ctx.lineTo(-9, -16);
-        ctx.moveTo(0, -7);
-        ctx.lineTo(9, -16);
-      } else {
-        ctx.moveTo(0, -7);
-        ctx.lineTo(8, -3);
-      }
-      ctx.stroke();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 5.4;
+      strokeLimbs();
+      ctx.strokeStyle = angry ? '#f87171' : '#f8fafc';
+      ctx.lineWidth = 2.8;
+      strokeLimbs();
 
       // Smartphone glow!
       if (!angry) {
@@ -593,23 +704,60 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             ctx.translate((Math.random() - 0.5) * anim.shake, (Math.random() - 0.5) * anim.shake);
           }
 
+          // 3-Chapter Parking Lot Atmosphere (Ch1 Green Community / Ch2 Sunset Rest Stop / Ch3 Midnight Neon Garage)
+          const chapter = ((Math.max(1, level.id) - 1) % 30) < 10 ? 1 : ((Math.max(1, level.id) - 1) % 30) < 20 ? 2 : 3;
+          const theme =
+            chapter === 1
+              ? {
+                  asphalt: '#1e293b',
+                  corner: '#15803d',
+                  cornerAccent: '#22c55e',
+                  dash: 'rgba(250, 204, 21, 0.5)',
+                  lot: '#334155',
+                  grid: 'rgba(226, 232, 240, 0.22)',
+                  exit: 'rgba(52, 211, 153, 0.78)',
+                }
+              : chapter === 2
+              ? {
+                  asphalt: '#271e26',
+                  corner: '#9a3412',
+                  cornerAccent: '#fb923c',
+                  dash: 'rgba(251, 146, 60, 0.62)',
+                  lot: '#3b2f3a',
+                  grid: 'rgba(254, 215, 170, 0.22)',
+                  exit: 'rgba(251, 191, 36, 0.85)',
+                }
+              : {
+                  asphalt: '#0b1120',
+                  corner: '#1e1b4b',
+                  cornerAccent: '#38bdf8',
+                  dash: 'rgba(56, 189, 248, 0.65)',
+                  lot: '#17253d',
+                  grid: 'rgba(56, 189, 248, 0.24)',
+                  exit: 'rgba(34, 211, 238, 0.92)',
+                };
+
           // 1. Outer Ring Highway Asphalt
-          ctx.fillStyle = '#1e293b';
+          ctx.fillStyle = theme.asphalt;
           ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
 
-          // Grass corners
-          ctx.fillStyle = '#15803d';
+          // Corner landscaping / neon pads
           [
             [0, 0],
             [STAGE_SIZE - 26, 0],
             [0, STAGE_SIZE - 26],
             [STAGE_SIZE - 26, STAGE_SIZE - 26],
           ].forEach(([gx, gy]) => {
+            ctx.fillStyle = theme.corner;
             ctx.fillRect(gx, gy, 26, 26);
+            ctx.fillStyle = theme.cornerAccent;
+            ctx.beginPath();
+            ctx.arc(gx + 13, gy + 13, 6.5, 0, Math.PI * 2);
+            ctx.fill();
           });
 
           // Dashed highway center divider line
-          ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+          ctx.strokeStyle = theme.dash;
           ctx.lineWidth = 2.5;
           ctx.setLineDash([12, 12]);
           ctx.strokeRect(41, 41, STAGE_SIZE - 82, STAGE_SIZE - 82);
@@ -617,13 +765,16 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
 
           // 2. Inner Parking Lot Floor
           const lotPx = level.gridSize * CELL_SIZE;
-          ctx.fillStyle = '#334155';
+          ctx.fillStyle = theme.lot;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
           ctx.beginPath();
           ctx.roundRect(LOT_ORIGIN, LOT_ORIGIN, lotPx, lotPx, 10);
           ctx.fill();
+          ctx.stroke();
 
           // Parking stall grid lines
-          ctx.strokeStyle = 'rgba(226, 232, 240, 0.2)';
+          ctx.strokeStyle = theme.grid;
           ctx.lineWidth = 1.8;
           for (let i = 0; i <= level.gridSize; i++) {
             const pos = LOT_ORIGIN + i * CELL_SIZE;
@@ -649,7 +800,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
               ctx.lineTo(x2, y2);
               ctx.stroke();
 
-              ctx.strokeStyle = '#facc15';
+              ctx.strokeStyle = chapter === 3 ? '#38bdf8' : '#facc15';
               ctx.lineWidth = 6;
               ctx.setLineDash([9, 9]);
               ctx.beginPath();
@@ -658,10 +809,10 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
               ctx.stroke();
               ctx.setLineDash([]);
             } else {
-              // Subtle green EXIT arrow painted on pavement!
+              // Subtle glowing EXIT arrow painted on pavement!
               const mx = (x1 + x2) * 0.5;
               const my = (y1 + y2) * 0.5;
-              ctx.fillStyle = 'rgba(52, 211, 153, 0.65)';
+              ctx.fillStyle = theme.exit;
               ctx.font = '900 13px sans-serif';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
@@ -709,20 +860,21 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             if (anim.activeSlide && anim.activeSlide.car.id === c.id) continue;
             let rx = LOT_ORIGIN + c.col * CELL_SIZE;
             let ry = LOT_ORIGIN + c.row * CELL_SIZE;
+            const isRecoiling = Boolean(anim.recoil && anim.recoil.carId === c.id);
             if (anim.recoil && anim.recoil.carId === c.id) {
               const wave = Math.sin(anim.recoil.t * Math.PI);
               rx += anim.recoil.dx * wave;
               ry += anim.recoil.dy * wave;
             }
             const isHinted = hintMove?.carId === c.id;
-            drawVehicle(ctx, c, rx, ry, 0, isHinted, isHinted ? hintMove!.dir : null, nowSec);
+            drawVehicle(ctx, c, rx, ry, 0, isHinted, isHinted ? hintMove!.dir : null, nowSec, isRecoiling, chapter);
           }
 
           if (anim.activeSlide) {
             const s = anim.activeSlide;
             const r = s.fromR + (s.toR - s.fromR) * Math.min(1, s.progress);
             const c = s.fromC + (s.toC - s.fromC) * Math.min(1, s.progress);
-            drawVehicle(ctx, s.car, LOT_ORIGIN + c * CELL_SIZE, LOT_ORIGIN + r * CELL_SIZE, 0, false, null, nowSec);
+            drawVehicle(ctx, s.car, LOT_ORIGIN + c * CELL_SIZE, LOT_ORIGIN + r * CELL_SIZE, 0, false, null, nowSec, false, chapter);
           }
 
           // Highway zoom-out cars!
@@ -741,7 +893,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
               rx += (ex.dir === -1 ? 1 : -1) * p * 340;
               rot = Math.PI / 2;
             }
-            drawVehicle(ctx, ex.car, rx, ry, rot, false, null, nowSec);
+            drawVehicle(ctx, ex.car, rx, ry, rot, false, null, nowSec, false, chapter);
           }
 
           // 6. Draw Smartphone Stickman Pedestrians!
@@ -766,23 +918,32 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             drawPedestrian(ctx, px, py, dir, isAngry, nowSec);
           }
 
-          // 7. Draw Speech / Collision Bubbles
+          // 7. Draw Comic Speech / Collision Bubbles
           for (const b of anim.bubbles) {
             ctx.save();
-            ctx.globalAlpha = Math.min(1, b.life * 2);
+            const pop = 1 + Math.min(0.18, Math.max(0, (b.life - 0.65) * 0.6));
+            ctx.translate(b.x, b.y);
+            ctx.scale(pop, pop);
+            ctx.globalAlpha = Math.min(1, b.life * 2.1);
             ctx.font = '900 13px "Noto Sans TC", sans-serif';
-            const tw = ctx.measureText(b.text).width + 18;
+            const tw = ctx.measureText(b.text).width + 20;
+            // Outer comic ink shadow
             ctx.fillStyle = '#0f172a';
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.roundRect(b.x - tw / 2, b.y - 14, tw, 26, 999);
+            ctx.roundRect(-tw / 2 + 2, -12, tw, 27, 999);
+            ctx.fill();
+            // Main pill
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.roundRect(-tw / 2, -14, tw, 27, 999);
             ctx.fill();
             ctx.stroke();
             ctx.fillStyle = '#fef08a';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(b.text, b.x, b.y - 1);
+            ctx.fillText(b.text, 0, -0.5);
             ctx.restore();
           }
 

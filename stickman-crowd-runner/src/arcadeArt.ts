@@ -1,0 +1,828 @@
+// =============================================================================
+// Stickman Arcade Unified Art System (Cel-Shaded Cartoon + Neon Glow)
+// Shared character renderer, 3-chapter atmospheric backdrops, zero-emoji vector
+// props, and manga-style comic impact VFX across the Stickman Arcade series!
+// =============================================================================
+
+export type ArcadeChapter = 1 | 2 | 3;
+export type StickmanMood = 'calm' | 'fierce' | 'panic' | 'cool' | 'dizzy';
+
+export interface BrandStickmanOpts {
+  x: number; // foot center X
+  y: number; // foot bottom Y
+  scale?: number;
+  facing?: 1 | -1;
+  role: 'hero' | 'hostage' | 'goblin' | 'enemy' | 'boss';
+  limbColor?: string;
+  mood?: StickmanMood;
+  timeSec?: number;
+  stride?: number; // 0 = idle, >0 = running speed
+  weaponTier?: number; // 0..4 (for hero evolving blade)
+  slashing?: number; // 0..1 swing timer
+  headbandColor?: string;
+  squashY?: number; // 1 = normal, <1 = squashed, >1 = stretched
+}
+
+export const INK = '#0f172a';
+
+/** Draw 3-Chapter Scenic Atmospheric Sky + Distant Silhouette + Ambient Particles */
+export function drawChapterBackdrop(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  chapter: ArcadeChapter,
+  timeSec: number,
+  horizonY = h * 0.72,
+  showDraftDots = false
+): void {
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  if (chapter === 1) {
+    sky.addColorStop(0, '#071a2f');
+    sky.addColorStop(0.55, '#11334d');
+    sky.addColorStop(1, '#1a2f42');
+  } else if (chapter === 2) {
+    sky.addColorStop(0, '#1e0e26');
+    sky.addColorStop(0.52, '#4c1d2e');
+    sky.addColorStop(1, '#2b1922');
+  } else {
+    sky.addColorStop(0, '#13061a');
+    sky.addColorStop(0.55, '#350a22');
+    sky.addColorStop(1, '#1c0b16');
+  }
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // Celestial Moon / Sun Halo
+  const moonX = w * 0.86;
+  const moonY = Math.min(72, horizonY * 0.45);
+  const haloCol =
+    chapter === 1
+      ? 'rgba(186, 230, 253, 0.16)'
+      : chapter === 2
+        ? 'rgba(251, 146, 60, 0.22)'
+        : 'rgba(244, 63, 94, 0.24)';
+  const moonCol = chapter === 1 ? '#fef9c3' : chapter === 2 ? '#fed7aa' : '#fda4af';
+  ctx.fillStyle = haloCol;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 44, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = moonCol;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 20, 0, Math.PI * 2);
+  ctx.fill();
+  if (chapter === 1) {
+    ctx.fillStyle = '#0c233a';
+    ctx.beginPath();
+    ctx.arc(moonX + 7, moonY - 4, 16, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Twinkling Stars / Embers
+  for (let i = 0; i < 24; i++) {
+    const sx = (i * 97 + 29) % w;
+    if (chapter === 3 || (chapter === 2 && i % 2 === 0)) {
+      // Rising glowing volcanic embers!
+      const rise = ((timeSec * (22 + (i % 4) * 9) + i * 37) % Math.max(120, horizonY));
+      const sy = horizonY - rise;
+      const alpha = Math.sin((rise / Math.max(120, horizonY)) * Math.PI) * 0.7;
+      ctx.fillStyle = chapter === 3 ? `rgba(251, 113, 133, ${alpha})` : `rgba(251, 191, 36, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(sx + Math.sin(timeSec * 2 + i) * 6, sy, 1.5 + (i % 2), 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const sy = (i * 53 + 15) % Math.max(80, horizonY * 0.78);
+      const alpha = 0.22 + 0.45 * Math.abs(Math.sin(timeSec * 2.1 + i));
+      ctx.fillStyle = `rgba(241, 245, 249, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, (i % 2) + 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Drifting Soft Atmospheric Clouds
+  ctx.fillStyle =
+    chapter === 1
+      ? 'rgba(125, 211, 252, 0.06)'
+      : chapter === 2
+        ? 'rgba(251, 146, 60, 0.07)'
+        : 'rgba(225, 29, 72, 0.07)';
+  for (let c = 0; c < 4; c++) {
+    const cx = ((c * 230 + timeSec * (8 + c * 2.5)) % (w + 180)) - 90;
+    const cy = 48 + c * 28;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 62 + c * 10, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 28, cy - 6, 38, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Distant Mountain / Citadel Silhouette Layer
+  ctx.fillStyle = chapter === 1 ? '#0c2235' : chapter === 2 ? '#2c1220' : '#1b0714';
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  ctx.lineTo(0, horizonY - 12);
+  const peaks =
+    chapter === 1
+      ? [
+          [0.14, -36],
+          [0.3, -18],
+          [0.48, -48],
+          [0.68, -22],
+          [0.86, -42],
+          [1.0, -14],
+        ]
+      : chapter === 2
+        ? [
+            [0.12, -46],
+            [0.24, -46],
+            [0.32, -16],
+            [0.52, -52],
+            [0.64, -52],
+            [0.74, -20],
+            [0.9, -40],
+            [1.0, -16],
+          ]
+        : [
+            [0.1, -54],
+            [0.2, -24],
+            [0.35, -62],
+            [0.44, -30],
+            [0.6, -68],
+            [0.72, -26],
+            [0.88, -56],
+            [1.0, -20],
+          ];
+  for (const [px, py] of peaks) {
+    ctx.lineTo(w * px, horizonY + py);
+  }
+  ctx.lineTo(w, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Optional Subtle Drafting Dots (for Draw-to-Save clarity without looking sterile)
+  if (showDraftDots) {
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.09)';
+    for (let gx = 28; gx < w; gx += 38) {
+      for (let gy = 28; gy < h; gy += 38) {
+        ctx.fillRect(gx, gy, 2, 2);
+      }
+    }
+  }
+}
+
+/** Unified Brand Cel-Shaded Stickman with Flowing Golden Headband Tails & 5 Expressions */
+export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickmanOpts): void {
+  const {
+    x,
+    y,
+    scale = 1,
+    facing = 1,
+    role,
+    mood = 'calm',
+    timeSec = 0,
+    stride = 0,
+    weaponTier = 0,
+    slashing = 0,
+    squashY = 1,
+  } = o;
+
+  const isHero = role === 'hero';
+  const isHostage = role === 'hostage';
+  const isBoss = role === 'boss';
+  const isGoblin = role === 'goblin';
+
+  const coreColor =
+    o.limbColor ??
+    (isHero
+      ? '#38bdf8'
+      : isHostage
+        ? '#f472b6'
+        : isBoss
+          ? '#ef4444'
+          : isGoblin
+            ? '#4ade80'
+            : '#f87171');
+  const hbColor = o.headbandColor ?? (isHero ? '#fbbf24' : null);
+
+  ctx.save();
+  ctx.translate(x, y);
+  const sx = (1 / Math.sqrt(Math.max(0.6, squashY))) * scale * facing;
+  const sy = squashY * scale;
+
+  // Ground Shadow
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, (isBoss ? 16 : 11) * scale, 3.6 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const bounce =
+    mood === 'cool'
+      ? -Math.abs(Math.sin(timeSec * 8)) * 6
+      : stride > 0
+        ? -Math.abs(Math.sin(timeSec * 15 * stride)) * 3.5
+        : Math.sin(timeSec * 4.5) * 1.2;
+
+  ctx.scale(sx, sy);
+  ctx.translate(0, bounce);
+
+  // Hero high-tier radiant aura
+  if (isHero && weaponTier >= 2) {
+    const auraCol =
+      weaponTier >= 4
+        ? 'rgba(232, 121, 249, 0.28)'
+        : weaponTier === 3
+          ? 'rgba(250, 204, 21, 0.25)'
+          : 'rgba(56, 189, 248, 0.2)';
+    ctx.fillStyle = auraCol;
+    ctx.beginPath();
+    ctx.arc(0, -24, 18 + Math.sin(timeSec * 8) * 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const hipY = -14;
+  const neckY = -28;
+  const headY = -36;
+  const headR = isBoss ? 9.2 : 7.8;
+
+  const legSwing = stride > 0 ? Math.sin(timeSec * 15 * stride) * 7.5 : 0;
+  const armWave = mood === 'panic' || isHostage ? Math.sin(timeSec * 14) * 4.5 : 0;
+
+  // Double-pass Cel-Shaded Body (Dark Ink Outline + Vibrant Core)
+  for (const pass of [
+    { w: isBoss ? 7.2 : 5.6, col: INK },
+    { w: isBoss ? 4.2 : 3.0, col: coreColor },
+  ]) {
+    ctx.strokeStyle = pass.col;
+    ctx.lineWidth = pass.w;
+    ctx.beginPath();
+    // Bent Knees Legs
+    ctx.moveTo(0, hipY);
+    ctx.lineTo(-4 - legSwing * 0.5, -7);
+    ctx.lineTo(-6 - legSwing, 0);
+    ctx.moveTo(0, hipY);
+    ctx.lineTo(4 + legSwing * 0.5, -7);
+    ctx.lineTo(6 + legSwing, 0);
+    // Torso
+    ctx.moveTo(0, hipY);
+    ctx.lineTo(0, neckY);
+    // Expressive Arms
+    if (mood === 'cool') {
+      ctx.moveTo(0, neckY + 3);
+      ctx.lineTo(-9, neckY - 7);
+      ctx.moveTo(0, neckY + 3);
+      ctx.lineTo(9, neckY - 7);
+    } else if (mood === 'panic' || isHostage) {
+      ctx.moveTo(0, neckY + 3);
+      ctx.lineTo(-10, neckY - 5 + armWave);
+      ctx.moveTo(0, neckY + 3);
+      ctx.lineTo(10, neckY - 5 - armWave);
+    } else {
+      ctx.moveTo(0, neckY + 3);
+      ctx.lineTo(-8, neckY + 9 + legSwing * 0.4);
+      ctx.moveTo(0, neckY + 3);
+      ctx.lineTo(10, neckY + 2 - legSwing * 0.4);
+    }
+    ctx.stroke();
+  }
+
+  // Flowing Headband Tails behind head!
+  if (hbColor) {
+    const wave = Math.sin(timeSec * (stride > 0 ? 18 : 7)) * 3;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4.6;
+    ctx.beginPath();
+    ctx.moveTo(-6, headY - 2);
+    ctx.quadraticCurveTo(-13, headY - 4 + wave, -17, headY + wave * 1.2);
+    ctx.stroke();
+    ctx.strokeStyle = hbColor;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+  }
+
+  // Evolving Hero Sword or Boss Axe!
+  if (isHero && weaponTier >= 1) {
+    ctx.save();
+    ctx.translate(10, neckY + 2);
+    const rot = slashing > 0 ? -1.4 + (1 - slashing) * 2.5 : -0.35 + Math.sin(timeSec * 5) * 0.08;
+    ctx.rotate(rot);
+    const bladeLen = weaponTier >= 4 ? 25 : weaponTier === 3 ? 21 : weaponTier === 2 ? 17 : 14;
+    const bladeFill =
+      weaponTier >= 4 ? '#f0abfc' : weaponTier === 3 ? '#fef08a' : weaponTier === 2 ? '#7dd3fc' : '#e2e8f0';
+    ctx.fillStyle = bladeFill;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-2.4, 0);
+    ctx.lineTo(-2.4, -bladeLen);
+    ctx.lineTo(0, -bladeLen - 5);
+    ctx.lineTo(2.4, -bladeLen);
+    ctx.lineTo(2.4, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-5, 0);
+    ctx.lineTo(5, 0);
+    ctx.stroke();
+    ctx.restore();
+  } else if (isBoss || role === 'enemy' || isGoblin) {
+    ctx.save();
+    ctx.translate(10, neckY + 2);
+    ctx.rotate(-0.4 + Math.sin(timeSec * 5.5) * 0.12);
+    ctx.fillStyle = isBoss ? '#991b1b' : '#78350f';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-2.2, isBoss ? -20 : -14, 4.4, isBoss ? 22 : 16, 2);
+    ctx.fill();
+    ctx.stroke();
+    if (isBoss) {
+      // Twin-bladed demon axe head!
+      ctx.fillStyle = '#fca5a5';
+      ctx.beginPath();
+      ctx.moveTo(2, -19);
+      ctx.quadraticCurveTo(11, -15, 2, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Head (Cel-shaded white or demon crimson tint)
+  ctx.fillStyle = mood === 'dizzy' ? '#fecdd3' : isBoss ? '#fee2e2' : '#ffffff';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.arc(0, headY, headR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Headband across forehead
+  if (hbColor) {
+    ctx.strokeStyle = hbColor;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, headY, headR - 1.2, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+  }
+
+  // Role Headgear (Boss Horns + Crown / Goblin Pointed Ears / Hostage Ribbon Bow)
+  if (isBoss) {
+    ctx.fillStyle = '#dc2626';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sgn * 6, headY - 6);
+      ctx.lineTo(sgn * 12, headY - 16);
+      ctx.lineTo(sgn * 2.5, headY - 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Golden spiked crown
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(-5, headY - 8);
+    ctx.lineTo(-6, headY - 14);
+    ctx.lineTo(-2, headY - 11);
+    ctx.lineTo(0, headY - 16);
+    ctx.lineTo(2, headY - 11);
+    ctx.lineTo(6, headY - 14);
+    ctx.lineTo(5, headY - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (isGoblin) {
+    ctx.fillStyle = '#4ade80';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sgn * 7, headY - 1);
+      ctx.lineTo(sgn * 13, headY - 5);
+      ctx.lineTo(sgn * 7, headY + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (isHostage) {
+    ctx.fillStyle = '#f43f5e';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(-4.5, headY - 8, 3.2, 0, Math.PI * 2);
+    ctx.arc(1, headY - 8, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Facial Expressions
+  ctx.fillStyle = INK;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.6;
+  if (mood === 'dizzy') {
+    for (const ex of [-2.8, 2.8]) {
+      ctx.beginPath();
+      ctx.moveTo(ex - 1.7, headY - 2);
+      ctx.lineTo(ex + 1.7, headY + 1.4);
+      ctx.moveTo(ex + 1.7, headY - 2);
+      ctx.lineTo(ex - 1.7, headY + 1.4);
+      ctx.stroke();
+    }
+    // Red swollen bump + orbiting stars
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath();
+    ctx.arc(5, headY - 7, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    for (let k = 0; k < 3; k++) {
+      const a = timeSec * 5 + (k * Math.PI * 2) / 3;
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 12, headY - 13 + Math.sin(a) * 3, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (mood === 'cool') {
+    ctx.fillStyle = INK;
+    ctx.fillRect(-6, headY - 2.6, 5, 3.2);
+    ctx.fillRect(1, headY - 2.6, 5, 3.2);
+    ctx.beginPath();
+    ctx.moveTo(-1, headY - 1);
+    ctx.lineTo(1, headY - 1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, headY + 2.2, 2.6, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  } else if (mood === 'panic') {
+    ctx.beginPath();
+    ctx.arc(-2.6, headY - 0.8, 1.5, 0, Math.PI * 2);
+    ctx.arc(2.6, headY - 0.8, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, headY + 3, 2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(9.5, headY - 4 + ((timeSec * 16) % 6), 2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (mood === 'fierce' || isBoss || isGoblin || role === 'enemy') {
+    ctx.fillStyle = isBoss ? '#dc2626' : INK;
+    ctx.beginPath();
+    ctx.arc(-2.5, headY, 1.4, 0, Math.PI * 2);
+    ctx.arc(2.8, headY, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.beginPath();
+    ctx.moveTo(-5, headY - 3.2);
+    ctx.lineTo(-1, headY - 1.5);
+    ctx.moveTo(5, headY - 3.2);
+    ctx.lineTo(1, headY - 1.5);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(-2.4, headY - 0.5, 1.35, 0, Math.PI * 2);
+    ctx.arc(2.8, headY - 0.5, 1.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0.3, headY + 2.2, 2.2, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+// =============================================================================
+// Zero-Emoji Custom Cel-Shaded Vector Prop Renderers
+// =============================================================================
+
+/** Gleaming Broadsword (add) or Radiant Golden Greatsword (mul) */
+export function drawVectorSword(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  isMul: boolean,
+  timeSec: number
+): void {
+  ctx.save();
+  ctx.translate(x, y + Math.sin(timeSec * 4.2) * 2.5);
+  ctx.scale(scale, scale);
+
+  // Radiant glow behind sword
+  ctx.fillStyle = isMul ? 'rgba(250, 204, 21, 0.22)' : 'rgba(52, 211, 153, 0.18)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 18 + Math.sin(timeSec * 6) * 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.rotate(isMul ? 0.55 : -0.55);
+  // Blade
+  ctx.fillStyle = isMul ? '#fef08a' : '#a7f3d0';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-4, 6);
+  ctx.lineTo(-4.5, -13);
+  ctx.lineTo(0, -21);
+  ctx.lineTo(4.5, -13);
+  ctx.lineTo(4, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Metallic center ridge
+  ctx.fillStyle = isMul ? '#f59e0b' : '#10b981';
+  ctx.beginPath();
+  ctx.moveTo(0, -19);
+  ctx.lineTo(3.5, -12);
+  ctx.lineTo(3, 5);
+  ctx.lineTo(0, 5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Crossguard & Pommel
+  ctx.fillStyle = isMul ? '#f59e0b' : '#fbbf24';
+  ctx.beginPath();
+  ctx.roundRect(-10, 4, 20, 4.5, 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#78350f';
+  ctx.beginPath();
+  ctx.roundRect(-2.5, 8.5, 5, 7, 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = isMul ? '#ef4444' : '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(0, 16, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/** Cel-Shaded Cyan Rune Kite Shield */
+export function drawVectorShield(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  timeSec: number
+): void {
+  ctx.save();
+  ctx.translate(x, y + Math.sin(timeSec * 4) * 2.5);
+  ctx.scale(scale, scale);
+
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 18, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#0ea5e9';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -16);
+  ctx.lineTo(13, -11);
+  ctx.quadraticCurveTo(13, 6, 0, 16);
+  ctx.quadraticCurveTo(-13, 6, -13, -11);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cel-shaded bright left half + inner gold trim
+  ctx.fillStyle = '#7dd3fc';
+  ctx.beginPath();
+  ctx.moveTo(0, -14);
+  ctx.lineTo(-11, -10);
+  ctx.quadraticCurveTo(-11, 5, 0, 14);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.moveTo(0, -7);
+  ctx.lineTo(4.5, 0);
+  ctx.lineTo(0, 7);
+  ctx.lineTo(-4.5, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/** Dark-Violet Toxic Curse Skull Sigil */
+export function drawVectorCurse(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  timeSec: number
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  // Pulsing cursed rune ring
+  ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 15 + Math.sin(timeSec * 6) * 2, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Skull dome
+  ctx.fillStyle = '#e9d5ff';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.3;
+  ctx.beginPath();
+  ctx.arc(0, -2, 11, Math.PI * 0.85, Math.PI * 2.15);
+  ctx.lineTo(7, 10);
+  ctx.lineTo(-7, 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing purple sockets
+  ctx.fillStyle = '#581c87';
+  ctx.beginPath();
+  ctx.ellipse(-4, -2, 3.2, 3.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(4, -2, 3.2, 3.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#c084fc';
+  ctx.beginPath();
+  ctx.arc(-4, -2, 1.3, 0, Math.PI * 2);
+  ctx.arc(4, -2, 1.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Teeth slits
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-3, 6);
+  ctx.lineTo(-3, 10);
+  ctx.moveTo(0, 6);
+  ctx.lineTo(0, 10);
+  ctx.moveTo(3, 6);
+  ctx.lineTo(3, 10);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/** Red-Painted Explosive Powder Keg with Iron Hoops & Sizzling Spark Fuse */
+export function drawVectorBarrel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  timeSec: number
+): void {
+  ctx.save();
+  ctx.translate(x, y + 2);
+  ctx.scale(scale, scale);
+
+  // Keg body
+  ctx.fillStyle = '#dc2626';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.3;
+  ctx.beginPath();
+  ctx.roundRect(-12, -13, 24, 25, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  // Specular highlight stripe
+  ctx.fillStyle = 'rgba(254, 202, 202, 0.35)';
+  ctx.fillRect(-8, -11, 5, 21);
+
+  // Iron hoops
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(-12, -7, 24, 3.8);
+  ctx.fillRect(-12, 4, 24, 3.8);
+  ctx.strokeRect(-12, -7, 24, 3.8);
+  ctx.strokeRect(-12, 4, 24, 3.8);
+
+  // Fuse & live spark
+  ctx.strokeStyle = '#fef3c7';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -13);
+  ctx.quadraticCurveTo(5, -20, 10, -18);
+  ctx.stroke();
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(10, -18, 3.5 + Math.sin(timeSec * 28) * 1.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/** Flowing Golden Conquered Pennant Flag */
+export function drawVectorFlag(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  timeSec: number
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  const wave = Math.sin(timeSec * 6) * 2.5;
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-7, 10);
+  ctx.lineTo(-7, -12);
+  ctx.stroke();
+
+  ctx.fillStyle = '#facc15';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-6, -11);
+  ctx.quadraticCurveTo(4, -12 + wave, 13, -6 - wave);
+  ctx.quadraticCurveTo(4, -2 + wave, -6, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Rotating Metallic Wind Turbine Fan (replaces emoji in Draw-to-Save!) */
+export function drawVectorTurbine(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  dir: 1 | -1,
+  timeSec: number
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  // Outer housing
+  ctx.fillStyle = '#0c4a6e';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Spinning fan blades
+  ctx.save();
+  ctx.rotate(timeSec * 14 * dir);
+  ctx.fillStyle = '#38bdf8';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(Math.PI * 0.5);
+    ctx.beginPath();
+    ctx.ellipse(r * 0.44, 0, r * 0.36, r * 0.18, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Center cap
+  ctx.fillStyle = '#fef08a';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Manga-Style Tilted Comic Impact Text Callout */
+export function drawComicCallout(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  text: string,
+  fill: string,
+  size = 18,
+  alpha = 1
+): void {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.translate(x, y);
+  ctx.rotate(-0.08);
+  ctx.font = `900 ${size}px "Segoe UI", "Noto Sans TC", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = Math.max(3.5, size * 0.24);
+  ctx.strokeText(text, 0, 0);
+  ctx.fillStyle = fill;
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
+}

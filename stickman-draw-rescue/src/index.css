@@ -25,3 +25,15 @@ canvas {
   touch-action: none;
   user-select: none;
 }
+
+/* Unified Stickman Arcade tactile UI */
+button:not(:disabled) {
+  transition: translate 90ms ease, filter 140ms ease, box-shadow 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+button:not(:disabled):active {
+  translate: 0 1.5px;
+}
+button:focus-visible {
+  outline: 2px solid rgba(251, 191, 36, 0.85);
+  outline-offset: 2px;
+}

@@ -25,6 +25,13 @@ import {
   measureStrokeLength,
 } from './drawEngine';
 import { DRAW_LEVELS } from './drawLevels';
+import {
+  drawChapterBackdrop,
+  drawBrandStickman,
+  drawVectorTurbine,
+  drawComicCallout,
+  type ArcadeChapter,
+} from './arcadeArt';
 import { sound } from './audio';
 
 export interface DrawGameProps {
@@ -58,6 +65,16 @@ interface SparkFx {
   r: number;
 }
 
+interface RippleFx {
+  x: number;
+  y: number;
+  color: string;
+  maxR: number;
+  life: number;
+  maxLife: number;
+  label?: string;
+}
+
 export const DrawGame: React.FC<DrawGameProps> = ({
   levelIndex,
   customLevel,
@@ -84,6 +101,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
   const drawingActiveRef = useRef(false);
   const pointerPosRef = useRef<Vec2 | null>(null);
   const sparksRef = useRef<SparkFx[]>([]);
+  const ripplesRef = useRef<RippleFx[]>([]);
   const shakeRef = useRef(0);
   const startWallMsRef = useRef(performance.now());
   const lastSecondTickRef = useRef<number>(5);
@@ -99,6 +117,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
     draftPtsRef.current = [];
     drawingActiveRef.current = false;
     sparksRef.current = [];
+    ripplesRef.current = [];
     shakeRef.current = 0;
     startWallMsRef.current = performance.now();
     lastSecondTickRef.current = Math.ceil(lvl.surviveSec ?? 5);
@@ -242,6 +261,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
     if (added) {
       setInkUsed(curLen);
       sound.playDrawTick(curLen / level.maxInk);
+      if (Math.random() < 0.45) spawnSparks(last.x, last.y, '#6ee7b7', 2);
     }
   };
 
@@ -265,151 +285,36 @@ export const DrawGame: React.FC<DrawGameProps> = ({
       hurtKind: string | undefined,
       t: number
     ) => {
-      ctx.save();
-      ctx.translate(x, y);
-      const limbColor = isHostage ? '#f472b6' : '#38bdf8';
-      const panic = curPhase === 'running' ? Math.sin(t * 18) * 3.5 : 0;
-      const cheer = curPhase === 'won' ? -Math.abs(Math.sin(t * 8)) * 5 : 0;
-      ctx.translate(0, cheer);
+      const mood = stung
+        ? 'dizzy'
+        : curPhase === 'won'
+          ? 'cool'
+          : curPhase === 'running'
+            ? 'panic'
+            : 'calm';
 
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      // Body & Limbs (Dark outline + Bright core)
-      for (const pass of [
-        { w: 5.5, col: '#0f172a' },
-        { w: 3.0, col: limbColor },
-      ]) {
-        ctx.strokeStyle = pass.col;
-        ctx.lineWidth = pass.w;
-        ctx.beginPath();
-        // Torso
-        ctx.moveTo(0, -2);
-        ctx.lineTo(0, 8);
-        // Legs
-        ctx.moveTo(0, 8);
-        ctx.lineTo(-6, 15);
-        ctx.moveTo(0, 8);
-        ctx.lineTo(6, 15);
-        // Arms
-        if (curPhase === 'won') {
-          ctx.moveTo(0, 1);
-          ctx.lineTo(-10, -8);
-          ctx.moveTo(0, 1);
-          ctx.lineTo(10, -8);
-        } else {
-          ctx.moveTo(0, 1);
-          ctx.lineTo(-9, -3 + panic);
-          ctx.moveTo(0, 1);
-          ctx.lineTo(9, -3 - panic);
-        }
-        ctx.stroke();
-      }
-
-      // Head (swollen pink bump when stung!)
-      const headR = stung ? 10.5 : 8.5;
-      ctx.fillStyle = stung ? '#fecdd3' : '#ffffff';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.arc(0, -8, headR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Swollen bee-sting lump!
-      if (stung && hurtKind === 'bee') {
-        ctx.fillStyle = '#fb7185';
-        ctx.beginPath();
-        ctx.arc(7, -14, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      // Headband or Pink Bow
-      if (isHostage) {
-        ctx.fillStyle = '#ec4899';
-        ctx.beginPath();
-        ctx.arc(-4.5, -16, 3.3, 0, Math.PI * 2);
-        ctx.arc(1, -16, 3.3, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 2.8;
-        ctx.beginPath();
-        ctx.arc(0, -8, headR - 1, Math.PI * 1.12, Math.PI * 1.88);
-        ctx.stroke();
-      }
-
-      // Facial Expression
-      ctx.strokeStyle = '#0f172a';
-      ctx.fillStyle = '#0f172a';
-      ctx.lineWidth = 1.8;
-      if (stung) {
-        // X_X eyes
-        ctx.beginPath();
-        ctx.moveTo(-4.5, -10);
-        ctx.lineTo(-1.5, -7);
-        ctx.moveTo(-1.5, -10);
-        ctx.lineTo(-4.5, -7);
-        ctx.moveTo(1.5, -10);
-        ctx.lineTo(4.5, -7);
-        ctx.moveTo(4.5, -10);
-        ctx.lineTo(1.5, -7);
-        ctx.stroke();
-        // Dizzy stars orbiting head!
-        for (let k = 0; k < 3; k++) {
-          const sa = t * 5 + (k * Math.PI * 2) / 3;
-          ctx.fillStyle = '#fde047';
-          ctx.beginPath();
-          ctx.arc(Math.cos(sa) * 14, -21 + Math.sin(sa) * 3.5, 2.3, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else if (curPhase === 'won') {
-        // Cool Sunglasses!
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(-6.5, -11, 5.5, 3.6);
-        ctx.fillRect(1, -11, 5.5, 3.6);
-        ctx.beginPath();
-        ctx.moveTo(-1, -9.2);
-        ctx.lineTo(1, -9.2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, -5.5, 3, 0.15 * Math.PI, 0.85 * Math.PI);
-        ctx.stroke();
-      } else if (curPhase === 'running') {
-        // Wide nervous eyes + sweat drop!
-        ctx.beginPath();
-        ctx.arc(-3, -8.5, 1.5, 0, Math.PI * 2);
-        ctx.arc(3, -8.5, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(0, -4.2, 2.2, 0, Math.PI * 2);
-        ctx.stroke();
-        // Sweat drop
-        ctx.fillStyle = '#38bdf8';
-        ctx.beginPath();
-        ctx.arc(10, -12 + ((t * 18) % 6), 2.1, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.beginPath();
-        ctx.arc(-2.8, -8.5, 1.4, 0, Math.PI * 2);
-        ctx.arc(2.8, -8.5, 1.4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(0, -5.5, 2.4, 0.15 * Math.PI, 0.85 * Math.PI);
-        ctx.stroke();
-      }
+      drawBrandStickman(ctx, {
+        x,
+        y: y + r,
+        scale: 0.94,
+        facing: 1,
+        role: isHostage ? 'hostage' : 'hero',
+        mood,
+        timeSec: t,
+      });
 
       // Subtle safe-zone halo during drawing phase
       if (curPhase === 'drawing') {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-        ctx.lineWidth = 1;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = 1.2;
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
-        ctx.arc(0, 0, r + INK_RADIUS + 4, 0, Math.PI * 2);
+        ctx.arc(x, y, r + INK_RADIUS + 4, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
       }
-      ctx.restore();
+      void hurtKind;
     };
 
     const drawInkPolyline = (ctx: CanvasRenderingContext2D, pts: Vec2[], isSettled: boolean) => {
@@ -469,15 +374,26 @@ export const DrawGame: React.FC<DrawGameProps> = ({
         for (const ev of world.events) {
           if (ev.type === 'bee_bonk') {
             sound.playBeeBonk();
-            if (ev.x !== undefined && ev.y !== undefined) spawnSparks(ev.x, ev.y, '#fde047', 2);
+            if (ev.x !== undefined && ev.y !== undefined) {
+              spawnSparks(ev.x, ev.y, '#fde047', 2);
+              if (ripplesRef.current.length < 8) {
+                ripplesRef.current.push({ x: ev.x, y: ev.y, color: '#6ee7b7', maxR: 22, life: 0, maxLife: 0.28 });
+              }
+            }
           } else if (ev.type === 'boulder_hit') {
             sound.playBoulderHit();
             shakeRef.current = Math.max(shakeRef.current, 6);
-            if (ev.x !== undefined && ev.y !== undefined) spawnSparks(ev.x, ev.y, '#cbd5e1', 6);
+            if (ev.x !== undefined && ev.y !== undefined) {
+              spawnSparks(ev.x, ev.y, '#cbd5e1', 6);
+              ripplesRef.current.push({ x: ev.x, y: ev.y, color: '#fef08a', maxR: 38, life: 0, maxLife: 0.4, label: 'BONK!' });
+            }
           } else if (ev.type === 'explosion') {
             sound.playExplosion();
             shakeRef.current = 14;
-            if (ev.x !== undefined && ev.y !== undefined) spawnSparks(ev.x, ev.y, '#fb923c', 18);
+            if (ev.x !== undefined && ev.y !== undefined) {
+              spawnSparks(ev.x, ev.y, '#fb923c', 18);
+              ripplesRef.current.push({ x: ev.x, y: ev.y, color: '#fb923c', maxR: 64, life: 0, maxLife: 0.55, label: 'BOOM!!' });
+            }
           }
         }
 
@@ -517,6 +433,8 @@ export const DrawGame: React.FC<DrawGameProps> = ({
         sp.vy += 260 * dt;
       }
       sparksRef.current = sparksRef.current.filter((sp) => sp.life < sp.maxLife);
+      for (const rp of ripplesRef.current) rp.life += dt;
+      ripplesRef.current = ripplesRef.current.filter((rp) => rp.life < rp.maxLife);
 
       // Render Canvas
       const canvas = canvasRef.current;
@@ -538,29 +456,10 @@ export const DrawGame: React.FC<DrawGameProps> = ({
             );
           }
 
-          // 1. Scenic Blueprint Sky Background
-          const sky = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-          sky.addColorStop(0, '#071b24');
-          sky.addColorStop(0.55, '#0d2631');
-          sky.addColorStop(1, '#10212b');
-          ctx.fillStyle = sky;
-          ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-          // Subtle Drafting Grid
-          ctx.strokeStyle = 'rgba(148, 163, 184, 0.065)';
-          ctx.lineWidth = 1;
-          for (let gx = 0; gx <= WORLD_W; gx += 38) {
-            ctx.beginPath();
-            ctx.moveTo(gx, 0);
-            ctx.lineTo(gx, WORLD_H);
-            ctx.stroke();
-          }
-          for (let gy = 0; gy <= WORLD_H; gy += 38) {
-            ctx.beginPath();
-            ctx.moveTo(0, gy);
-            ctx.lineTo(WORLD_W, gy);
-            ctx.stroke();
-          }
+          // 1. Unified 3-Chapter Scenic Atmospheric Backdrop + Subtle Drafting Dots
+          const chapter: ArcadeChapter =
+            level.chapter ?? (((Math.floor(((level.id - 1) % 30) / 10) % 3) + 1) as ArcadeChapter);
+          drawChapterBackdrop(ctx, WORLD_W, WORLD_H, chapter, nowSec, WORLD_H * 0.8, true);
 
           // 2. Wind Fan Zones
           for (const fan of level.fans ?? []) {
@@ -588,21 +487,10 @@ export const DrawGame: React.FC<DrawGameProps> = ({
               ctx.stroke();
             }
 
-            // Fan emitter badge
-            const ex = dirX > 0 ? fan.x + 16 : fan.x + fan.w - 16;
+            // Rotating Metallic Wind Turbine (Zero Emoji!)
+            const ex = dirX > 0 ? fan.x + 18 : fan.x + fan.w - 18;
             const ey = fan.y + fan.h * 0.5;
-            ctx.fillStyle = '#0c4a6e';
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(ex, ey, 14, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#e0f2fe';
-            ctx.font = 'bold 14px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(dirX > 0 ? '💨' : '🌬️', ex, ey);
+            drawVectorTurbine(ctx, ex, ey, 15, dirX, nowSec);
             ctx.restore();
           }
 
@@ -647,38 +535,65 @@ export const DrawGame: React.FC<DrawGameProps> = ({
 
             if (b.kind === 'ice') {
               const ig = ctx.createLinearGradient(0, -hh, 0, hh);
-              ig.addColorStop(0, '#bae6fd');
+              ig.addColorStop(0, '#e0f2fe');
+              ig.addColorStop(0.5, '#38bdf8');
               ig.addColorStop(1, '#0284c7');
               ctx.fillStyle = ig;
-              ctx.strokeStyle = '#e0f2fe';
-              ctx.lineWidth = 2.5;
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 2.8;
               ctx.beginPath();
               ctx.roundRect(-hw, -hh, b.w, b.h, 6);
               ctx.fill();
               ctx.stroke();
+              // Crystalline frost shine diagonal
+              ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+              ctx.lineWidth = 2.4;
+              for (let sx = -hw + 24; sx < hw - 16; sx += 44) {
+                ctx.beginPath();
+                ctx.moveTo(sx, -hh + 3);
+                ctx.lineTo(sx - 10, hh - 3);
+                ctx.stroke();
+              }
             } else if (b.kind === 'wood') {
-              ctx.fillStyle = '#92400e';
-              ctx.strokeStyle = '#451a03';
-              ctx.lineWidth = 2.5;
+              ctx.fillStyle = '#b45309';
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 2.8;
               ctx.beginPath();
               ctx.roundRect(-hw, -hh, b.w, b.h, 5);
               ctx.fill();
               ctx.stroke();
+              ctx.fillStyle = '#fef08a';
+              ctx.beginPath();
+              ctx.arc(-hw + 7, 0, 2.2, 0, Math.PI * 2);
+              ctx.arc(hw - 7, 0, 2.2, 0, Math.PI * 2);
+              ctx.fill();
             } else {
-              // Stone block + grassy cap if flat
+              // Cel-shaded stone block + mortar seams + lush emerald grass cap
               ctx.fillStyle = '#1e293b';
-              ctx.strokeStyle = '#475569';
-              ctx.lineWidth = 2.5;
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 3;
               ctx.beginPath();
               ctx.roundRect(-hw, -hh, b.w, b.h, 7);
               ctx.fill();
               ctx.stroke();
 
+              // Subtle chiseled brick mortar grooves
+              ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+              ctx.lineWidth = 1.5;
+              for (let by = -hh + 26; by < hh - 8; by += 24) {
+                ctx.beginPath();
+                ctx.moveTo(-hw + 4, by);
+                ctx.lineTo(hw - 4, by);
+                ctx.stroke();
+              }
+
               if (!b.angle && b.h >= 40) {
                 ctx.fillStyle = '#10b981';
                 ctx.beginPath();
-                ctx.roundRect(-hw + 1, -hh + 1, b.w - 2, 10, [6, 6, 2, 2]);
+                ctx.roundRect(-hw + 2, -hh + 2, b.w - 4, 11, [5, 5, 2, 2]);
                 ctx.fill();
+                ctx.fillStyle = '#6ee7b7';
+                ctx.fillRect(-hw + 6, -hh + 3, b.w - 12, 3);
               }
             }
             ctx.restore();
@@ -933,7 +848,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
             ctx.restore();
           }
 
-          // 14. Sparks FX
+          // 14. Sparks & Impact Ripples + Manga Callouts FX
           for (const sp of sparksRef.current) {
             const a = 1 - sp.life / sp.maxLife;
             ctx.fillStyle = sp.color;
@@ -943,6 +858,22 @@ export const DrawGame: React.FC<DrawGameProps> = ({
             ctx.fill();
           }
           ctx.globalAlpha = 1;
+
+          for (const rp of ripplesRef.current) {
+            const p = rp.life / rp.maxLife;
+            const a = Math.max(0, 1 - p);
+            ctx.save();
+            ctx.globalAlpha = a;
+            ctx.strokeStyle = rp.color;
+            ctx.lineWidth = Math.max(1.2, (1 - p) * 4);
+            ctx.beginPath();
+            ctx.arc(rp.x, rp.y, 6 + rp.maxR * p, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+            if (rp.label) {
+              drawComicCallout(ctx, rp.x, rp.y - 16 - p * 22, rp.label, rp.color, 17, a);
+            }
+          }
 
           // 15. Big Dramatic Countdown Pill on Canvas while Running!
           if (world.phase === 'running') {

@@ -202,6 +202,23 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
     ctx.restore();
   }
 
+  // Flowing Signature Golden Headband Tails behind Hero head (Unified Series Emblem!)
+  if (!isGoblin && !isHostage && !isBurnt) {
+    const tailWave = Math.sin(time * (pose === 'walk' ? 16 : 7)) * 3;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 4.6;
+    ctx.beginPath();
+    ctx.moveTo(-7, headY - 2);
+    ctx.quadraticCurveTo(-15, headY - 4 + tailWave, -20, headY + tailWave * 1.2);
+    ctx.stroke();
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Head
   const actualHeadY = pose === 'bonked' ? -39 : headY;
   ctx.fillStyle = isBurnt ? '#3f3f46' : '#ffffff';
@@ -211,6 +228,15 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
   ctx.arc(0, actualHeadY, headR, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+
+  // Signature Golden Headband across Hero forehead!
+  if (!isGoblin && !isHostage && !isBurnt) {
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, actualHeadY, headR - 1.3, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+  }
 
   // Goblin horns
   if (isGoblin) {
@@ -299,12 +325,22 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
     ctx.arc(-12, actualHeadY - 8 + ((time * 24) % 8), 2.3, 0, Math.PI * 2);
     ctx.fill();
   } else if (pose === 'cheer') {
-    // Happy ^ ^ eyes
-    [-3.5, 3.5].forEach((ex) => {
+    if (!isGoblin && !isHostage) {
+      // Cool Victory Sunglasses (Series Signature!)
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-6.5, actualHeadY - 3.5, 5.5, 3.6);
+      ctx.fillRect(1, actualHeadY - 3.5, 5.5, 3.6);
       ctx.beginPath();
-      ctx.arc(ex, actualHeadY - 1, 2.3, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.moveTo(-1, actualHeadY - 1.8);
+      ctx.lineTo(1, actualHeadY - 1.8);
       ctx.stroke();
-    });
+    } else {
+      [-3.5, 3.5].forEach((ex) => {
+        ctx.beginPath();
+        ctx.arc(ex, actualHeadY - 1, 2.3, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.stroke();
+      });
+    }
     ctx.beginPath();
     ctx.arc(0, actualHeadY + 2, 3.8, 0, Math.PI);
     ctx.stroke();
