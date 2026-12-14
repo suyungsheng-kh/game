@@ -526,7 +526,7 @@ export const PinGame: React.FC<PinGameProps> = ({
           if (b.kind === 'acid' || b.kind === 'lava') {
             for (let z = 0; z < sim.neutralZones.length; z++) {
               const nz = sim.neutralZones[z];
-              if (Math.hypot(b.x - nz.x, b.y - nz.y) < 76) {
+              if (Math.hypot(b.x - nz.x, b.y - nz.y) < 98) {
                 b.alive = false;
                 break;
               }

@@ -589,8 +589,8 @@ export const PIN_LEVELS: PinLevelDef[] = [
       { id: 'p_right', hx: 314, hy: 350, tx: 314, ty: 522, color: 'gold' },
     ],
     clusters: [
-      { kind: 'acid', x: 240, y: 138, cols: 6, rows: 4, spacing: 17 },
-      { kind: 'lava', x: 240, y: 478, cols: 5, rows: 3, spacing: 17 },
+      { kind: 'acid', x: 240, y: 138, cols: 5, rows: 4, spacing: 16 },
+      { kind: 'lava', x: 240, y: 478, cols: 4, rows: 3, spacing: 16 },
     ],
     items: [],
   },
