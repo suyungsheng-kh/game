@@ -27,7 +27,19 @@ export interface BrandStickmanOpts {
 
 export const INK = '#0f172a';
 
-/** Draw 3-Chapter Scenic Atmospheric Sky + Distant Silhouette + Ambient Particles */
+// Cached Nano Banana High-Res Hand-Painted Stage Backdrop (./art/stage-bg.jpg)
+let cachedStageBg: HTMLImageElement | null = null;
+function getStageBgImage(): HTMLImageElement | null {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
+  if (!cachedStageBg) {
+    const img = new Image();
+    img.src = './art/stage-bg.jpg';
+    cachedStageBg = img;
+  }
+  return cachedStageBg.complete && cachedStageBg.naturalWidth > 0 ? cachedStageBg : null;
+}
+
+/** Draw 3-Chapter Scenic Atmospheric Sky + Nano Banana Hand-Painted Art + Ambient Particles */
 export function drawChapterBackdrop(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -53,6 +65,37 @@ export function drawChapterBackdrop(
   }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
+
+  // Layer Nano Banana 2.5D Hand-Painted Illustration with chapter-tinted atmospheric glaze!
+  const bgImg = getStageBgImage();
+  if (bgImg) {
+    const scale = Math.max(w / bgImg.naturalWidth, h / bgImg.naturalHeight);
+    const dw = bgImg.naturalWidth * scale;
+    const dh = bgImg.naturalHeight * scale;
+    const dx = (w - dw) * 0.5;
+    const dy = (h - dh) * 0.5;
+    ctx.save();
+    ctx.globalAlpha = 0.88;
+    ctx.drawImage(bgImg, dx, dy, dw, dh);
+    // Chapter atmospheric color glaze & edge vignette to keep foreground stickmen 100% crisp
+    const glaze = ctx.createLinearGradient(0, 0, 0, h);
+    if (chapter === 1) {
+      glaze.addColorStop(0, 'rgba(7, 26, 47, 0.28)');
+      glaze.addColorStop(0.65, 'rgba(15, 23, 42, 0.36)');
+      glaze.addColorStop(1, 'rgba(2, 6, 23, 0.58)');
+    } else if (chapter === 2) {
+      glaze.addColorStop(0, 'rgba(67, 20, 38, 0.42)');
+      glaze.addColorStop(0.65, 'rgba(43, 18, 28, 0.44)');
+      glaze.addColorStop(1, 'rgba(15, 10, 20, 0.62)');
+    } else {
+      glaze.addColorStop(0, 'rgba(30, 8, 42, 0.48)');
+      glaze.addColorStop(0.65, 'rgba(62, 10, 34, 0.46)');
+      glaze.addColorStop(1, 'rgba(12, 4, 18, 0.68)');
+    }
+    ctx.fillStyle = glaze;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
 
   // Celestial Moon / Sun Halo
   const moonX = w * 0.86;

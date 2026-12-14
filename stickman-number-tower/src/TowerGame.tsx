@@ -1032,6 +1032,29 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                     : enemyRole === 'knight'
                       ? '#94a3b8'
                       : '#4ade80';
+
+                // Chapter 3 Finale Demon Boss Blazing Aura & Orbiting Runes!
+                if (isBoss && chapter === 3) {
+                  const bp = 1 + Math.sin(nowSec * 8) * 0.12;
+                  ctx.save();
+                  const bg = ctx.createRadialGradient(enemyX, floorY - 22, 4, enemyX, floorY - 22, 32 * bp);
+                  bg.addColorStop(0, 'rgba(244, 63, 94, 0.48)');
+                  bg.addColorStop(0.6, 'rgba(168, 85, 247, 0.24)');
+                  bg.addColorStop(1, 'rgba(168, 85, 247, 0)');
+                  ctx.fillStyle = bg;
+                  ctx.beginPath();
+                  ctx.arc(enemyX, floorY - 22, 32 * bp, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.fillStyle = '#facc15';
+                  for (let k = 0; k < 3; k++) {
+                    const ang = nowSec * 3.5 + (k * Math.PI * 2) / 3;
+                    ctx.beginPath();
+                    ctx.arc(enemyX + Math.cos(ang) * 24, floorY - 22 + Math.sin(ang) * 14, 2.4, 0, Math.PI * 2);
+                    ctx.fill();
+                  }
+                  ctx.restore();
+                }
+
                 drawMiniStickman(ctx, enemyX, floorY, {
                   color: enemyColor,
                   scale: isBoss ? (compact ? 0.9 : 1.05) : compact ? 0.78 : 0.9,
@@ -1220,6 +1243,39 @@ export const TowerGame: React.FC<TowerGameProps> = ({
           }
 
           // 4. Draw Flying Defeated Enemies
+          // Stage 1 Zero-Text Animated Tap Pulse on First Winnable Room!
+          if (level.id === 1 && statusRef.current === 'playing' && Object.keys(st.cleared).length === 0) {
+            const firstWin = layout.boxes.find((b) => {
+              const rm = level.towers[b.tIdx].rooms[b.rIdx];
+              if (st.cleared[rm.id]) return false;
+              if (getRoomBlockReason(level, st, b.tIdx, b.rIdx) !== null) return false;
+              return rm.kind === 'add' || ((rm.kind === 'enemy' || rm.kind === 'boss') && st.power > st.roomValues[rm.id]);
+            });
+            if (firstWin) {
+              const prog = (nowSec * 1.05) % 1;
+              const cx = firstWin.x + firstWin.w * 0.5;
+              const cy = firstWin.y + firstWin.h * 0.55;
+              ctx.save();
+              ctx.strokeStyle = `rgba(250, 204, 21, ${(1 - prog).toFixed(2)})`;
+              ctx.lineWidth = 3.2;
+              ctx.beginPath();
+              ctx.arc(cx, cy, 12 + prog * 28, 0, Math.PI * 2);
+              ctx.stroke();
+              const bounceY = Math.sin(nowSec * 9) * 5;
+              ctx.fillStyle = '#ffffff';
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.arc(cx, cy + bounceY, 9.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = '#facc15';
+              ctx.beginPath();
+              ctx.arc(cx, cy + bounceY, 4.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
           for (const fe of rt.flyingEnemies) {
             ctx.save();
             ctx.translate(fe.x, fe.y);

@@ -63,12 +63,113 @@
         gap: 1.35rem;
         padding: 1.65rem 1.75rem;
         border-radius: 1.5rem;
-        background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(9, 13, 28, 0.94));
-        border: 1.5px solid rgba(251, 191, 36, 0.32);
+        background:
+          linear-gradient(125deg, rgba(6, 10, 24, 0.86) 0%, rgba(15, 23, 42, 0.72) 50%, rgba(9, 13, 28, 0.9) 100%),
+          url('./art/hub-hero.jpg') center/cover no-repeat;
+        border: 1.5px solid rgba(251, 191, 36, 0.42);
         box-shadow:
-          0 20px 50px rgba(2, 6, 23, 0.75),
-          inset 0 1px 0 rgba(255, 255, 255, 0.08);
+          0 20px 55px rgba(2, 6, 23, 0.85),
+          inset 0 1px 0 rgba(255, 255, 255, 0.14);
         overflow: hidden;
+      }
+      /* ================= DRESSING ROOM & UNIFIED GACHA STUDIO ================= */
+      .studio-panel {
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+        gap: 1rem;
+      }
+      .studio-card {
+        padding: 1.05rem 1.2rem;
+        border-radius: 1.2rem;
+        background: linear-gradient(150deg, rgba(15, 23, 42, 0.9), rgba(9, 14, 30, 0.95));
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .dressing-body {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+      .dressing-stage {
+        width: 112px;
+        height: 118px;
+        flex-shrink: 0;
+        border-radius: 1rem;
+        background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.22), rgba(2, 6, 23, 0.92));
+        border: 1.5px solid rgba(251, 191, 36, 0.45);
+        box-shadow: inset 0 0 22px rgba(251, 191, 36, 0.15);
+      }
+      .skin-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.45rem;
+        flex: 1;
+      }
+      .skin-chip {
+        padding: 0.45rem 0.4rem;
+        border-radius: 0.75rem;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        background: rgba(15, 23, 42, 0.85);
+        color: #cbd5e1;
+        font-size: 0.72rem;
+        font-weight: 800;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.12rem;
+        transition: all 0.15s ease;
+      }
+      .skin-chip:hover {
+        border-color: rgba(251, 191, 36, 0.65);
+        transform: translateY(-1px);
+      }
+      .skin-chip.equipped {
+        border-color: #fde047;
+        background: rgba(251, 191, 36, 0.2);
+        color: #fef08a;
+        box-shadow: 0 0 14px rgba(251, 191, 36, 0.3);
+      }
+      .skin-chip.owned {
+        border-color: rgba(56, 189, 248, 0.45);
+      }
+      .nameplate-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.65rem 0.95rem;
+        border-radius: 0.9rem;
+        border: 2px solid #facc15;
+        background: linear-gradient(95deg, rgba(120, 53, 15, 0.65), rgba(30, 41, 59, 0.92));
+        box-shadow: 0 6px 20px rgba(251, 191, 36, 0.16);
+      }
+      .studio-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+      }
+      .studio-btn {
+        padding: 0.5rem 0.85rem;
+        border-radius: 0.75rem;
+        border: 1px solid rgba(251, 191, 36, 0.55);
+        background: linear-gradient(90deg, #f59e0b, #d946ef);
+        color: #020617;
+        font-size: 0.78rem;
+        font-weight: 900;
+        cursor: pointer;
+        transition: transform 0.12s ease, filter 0.12s ease;
+      }
+      .studio-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+      .studio-btn.subtle {
+        background: rgba(30, 41, 59, 0.9);
+        color: #cbd5e1;
+        border-color: rgba(148, 163, 184, 0.3);
+      }
+      @media (max-width: 900px) {
+        .studio-panel { grid-template-columns: 1fr; }
       }
       .hero-panel::before {
         content: "";
@@ -841,6 +942,41 @@
         </div>
       </section>
 
+      <!-- CROSS-GAME STICKMAN DRESSING ROOM + UNIFIED GACHA & STEAM SAVE BACKUP -->
+      <section class="studio-panel" aria-label="火柴人跨作更衣室與統合名片扭蛋">
+        <div class="studio-card">
+          <div class="shelf-head">
+            <span>👕 火柴人更衣室（6 款遊戲即時同步換裝）</span>
+            <span class="rank-chip" id="hubTotalCoinsChip">💰 總可用金幣：0</span>
+          </div>
+          <div class="dressing-body">
+            <canvas class="dressing-stage" id="dressingPreviewCanvas" width="112" height="118"></canvas>
+            <div class="skin-grid" id="hubSkinGrid"></div>
+          </div>
+          <div id="hubStudioToast" style="font-size:0.74rem;color:#fde047;font-weight:800;min-height:1.1rem;"></div>
+        </div>
+
+        <div class="studio-card">
+          <div class="shelf-head">
+            <span>🎰 跨作統合名片扭蛋（320 組合）& 💾 存檔同步</span>
+            <span class="rank-chip" id="hubGachaCountChip">圖鑑 1 / 320</span>
+          </div>
+          <div class="nameplate-banner" id="hubNameplateBanner">
+            <div>
+              <div style="font-size:0.68rem;color:#fde68a;font-weight:800;">PLAYER NAMEPLATE</div>
+              <div id="hubNameplateTitle" style="font-size:1.02rem;font-weight:900;color:#fff;">見習街機火柴人</div>
+            </div>
+            <span id="hubNameplateBadge" style="font-size:1.45rem;">🏆</span>
+          </div>
+          <div class="studio-actions">
+            <button class="studio-btn" id="hubGachaPullBtn">🎰 抽一次名片扭蛋（60 💰）</button>
+            <button class="studio-btn subtle" id="exportSaveBtn" title="匯出全 6 作存檔與造型為單一 JSON 檔">💾 匯出存檔</button>
+            <button class="studio-btn subtle" id="importSaveBtn" title="匯入先前備份的 JSON 存檔">📂 匯入存檔</button>
+            <input type="file" id="importSaveInput" accept=".json" style="display:none" />
+          </div>
+        </div>
+      </section>
+
       <!-- FILTER & ROULETTE TOOLBAR -->
       <section class="toolbar">
         <div class="filters">
@@ -1299,6 +1435,345 @@
             window.location.hostname === '127.0.0.1';
           dailyLink.setAttribute('href', isLocal ? mission.href + 'dist/index.html' : mission.href);
         }
+
+        // =====================================================================
+        // 1.5 Cross-Game Dressing Room, Unified 320 Gacha & Single-File Save Backup
+        // =====================================================================
+        const HUB_SKINS = [
+          { id: 'classic', name: '黃金武士', emoji: '🥋', price: 0, limb: '#38bdf8', band: '#fbbf24' },
+          { id: 'cyber', name: '賽博霓虹', emoji: '🕶️', price: 220, limb: '#22d3ee', band: '#e879f9', visor: true },
+          { id: 'inferno', name: '炎魔披風', emoji: '🔥', price: 320, limb: '#fb923c', band: '#ef4444', cape: true },
+          { id: 'ninja', name: '暗影忍者', emoji: '🥷', price: 380, limb: '#a78bfa', band: '#f43f5e', scarf: true },
+          { id: 'rainbow', name: '彩虹神筆', emoji: '🌈', price: 480, limb: '#34d399', band: '#f472b6', rainbow: true },
+          { id: 'emperor', name: '黃金帝王', emoji: '👑', price: 680, limb: '#facc15', band: '#fef08a', crown: true, cape: true },
+        ];
+        const COIN_KEYS = [
+          'stickman_pin_rescue_save_v1',
+          'stickman_parking_jam_save_v1',
+          'stickman_number_tower_save_v1',
+          'stickman_draw_rescue_save_v1',
+          'stickman_crowd_runner_save_v1',
+          'stickman_barrage_save_v1',
+        ];
+        const SHARED_WALLET_KEY = 'stickman_arcade_shared_wallet_v1';
+        const SKIN_KEY = 'stickman_arcade_skins_v1';
+        const HUB_GACHA_KEY = 'stickman_arcade_hub_gacha_v1';
+
+        function getTotalHubCoins() {
+          let sum = Math.max(0, Number(localStorage.getItem(SHARED_WALLET_KEY) || 0));
+          for (const k of COIN_KEYS) {
+            try {
+              const raw = localStorage.getItem(k);
+              if (raw) sum += Math.max(0, Number(JSON.parse(raw).coins || 0));
+            } catch (_) {}
+          }
+          return Math.round(sum);
+        }
+
+        function spendHubCoins(cost) {
+          if (getTotalHubCoins() < cost) return false;
+          let rem = cost;
+          const shared = Math.max(0, Number(localStorage.getItem(SHARED_WALLET_KEY) || 0));
+          if (shared > 0) {
+            const take = Math.min(shared, rem);
+            localStorage.setItem(SHARED_WALLET_KEY, String(shared - take));
+            rem -= take;
+          }
+          for (const k of COIN_KEYS) {
+            if (rem <= 0) break;
+            try {
+              const raw = localStorage.getItem(k);
+              if (!raw) continue;
+              const obj = JSON.parse(raw);
+              const c = Math.max(0, Number(obj.coins || 0));
+              if (c > 0) {
+                const take = Math.min(c, rem);
+                obj.coins = c - take;
+                localStorage.setItem(k, JSON.stringify(obj));
+                rem -= take;
+              }
+            } catch (_) {}
+          }
+          return true;
+        }
+
+        function loadHubSkins() {
+          try {
+            const raw = localStorage.getItem(SKIN_KEY);
+            if (raw) {
+              const p = JSON.parse(raw);
+              const unlocked = Array.isArray(p.unlocked) && p.unlocked.length ? p.unlocked : ['classic'];
+              if (!unlocked.includes('classic')) unlocked.unshift('classic');
+              return { unlocked, equipped: unlocked.includes(p.equipped) ? p.equipped : 'classic' };
+            }
+          } catch (_) {}
+          return { unlocked: ['classic'], equipped: 'classic' };
+        }
+
+        const toastEl = document.getElementById('hubStudioToast');
+        function setStudioToast(msg) {
+          if (toastEl) toastEl.textContent = msg;
+        }
+
+        function renderDressingRoom() {
+          const coinsChip = document.getElementById('hubTotalCoinsChip');
+          if (coinsChip) coinsChip.textContent = '💰 跨六作總金幣：' + getTotalHubCoins();
+          const st = loadHubSkins();
+          const grid = document.getElementById('hubSkinGrid');
+          if (!grid) return;
+          grid.innerHTML = HUB_SKINS.map((sk) => {
+            const owned = st.unlocked.includes(sk.id);
+            const eq = st.equipped === sk.id;
+            return (
+              '<button class="skin-chip' +
+              (eq ? ' equipped' : owned ? ' owned' : '') +
+              '" data-skin="' +
+              sk.id +
+              '">' +
+              '<span style="font-size:1.1rem">' +
+              sk.emoji +
+              '</span><span>' +
+              sk.name +
+              '</span><span style="font-size:0.65rem;color:' +
+              (eq ? '#fde047' : owned ? '#7dd3fc' : '#fbbf24') +
+              '">' +
+              (eq ? '裝備中' : owned ? '換裝' : sk.price + '💰') +
+              '</span></button>'
+            );
+          }).join('');
+          grid.querySelectorAll('.skin-chip').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-skin');
+              const sk = HUB_SKINS.find((x) => x.id === id);
+              if (!sk) return;
+              const cur = loadHubSkins();
+              if (cur.unlocked.includes(id)) {
+                cur.equipped = id;
+                localStorage.setItem(SKIN_KEY, JSON.stringify(cur));
+                setStudioToast('✨ 已換裝【' + sk.emoji + ' ' + sk.name + '】！進入任一款遊戲立刻生效！');
+                renderDressingRoom();
+              } else if (spendHubCoins(sk.price)) {
+                cur.unlocked.push(id);
+                cur.equipped = id;
+                localStorage.setItem(SKIN_KEY, JSON.stringify(cur));
+                setStudioToast('🎉 跨作金庫解鎖【' + sk.emoji + ' ' + sk.name + '】並立即裝備！');
+                renderDressingRoom();
+              } else {
+                setStudioToast('金幣不足！去任一款遊戲通關或開 30★～90★ 寶箱即可免費領！');
+              }
+            });
+          });
+        }
+        renderDressingRoom();
+
+        // Live 2.5D Volumetric Stickman Dressing Room Preview Canvas!
+        const prevCanvas = document.getElementById('dressingPreviewCanvas');
+        if (prevCanvas) {
+          const pctx = prevCanvas.getContext('2d');
+          function drawDressingPreview(ts) {
+            const t = ts / 1000;
+            const st = loadHubSkins();
+            const sk = HUB_SKINS.find((x) => x.id === st.equipped) || HUB_SKINS[0];
+            pctx.clearRect(0, 0, 112, 118);
+            const limb = sk.rainbow ? 'hsl(' + Math.floor((t * 120) % 360) + ',92%,64%)' : sk.limb;
+            const band = sk.rainbow ? 'hsl(' + Math.floor((t * 120 + 130) % 360) + ',95%,65%)' : sk.band;
+            const bob = Math.sin(t * 4.2) * 2.5;
+            // Neon pedestal glow
+            pctx.fillStyle = 'rgba(251,191,36,0.22)';
+            pctx.beginPath();
+            pctx.ellipse(56, 102, 34, 8, 0, 0, Math.PI * 2);
+            pctx.fill();
+            // Cape behind body
+            if (sk.cape) {
+              const cw = Math.sin(t * 7) * 5;
+              pctx.fillStyle = sk.id === 'emperor' ? '#facc15' : '#dc2626';
+              pctx.strokeStyle = '#0f172a';
+              pctx.lineWidth = 2.4;
+              pctx.beginPath();
+              pctx.moveTo(56, 52 + bob);
+              pctx.quadraticCurveTo(32, 72 + cw, 28, 96 + cw);
+              pctx.lineTo(48, 92);
+              pctx.closePath();
+              pctx.fill();
+              pctx.stroke();
+            }
+            // Body & limbs (2.5D outline + color + rim highlight)
+            pctx.lineCap = 'round';
+            const armW = Math.sin(t * 5) * 6;
+            for (const pass of [
+              { w: 7.5, c: '#0f172a' },
+              { w: 4.2, c: limb },
+            ]) {
+              pctx.strokeStyle = pass.c;
+              pctx.lineWidth = pass.w;
+              pctx.beginPath();
+              pctx.moveTo(56, 46 + bob);
+              pctx.lineTo(56, 74 + bob);
+              pctx.moveTo(56, 74 + bob);
+              pctx.lineTo(44, 98);
+              pctx.moveTo(56, 74 + bob);
+              pctx.lineTo(68, 98);
+              pctx.moveTo(56, 54 + bob);
+              pctx.lineTo(38, 46 + bob + armW);
+              pctx.moveTo(56, 54 + bob);
+              pctx.lineTo(74, 44 + bob - armW);
+              pctx.stroke();
+            }
+            // 3D radial sphere head
+            const hy = 33 + bob;
+            const hg = pctx.createRadialGradient(51, hy - 5, 1.5, 58, hy + 2, 15);
+            hg.addColorStop(0, '#ffffff');
+            hg.addColorStop(0.58, '#f1f5f9');
+            hg.addColorStop(1, '#cbd5e1');
+            pctx.fillStyle = hg;
+            pctx.strokeStyle = '#0f172a';
+            pctx.lineWidth = 3.2;
+            pctx.beginPath();
+            pctx.arc(56, hy, 12.5, 0, Math.PI * 2);
+            pctx.fill();
+            pctx.stroke();
+            // Specular highlight bean
+            pctx.fillStyle = 'rgba(255,255,255,0.9)';
+            pctx.beginPath();
+            pctx.ellipse(51.5, hy - 5, 3.6, 1.8, -0.55, 0, Math.PI * 2);
+            pctx.fill();
+            // Headband + trailing ribbons
+            pctx.strokeStyle = band;
+            pctx.lineWidth = 3.6;
+            pctx.beginPath();
+            pctx.arc(56, hy, 11.4, Math.PI * 1.12, Math.PI * 1.88);
+            pctx.stroke();
+            pctx.beginPath();
+            pctx.moveTo(44, hy - 3);
+            pctx.quadraticCurveTo(32, hy - 5 + Math.sin(t * 9) * 3, 24, hy + 1 + Math.sin(t * 9) * 4);
+            pctx.stroke();
+            if (sk.visor) {
+              pctx.fillStyle = '#22d3ee';
+              pctx.strokeStyle = '#0f172a';
+              pctx.lineWidth = 1.6;
+              pctx.beginPath();
+              pctx.roundRect(48, hy - 3, 16, 5.5, 2);
+              pctx.fill();
+              pctx.stroke();
+            } else {
+              pctx.fillStyle = '#0f172a';
+              pctx.beginPath();
+              pctx.arc(52, hy + 1, 1.8, 0, Math.PI * 2);
+              pctx.arc(60, hy + 1, 1.8, 0, Math.PI * 2);
+              pctx.fill();
+            }
+            if (sk.scarf) {
+              pctx.strokeStyle = '#f43f5e';
+              pctx.lineWidth = 4;
+              pctx.beginPath();
+              pctx.moveTo(47, hy + 13);
+              pctx.lineTo(65, hy + 13);
+              pctx.stroke();
+            }
+            if (sk.crown) {
+              pctx.fillStyle = '#facc15';
+              pctx.strokeStyle = '#0f172a';
+              pctx.lineWidth = 1.8;
+              pctx.beginPath();
+              pctx.moveTo(47, hy - 11);
+              pctx.lineTo(45, hy - 22);
+              pctx.lineTo(52, hy - 16);
+              pctx.lineTo(56, hy - 24);
+              pctx.lineTo(60, hy - 16);
+              pctx.lineTo(67, hy - 22);
+              pctx.lineTo(65, hy - 11);
+              pctx.closePath();
+              pctx.fill();
+              pctx.stroke();
+            }
+            requestAnimationFrame(drawDressingPreview);
+          }
+          requestAnimationFrame(drawDressingPreview);
+        }
+
+        // Unified 320-Combo Hub Nameplate Gacha!
+        const G_TITLES = ['見習火柴人', '假廣告終結者', '拔針魔術師', '秋名山車神', '破萬弒神王', '達文西神筆', '千軍萬馬皇', '傳說街機霸主'];
+        const G_BORDERS = ['#facc15', '#38bdf8', '#f43f5e', '#34d399', '#c084fc', '#fb923c', '#22d3ee', '#fde047'];
+        const G_BADGES = ['🏆', '👑', '⚡', '🔥', '🌟'];
+        function loadHubGacha() {
+          try {
+            const raw = localStorage.getItem(HUB_GACHA_KEY);
+            if (raw) return JSON.parse(raw);
+          } catch (_) {}
+          return { owned: ['0-0-0'], active: '0-0-0' };
+        }
+        function renderHubGacha() {
+          const g = loadHubGacha();
+          const [ti, bi, ei] = (g.active || '0-0-0').split('-').map(Number);
+          const tEl = document.getElementById('hubNameplateTitle');
+          const bEl = document.getElementById('hubNameplateBadge');
+          const banEl = document.getElementById('hubNameplateBanner');
+          const cntEl = document.getElementById('hubGachaCountChip');
+          if (tEl) tEl.textContent = G_TITLES[ti] || G_TITLES[0];
+          if (bEl) bEl.textContent = G_BADGES[ei] || '🏆';
+          if (banEl) banEl.style.borderColor = G_BORDERS[bi] || '#facc15';
+          if (cntEl) cntEl.textContent = '圖鑑 ' + (g.owned?.length || 1) + ' / 320';
+        }
+        renderHubGacha();
+
+        document.getElementById('hubGachaPullBtn')?.addEventListener('click', () => {
+          if (!spendHubCoins(60)) {
+            setStudioToast('金幣不足 60！去任一款遊戲過關累積金幣即可抽獎！');
+            return;
+          }
+          const g = loadHubGacha();
+          const ti = Math.floor(Math.random() * G_TITLES.length);
+          const bi = Math.floor(Math.random() * G_BORDERS.length);
+          const ei = Math.floor(Math.random() * G_BADGES.length);
+          const key = ti + '-' + bi + '-' + ei;
+          const isNew = !g.owned.includes(key);
+          if (isNew) g.owned.push(key);
+          g.active = key;
+          localStorage.setItem(HUB_GACHA_KEY, JSON.stringify(g));
+          setStudioToast((isNew ? '🌟 新名片解鎖！' : '✨ 抽中經典名片：') + '【' + G_BADGES[ei] + ' ' + G_TITLES[ti] + '】');
+          renderDressingRoom();
+          renderHubGacha();
+        });
+
+        // Steam-Ready Single-File JSON Save Export / Import!
+        document.getElementById('exportSaveBtn')?.addEventListener('click', () => {
+          const dump = {};
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith('stickman_')) dump[k] = localStorage.getItem(k);
+          }
+          const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'stickman-arcade-save.json';
+          a.click();
+          URL.revokeObjectURL(a.href);
+          setStudioToast('💾 已匯出全系列 6 作統一存檔（stickman-arcade-save.json）！');
+        });
+        const impInput = document.getElementById('importSaveInput');
+        document.getElementById('importSaveBtn')?.addEventListener('click', () => impInput?.click());
+        impInput?.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const data = JSON.parse(String(reader.result || '{}'));
+              let n = 0;
+              for (const [k, v] of Object.entries(data)) {
+                if (k.startsWith('stickman_') && typeof v === 'string') {
+                  localStorage.setItem(k, v);
+                  n++;
+                }
+              }
+              setStudioToast('📂 成功匯入 ' + n + ' 筆跨作存檔！即將重新整理同步進度…');
+              setTimeout(() => window.location.reload(), 900);
+            } catch (_) {
+              setStudioToast('❌ 存檔格式錯誤，請確認是本遊戲匯出的 .json 檔案。');
+            }
+          };
+          reader.readAsText(file);
+        });
       })();
 
       // =========================================================================

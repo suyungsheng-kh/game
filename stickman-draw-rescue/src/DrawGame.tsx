@@ -551,6 +551,22 @@ export const DrawGame: React.FC<DrawGameProps> = ({
             level.chapter ?? (((Math.floor(((level.id - 1) % 30) / 10) % 3) + 1) as ArcadeChapter);
           drawChapterBackdrop(ctx, WORLD_W, WORLD_H, chapter, nowSec, WORLD_H * 0.8, true);
 
+          // Chapter 3 Finale Feature: Distant Thundercloud Storm Lightning Flicker!
+          if (chapter === 3 && Math.sin(nowSec * 1.9) > 0.96) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.14)';
+            ctx.fillRect(0, 0, WORLD_W, WORLD_H * 0.55);
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(WORLD_W * 0.78, 0);
+            ctx.lineTo(WORLD_W * 0.74, 58);
+            ctx.lineTo(WORLD_W * 0.79, 86);
+            ctx.lineTo(WORLD_W * 0.72, 148);
+            ctx.stroke();
+            ctx.restore();
+          }
+
           // 2. Wind Fan Zones
           for (const fan of level.fans ?? []) {
             ctx.save();
@@ -898,6 +914,41 @@ export const DrawGame: React.FC<DrawGameProps> = ({
           // 12. Drawn Ink Shield (Draft or Rigid-Body Simulated)
           if (world.phase === 'drawing') {
             drawInkPolyline(ctx, draftPtsRef.current, false, nowSec);
+            // Stage 1 Zero-Text Interactive Tracing Pencil Hand (traces dome arc until player draws!)
+            if (level.id === 1 && draftPtsRef.current.length === 0 && level.hintStroke && level.hintStroke.length >= 2) {
+              const hs = level.hintStroke;
+              const prog = (nowSec * 0.45) % 1;
+              const fIdx = prog * (hs.length - 1);
+              const idx0 = Math.floor(fIdx);
+              const idx1 = Math.min(hs.length - 1, idx0 + 1);
+              const frac = fIdx - idx0;
+              const gx = hs[idx0][0] + (hs[idx1][0] - hs[idx0][0]) * frac;
+              const gy = hs[idx0][1] + (hs[idx1][1] - hs[idx0][1]) * frac;
+              ctx.save();
+              ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+              ctx.lineWidth = 4;
+              ctx.lineCap = 'round';
+              ctx.setLineDash([7, 7]);
+              ctx.beginPath();
+              ctx.moveTo(hs[0][0], hs[0][1]);
+              for (let k = 1; k <= idx0; k++) ctx.lineTo(hs[k][0], hs[k][1]);
+              ctx.lineTo(gx, gy);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              // Glowing pencil/finger tip cursor
+              ctx.fillStyle = '#ffffff';
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.arc(gx, gy, 9.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = '#34d399';
+              ctx.beginPath();
+              ctx.arc(gx, gy, 4.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
           } else if (world.stroke) {
             drawInkPolyline(ctx, world.stroke.worldPts, true, nowSec);
           }

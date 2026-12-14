@@ -12,6 +12,17 @@ import {
 import { sound } from './audio';
 import { getActiveSkinColors, haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
 
+// Cached Nano Banana Top-Down Neon Twilight City Frame
+let parkingStageBgImg: HTMLImageElement | null = null;
+function getParkingStageBg(): HTMLImageElement | null {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
+  if (!parkingStageBgImg) {
+    parkingStageBgImg = new Image();
+    parkingStageBgImg.src = './art/stage-bg.jpg';
+  }
+  return parkingStageBgImg.complete && parkingStageBgImg.naturalWidth > 0 ? parkingStageBgImg : null;
+}
+
 const STAGE_SIZE = 520;
 const LOT_ORIGIN = 83;
 const CELL_SIZE = 59; // 6 * 59 = 354 -> 83..437
@@ -587,6 +598,21 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+
+        // Chapter 3 Finale Feature: VIP Emergency Red-Blue Siren Lightbar!
+        if (chapter === 3) {
+          const redPhase = Math.floor(nowSec * 9) % 2 === 0;
+          ctx.save();
+          ctx.fillStyle = redPhase ? 'rgba(239, 68, 68, 0.42)' : 'rgba(56, 189, 248, 0.42)';
+          ctx.beginPath();
+          ctx.arc(redPhase ? -6 : 6, -h * 0.34, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(-9, -h * 0.37, 8, 4.5);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(1, -h * 0.37, 8, 4.5);
+          ctx.restore();
+        }
       }
 
       // Key-Lock Tactical Rule Overlay (Key Emblem / Steel Chains & Padlock)
@@ -1043,9 +1069,27 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
                   exit: 'rgba(34, 211, 238, 0.92)',
                 };
 
-          // 1. Outer Ring Highway Asphalt
+          // 1. Outer Ring Highway Asphalt + Nano Banana Neon City District Backdrop!
           ctx.fillStyle = theme.asphalt;
           ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
+
+          const parkBg = getParkingStageBg();
+          if (parkBg) {
+            const sc = Math.max(STAGE_SIZE / parkBg.naturalWidth, STAGE_SIZE / parkBg.naturalHeight);
+            const dw = parkBg.naturalWidth * sc;
+            const dh = parkBg.naturalHeight * sc;
+            ctx.save();
+            ctx.globalAlpha = 0.72;
+            ctx.drawImage(parkBg, (STAGE_SIZE - dw) * 0.5, (STAGE_SIZE - dh) * 0.5, dw, dh);
+            ctx.fillStyle =
+              chapter === 3
+                ? 'rgba(8, 15, 34, 0.42)'
+                : chapter === 2
+                  ? 'rgba(42, 22, 26, 0.34)'
+                  : 'rgba(15, 23, 42, 0.28)';
+            ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
+            ctx.restore();
+          }
 
           // Corner landscaping / neon pads
           [
@@ -1338,6 +1382,41 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             ctx.fillStyle = anim.exitComboCount >= 4 ? '#fb7185' : '#facc15';
             ctx.fillRect(STAGE_SIZE - 126, 33, 96 * ratio, 4);
             ctx.restore();
+          }
+
+          // 7.6 Stage 1 Zero-Text Animated Gesture Hand on first unobstructed exit car!
+          if (level.id === 1 && statusRef.current === 'playing' && movesRef.current === 0 && !anim.activeSlide) {
+            for (const c of carsRef.current) {
+              const fwd = computeSlideMove(level.gridSize, level.curbs, level.cones, carsRef.current, c.id, 1);
+              const bwd = computeSlideMove(level.gridSize, level.curbs, level.cones, carsRef.current, c.id, -1);
+              const dir: -1 | 1 | null = fwd.exits ? 1 : bwd.exits ? -1 : null;
+              if (dir !== null) {
+                const prog = (nowSec * 0.95) % 1;
+                const cx = LOT_ORIGIN + (c.col + (c.axis === 'h' ? c.len * 0.5 : 0.5)) * CELL_SIZE;
+                const cy = LOT_ORIGIN + (c.row + (c.axis === 'v' ? c.len * 0.5 : 0.5)) * CELL_SIZE;
+                const gx = cx + (c.axis === 'h' ? dir * prog * 48 : 0);
+                const gy = cy + (c.axis === 'v' ? dir * prog * 48 : 0);
+                ctx.save();
+                ctx.strokeStyle = `rgba(52, 211, 153, ${(1 - prog).toFixed(2)})`;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 14 + prog * 24, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                ctx.arc(gx, gy, 10, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#34d399';
+                ctx.beginPath();
+                ctx.arc(gx, gy, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                break;
+              }
+            }
           }
 
           ctx.restore();

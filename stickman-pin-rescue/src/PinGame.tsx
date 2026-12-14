@@ -12,6 +12,17 @@ import {
 } from 'lucide-react';
 import { PIN_LEVELS, PIN_STAGE_W, PIN_STAGE_H, PinLevelDef } from './pinLevels';
 import { drawStickman, StickmanPose } from './stickmanDraw';
+
+// Cached Nano Banana Hand-Painted Volcanic Treasure Dungeon Backdrop
+let pinStageBgImg: HTMLImageElement | null = null;
+function getPinStageBg(): HTMLImageElement | null {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
+  if (!pinStageBgImg) {
+    pinStageBgImg = new Image();
+    pinStageBgImg.src = './art/stage-bg.jpg';
+  }
+  return pinStageBgImg.complete && pinStageBgImg.naturalWidth > 0 ? pinStageBgImg : null;
+}
 import { sound } from './audio';
 import { haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
 
@@ -1359,20 +1370,46 @@ export const PinGame: React.FC<PinGameProps> = ({
       const ch = level.chapter ?? (level.id <= 12 ? 1 : level.id <= 22 ? 2 : 3);
       const bgGrad = ctx.createLinearGradient(0, 0, 0, PIN_STAGE_H);
       if (ch === 1) {
-        bgGrad.addColorStop(0, '#fefce8');
-        bgGrad.addColorStop(1, '#e2e8f0');
+        bgGrad.addColorStop(0, '#111827');
+        bgGrad.addColorStop(1, '#1e293b');
       } else if (ch === 2) {
-        bgGrad.addColorStop(0, '#fff7ed');
-        bgGrad.addColorStop(1, '#fed7aa');
+        bgGrad.addColorStop(0, '#1f1210');
+        bgGrad.addColorStop(1, '#2c1814');
       } else {
-        bgGrad.addColorStop(0, '#fff1f2');
-        bgGrad.addColorStop(1, '#fecdd3');
+        bgGrad.addColorStop(0, '#1c0c16');
+        bgGrad.addColorStop(1, '#2d0f1d');
       }
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, PIN_STAGE_W, PIN_STAGE_H);
 
-      // Subtle atmospheric embers / dust motes per chapter
+      // Nano Banana 2.5D Hand-Painted Volcanic Cavern Backdrop!
+      const pinBg = getPinStageBg();
+      if (pinBg) {
+        const sc = Math.max(PIN_STAGE_W / pinBg.naturalWidth, PIN_STAGE_H / pinBg.naturalHeight);
+        const dw = pinBg.naturalWidth * sc;
+        const dh = pinBg.naturalHeight * sc;
+        ctx.save();
+        ctx.globalAlpha = 0.86;
+        ctx.drawImage(pinBg, (PIN_STAGE_W - dw) * 0.5, (PIN_STAGE_H - dh) * 0.5, dw, dh);
+        ctx.fillStyle =
+          ch === 3
+            ? 'rgba(38, 8, 22, 0.44)'
+            : ch === 2
+              ? 'rgba(34, 18, 12, 0.38)'
+              : 'rgba(15, 23, 42, 0.34)';
+        ctx.fillRect(0, 0, PIN_STAGE_W, PIN_STAGE_H);
+        ctx.restore();
+      }
+
+      // Subtle atmospheric embers / dust motes per chapter (+ Ch.3 Volcanic Finale Rim Glow!)
       const tSec = now / 1000;
+      if (ch === 3) {
+        const magmaGlow = ctx.createLinearGradient(0, PIN_STAGE_H - 95, 0, PIN_STAGE_H);
+        magmaGlow.addColorStop(0, 'rgba(244, 63, 94, 0)');
+        magmaGlow.addColorStop(1, `rgba(249, 115, 22, ${(0.22 + Math.sin(tSec * 4.5) * 0.08).toFixed(2)})`);
+        ctx.fillStyle = magmaGlow;
+        ctx.fillRect(0, PIN_STAGE_H - 95, PIN_STAGE_W, 95);
+      }
       for (let i = 0; i < 14; i++) {
         const mx = (i * 83 + 25) % PIN_STAGE_W;
         const my = PIN_STAGE_H - (((tSec * (18 + (i % 3) * 8) + i * 47) % PIN_STAGE_H));
@@ -1937,6 +1974,41 @@ export const PinGame: React.FC<PinGameProps> = ({
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(`🌋${rem}s`, curHx, curHy - 22);
+        }
+
+        // Stage 1 Zero-Text Interactive Gesture Hand on first drain pin!
+        if (
+          level.id === 1 &&
+          sim.status === 'playing' &&
+          p.id === 'p_drain' &&
+          !sim.pins.some((x) => x.pulled)
+        ) {
+          const len = Math.hypot(dx, dy) || 1;
+          const ux = dx / len;
+          const uy = dy / len;
+          const prog = (timeSec * 0.95) % 1;
+          const gx = curHx + ux * (6 + prog * 44);
+          const gy = curHy + uy * (6 + prog * 44);
+          ctx.save();
+          ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - prog).toFixed(2)})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(curHx, curHy, 14 + prog * 24, 0, Math.PI * 2);
+          ctx.stroke();
+          // Crisp cartoon pointing hand cursor (no text needed!)
+          ctx.translate(gx, gy);
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
 
         ctx.restore();

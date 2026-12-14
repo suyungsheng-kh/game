@@ -691,6 +691,19 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             if (world.bossHp > 0) {
               const bp = project(0, bossDz + 85);
               const bossPunch = world.phase === 'boss' ? Math.sin(nowSec * 22) * 8 : 0;
+              // Chapter 3 Finale Mega Boss Crimson Enrage Shockwave Aura!
+              if (chapter === 3 && (world.phase === 'boss' || world.bossHp < world.bossMaxHp * 0.6)) {
+                const ep = 1 + Math.sin(nowSec * 12) * 0.14;
+                ctx.save();
+                ctx.strokeStyle = 'rgba(244, 63, 94, 0.72)';
+                ctx.fillStyle = 'rgba(244, 63, 94, 0.18)';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.ellipse(bp.sx, bp.sy + 4, 68 * bp.scale * ep, 22 * bp.scale * ep, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+              }
               drawRunnerStickman(
                 ctx,
                 bp.sx + bossPunch * 0.4,
@@ -1031,6 +1044,30 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
           ctx.globalAlpha = 1;
 
           // 10. Top Canvas FEVER Gauge + Golden FEVER Frame Aura + Impact Flash!
+          // Stage 1 Zero-Text Interactive Swipe Hand toward first blue gate!
+          if (level.id === 1 && world.phase === 'running' && !readyRef.current && world.playerZ < 480) {
+            const swipeX = CANVAS_W * 0.5 - 42 + Math.sin(nowSec * 4.5) * 46;
+            const swipeY = PLAYER_Y + 34;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(CANVAS_W * 0.5 - 92, swipeY);
+            ctx.lineTo(CANVAS_W * 0.5 + 8, swipeY);
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(swipeX, swipeY, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(swipeX, swipeY, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
           const feverActive = feverTimerRef.current > 0;
           const feverPct = feverActive ? feverTimerRef.current / 3.6 : feverChargeRef.current / 100;
           ctx.save();

@@ -97,8 +97,37 @@ export const STICKMAN_SKINS: StickmanSkinDef[] = [
 
 const SKIN_STORAGE_KEY = 'stickman_arcade_skins_v1';
 const BGM_MUTE_KEY = 'stickman_arcade_bgm_muted_v1';
+const BGM_VOL_KEY = 'stickman_arcade_bgm_vol_v1';
+const SHARED_WALLET_KEY = 'stickman_arcade_shared_wallet_v1';
 const STREAK_KEY_PREFIX = 'stickman_arcade_streak_v1_';
 const CHEST_KEY_PREFIX = 'stickman_arcade_chests_v1_';
+
+// =============================================================================
+// Cross-Game Shared Arcade Coin Wallet (Aggregates & syncs across all 6 games!)
+// =============================================================================
+
+export function getSharedWalletCoins(): number {
+  try {
+    return Math.max(0, Number(localStorage.getItem(SHARED_WALLET_KEY) || 0));
+  } catch {
+    return 0;
+  }
+}
+
+export function addSharedWalletCoins(delta: number): number {
+  const next = Math.max(0, Math.round(getSharedWalletCoins() + delta));
+  try {
+    localStorage.setItem(SHARED_WALLET_KEY, String(next));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+/** Total spendable coins across this game's local balance + the shared cross-game vault */
+export function getCombinedCoins(localCoins: number): number {
+  return Math.max(0, localCoins) + getSharedWalletCoins();
+}
 
 export interface SkinSaveState {
   unlocked: SkinId[];
@@ -221,6 +250,8 @@ export function recordStreakWin(gameSlug: string): { info: StreakInfo; multiplie
   } catch {
     // ignore
   }
+  // Reward cross-game shared arcade vault bonus on every clear!
+  addSharedWalletCoins(15 + Math.min(25, nextStreak * 5));
   return { info, multiplier: getStreakMultiplier(nextStreak) };
 }
 
@@ -351,40 +382,54 @@ function getAudioCtx(): AudioContext | null {
 
 const PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
 
-/** Play a sparkling rising-pitch combo chime (comboIndex 0..8+) */
+/** Play a sparkling rising-pitch harmonic combo chime (comboIndex 0..8+) */
 export function playComboChime(comboIndex: number): void {
   const ctx = getAudioCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
   const freq = PENTATONIC_HZ[Math.min(PENTATONIC_HZ.length - 1, Math.max(0, comboIndex))];
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(freq, now);
-  osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + 0.11);
-  gain.gain.setValueAtTime(0.001, now);
-  gain.gain.linearRampToValueAtTime(0.11, now + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.18);
+  // Fundamental bell + octave shimmer harmonic for rich Steam-grade tactile chime
+  for (const [mult, amp, type] of [
+    [1, 0.09, 'triangle'],
+    [2, 0.032, 'sine'],
+  ] as const) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq * mult, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * mult * 1.06, now + 0.14);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(amp, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.24);
+  }
 }
 
 // =============================================================================
-// Procedural Arcade Chiptune BGM Synthesizer (Auto-unlocks on first tap!)
+// Rich 4-Channel Low-Pass Filtered Arcade Synth Orchestra BGM
+// (Kick/Hi-Hat Groove + Warm Chord Pads + Punchy Bass + 32-Step Heroic Lead)
 // =============================================================================
 
 class ArcadeBgmSynth {
   private muted = false;
+  private volume = 0.72;
   private timer: number | null = null;
   private step = 0;
   private intense = false;
   private active = false;
+  private noiseBuf: AudioBuffer | null = null;
 
   constructor() {
     try {
       this.muted = localStorage.getItem(BGM_MUTE_KEY) === '1';
+      const savedVol = localStorage.getItem(BGM_VOL_KEY);
+      if (savedVol !== null) {
+        const parsed = Number(savedVol);
+        if (!Number.isNaN(parsed)) this.volume = Math.max(0, Math.min(1, parsed));
+      }
     } catch {
       this.muted = false;
     }
@@ -401,6 +446,20 @@ class ArcadeBgmSynth {
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  public getVolume(): number {
+    return this.volume;
+  }
+
+  public setVolume(v: number): number {
+    this.volume = Math.max(0, Math.min(1, v));
+    try {
+      localStorage.setItem(BGM_VOL_KEY, this.volume.toFixed(2));
+    } catch {
+      // ignore
+    }
+    return this.volume;
   }
 
   public toggleMute(): boolean {
@@ -430,7 +489,7 @@ class ArcadeBgmSynth {
   public start(): void {
     if (this.muted || this.timer !== null || typeof window === 'undefined') return;
     this.active = true;
-    const ms = this.intense ? 155 : 185;
+    const ms = this.intense ? 148 : 178;
     this.timer = window.setInterval(() => this.tick(), ms);
   }
 
@@ -442,52 +501,126 @@ class ArcadeBgmSynth {
     }
   }
 
+  private ensureNoise(ctx: AudioContext): AudioBuffer {
+    if (!this.noiseBuf) {
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.06), ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      this.noiseBuf = buf;
+    }
+    return this.noiseBuf;
+  }
+
   private tick(): void {
-    if (this.muted) return;
+    if (this.muted || this.volume <= 0.01) return;
     const ctx = getAudioCtx();
     if (!ctx || ctx.state !== 'running') return;
 
     const now = ctx.currentTime;
-    const s = this.step++ % 16;
+    const s = this.step++ % 32;
+    const bar = Math.floor(s / 8); // 0..3 => Cm -> Ab -> Bb -> G
+    const shift = this.intense ? 1.12246 : 1.0; // +2 semitones during Boss/FEVER
+    const vol = this.volume;
 
-    // Catchy upbeat arcade bassline (C minor / Eb major arcade progression)
-    const bassNotes = [130.81, 130.81, 155.56, 130.81, 174.61, 174.61, 196.0, 155.56];
-    const leadNotes = [
-      523.25, 0, 622.25, 587.33, 523.25, 0, 392.0, 466.16,
-      523.25, 622.25, 698.46, 622.25, 587.33, 523.25, 466.16, 0,
-    ];
+    // Warm master low-pass filter so synth sounds lush & non-fatiguing
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(this.intense ? 2900 : 2100, now);
+    filter.connect(ctx.destination);
 
-    // Soft punchy bass on every even step
-    if (s % 2 === 0) {
-      const bf = bassNotes[(s >> 1) % bassNotes.length] * (this.intense ? 1.122 : 1.0);
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(bf, now);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.042, now + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.15);
+    // 1. Punchy Sub Kick on downbeats (0, 4, 8, 12...)
+    if (s % 4 === 0) {
+      const kick = ctx.createOscillator();
+      const kg = ctx.createGain();
+      kick.type = 'sine';
+      kick.frequency.setValueAtTime(125, now);
+      kick.frequency.exponentialRampToValueAtTime(42, now + 0.09);
+      kg.gain.setValueAtTime(0.095 * vol, now);
+      kg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      kick.connect(kg);
+      kg.connect(ctx.destination);
+      kick.start(now);
+      kick.stop(now + 0.13);
     }
 
-    // Sparkly arcade chiptune melody
-    const lf = leadNotes[s];
-    if (lf > 0) {
-      const freq = lf * (this.intense ? 1.122 : 1.0);
+    // 1b. Crisp Soft Hi-Hat on off-beats
+    if (s % 2 === 1) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.ensureNoise(ctx);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(6800, now);
+      const hg = ctx.createGain();
+      hg.gain.setValueAtTime((this.intense ? 0.022 : 0.013) * vol, now);
+      hg.gain.exponentialRampToValueAtTime(0.0008, now + 0.038);
+      src.connect(hp);
+      hp.connect(hg);
+      hg.connect(ctx.destination);
+      src.start(now);
+    }
+
+    // 2. Warm Lush Chord Pad on each bar start (s % 8 === 0)
+    const chords = [
+      [261.63, 311.13, 392.0], // Cm
+      [207.65, 261.63, 311.13], // Ab
+      [233.08, 293.66, 349.23], // Bb
+      [196.0, 246.94, 293.66], // G
+    ];
+    if (s % 8 === 0) {
+      for (const note of chords[bar]) {
+        const osc = ctx.createOscillator();
+        const pg = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(note * shift, now);
+        pg.gain.setValueAtTime(0.001, now);
+        pg.gain.linearRampToValueAtTime(0.018 * vol, now + 0.06);
+        pg.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+        osc.connect(pg);
+        pg.connect(filter);
+        osc.start(now);
+        osc.stop(now + 1.2);
+      }
+    }
+
+    // 3. Driving Synth Bassline (every even step)
+    const bassRoots = [130.81, 103.83, 116.54, 98.0];
+    if (s % 2 === 0) {
+      const oct = s % 4 === 2 ? 1.5 : 1.0;
+      const bf = bassRoots[bar] * oct * shift;
       const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = this.intense ? 'sawtooth' : 'square';
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(this.intense ? 0.024 : 0.018, now + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
+      const bg = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(bf, now);
+      bg.gain.setValueAtTime(0.001, now);
+      bg.gain.linearRampToValueAtTime(0.032 * vol, now + 0.012);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(bg);
+      bg.connect(filter);
       osc.start(now);
-      osc.stop(now + 0.14);
+      osc.stop(now + 0.17);
+    }
+
+    // 4. Expressive 32-Step Heroic Arcade Lead Melody
+    const lead32 = [
+      523.25, 0, 622.25, 587.33, 523.25, 0, 392.0, 466.16,
+      523.25, 622.25, 698.46, 622.25, 587.33, 0, 523.25, 0,
+      587.33, 0, 698.46, 622.25, 587.33, 523.25, 466.16, 0,
+      392.0, 466.16, 523.25, 587.33, 622.25, 587.33, 523.25, 0,
+    ];
+    const lf = lead32[s];
+    if (lf > 0) {
+      const freq = lf * shift;
+      const osc = ctx.createOscillator();
+      const lg = ctx.createGain();
+      osc.type = this.intense ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      lg.gain.setValueAtTime(0.001, now);
+      lg.gain.linearRampToValueAtTime((this.intense ? 0.032 : 0.028) * vol, now + 0.012);
+      lg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(lg);
+      lg.connect(filter);
+      osc.start(now);
+      osc.stop(now + 0.19);
     }
   }
 }

@@ -21,6 +21,17 @@ import {
 
 export const CANVAS_W = 576; // 16 * 36
 export const CANVAS_H = 864; // 24 * 36
+
+// Cached Nano Banana Sci-Fi Orbital Arena Deck Backdrop
+let barrageStageBgImg: HTMLImageElement | null = null;
+function getBarrageStageBg(): HTMLImageElement | null {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
+  if (!barrageStageBgImg) {
+    barrageStageBgImg = new Image();
+    barrageStageBgImg.src = './art/stage-bg.jpg';
+  }
+  return barrageStageBgImg.complete && barrageStageBgImg.naturalWidth > 0 ? barrageStageBgImg : null;
+}
 export const MAJOR_GRID = 36;
 export const CELL_SIZE = 9; // 4x4 fine cells per major grid square
 export const GRID_W = CANVAS_W / CELL_SIZE; // 64
@@ -909,7 +920,10 @@ export class NeonTerritoryEngine {
 
   private stepSingle(dt: number) {
     this.animTime += dt;
-    this.empCharge = Math.min(100, this.empCharge + dt * 7.5);
+    const isCh3BossOvercharge =
+      ((this.mode === 'campaign' && this.campaignLevelId >= 21) || (this.mode === 'roguelike' && this.wave >= 5)) &&
+      this.enemy.coreHp < this.enemy.maxCoreHp * 0.5;
+    this.empCharge = Math.min(100, this.empCharge + dt * (isCh3BossOvercharge ? 11.2 : 7.5));
     if (this.empWaveAnim > 0) {
       this.empWaveAnim += dt * 2.1;
       if (this.empWaveAnim >= 1) this.empWaveAnim = 0;
@@ -1523,9 +1537,20 @@ export class NeonTerritoryEngine {
   public render(ctx: CanvasRenderingContext2D) {
     ctx.save();
 
-    // 1. Pitch-black outer background
+    // 1. Pitch-black outer background + Nano Banana Sci-Fi Plasma Arena Deck
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    const barrageBg = getBarrageStageBg();
+    if (barrageBg) {
+      const sc = Math.max(CANVAS_W / barrageBg.naturalWidth, CANVAS_H / barrageBg.naturalHeight);
+      const dw = barrageBg.naturalWidth * sc;
+      const dh = barrageBg.naturalHeight * sc;
+      ctx.save();
+      ctx.globalAlpha = 0.52;
+      ctx.drawImage(barrageBg, (CANVAS_W - dw) * 0.5, (CANVAS_H - dh) * 0.5, dw, dh);
+      ctx.restore();
+    }
 
     // 2 & 3. Render fine territory grid + Major 36px Grid Lines smoothly clipped inside the Arena
     ctx.save();
@@ -1544,7 +1569,7 @@ export class NeonTerritoryEngine {
         while (endGx < GRID_W && this.grid[gy * GRID_W + endGx] === owner) {
           endGx++;
         }
-        ctx.fillStyle = owner === 1 ? '#574916' : '#05143a';
+        ctx.fillStyle = owner === 1 ? 'rgba(87, 73, 22, 0.80)' : 'rgba(5, 20, 58, 0.80)';
         ctx.fillRect(gx * CELL_SIZE, py, (endGx - gx) * CELL_SIZE, CELL_SIZE);
         gx = endGx;
       }
@@ -1662,6 +1687,62 @@ export class NeonTerritoryEngine {
       ctx.lineWidth = 5 * alpha + 1.5;
       ctx.beginPath();
       ctx.arc(this.player.x, this.player.y, Math.max(0, rad - 18), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 8.7 Stage 1 / Wave 1 Zero-Text Interactive Aim Reticle onto High-Value Right Wall (+99)!
+    if (
+      this.outcome === 'playing' &&
+      this.animTime < 4.5 &&
+      !this.pointerActive &&
+      ((this.mode === 'campaign' && this.campaignLevelId === 1) || (this.mode === 'roguelike' && this.wave === 1))
+    ) {
+      const targetBox = this.boxes[7] || this.boxes[4];
+      if (targetBox) {
+        const tx = targetBox.x + targetBox.width * 0.5;
+        const ty = targetBox.y + targetBox.height * 0.5;
+        const prog = (this.animTime * 1.1) % 1;
+        ctx.save();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${(0.85 * (1 - prog * 0.5)).toFixed(2)})`;
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([7, 5]);
+        ctx.lineDashOffset = -this.animTime * 60;
+        ctx.beginPath();
+        ctx.moveTo(this.player.x, this.player.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(tx, ty, 16 + prog * 24, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(tx, ty, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 8.8 Chapter 3 Finale Boss Reactor Overcharge Aura (<50% HP)!
+    if (
+      this.outcome === 'playing' &&
+      ((this.mode === 'campaign' && this.campaignLevelId >= 21) || (this.mode === 'roguelike' && this.wave >= 5)) &&
+      this.enemy.coreHp < this.enemy.maxCoreHp * 0.5
+    ) {
+      const pulse = 1 + Math.sin(this.animTime * 11) * 0.12;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(232, 121, 249, 0.78)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(this.enemy.x, this.enemy.y, 68 * pulse, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }

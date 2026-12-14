@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
+  addSharedWalletCoins,
   arcadeBgm,
   claimMilestoneChest,
   equipSkin,
+  getCombinedCoins,
+  getSharedWalletCoins,
   getStreakMultiplier,
   haptic,
   loadClaimedChests,
@@ -32,10 +35,14 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
   showMilestoneBar = true,
 }) => {
   const [bgmMuted, setBgmMuted] = useState(() => arcadeBgm.isMuted());
+  const [bgmVol, setBgmVol] = useState(() => Math.round(arcadeBgm.getVolume() * 100));
+  const [sharedCoins, setSharedCoins] = useState(() => getSharedWalletCoins());
   const [skinState, setSkinState] = useState<SkinSaveState>(() => loadSkinState());
   const [showWardrobe, setShowWardrobe] = useState(false);
   const [claimedChests, setClaimedChests] = useState<number[]>(() => loadClaimedChests(gameSlug));
   const [toast, setToast] = useState<string | null>(null);
+
+  const combinedCoins = getCombinedCoins(coins);
 
   const streakInfo = loadStreak(gameSlug);
   const streakMult = getStreakMultiplier(streakInfo.streak);
@@ -74,12 +81,15 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
       flashToast(`✨ 已換裝【${STICKMAN_SKINS.find((s) => s.id === skinId)?.name}】（全 6 款遊戲同步生效）`);
       return;
     }
-    if (coins < price) {
+    if (combinedCoins < price) {
       haptic('fail');
-      flashToast(`金幣不足！需要 ${price} 金幣（或集滿星數開寶箱免費領取！）`);
+      flashToast(`金幣不足！需要 ${price} 金幣（本作 ${coins} ＋ 跨作金庫 ${sharedCoins}，或開寶箱免費領！）`);
       return;
     }
-    onCoinsDelta(-price);
+    const useLocal = Math.min(coins, price);
+    const useShared = price - useLocal;
+    if (useLocal > 0) onCoinsDelta(-useLocal);
+    if (useShared > 0) setSharedCoins(addSharedWalletCoins(-useShared));
     const next = unlockAndEquipSkin(skinId);
     setSkinState({ ...next });
     haptic('chest');
@@ -129,19 +139,37 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
           </button>
         </div>
 
-        {/* Independent BGM Toggle */}
-        <button
-          onClick={handleToggleBgm}
-          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-extrabold transition cursor-pointer ${
-            bgmMuted
-              ? 'border-slate-700 bg-slate-800 text-slate-400 hover:text-white'
-              : 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-          }`}
-          title="切換街機節奏背景音樂"
-        >
-          <span>{bgmMuted ? '🔇' : '🎵'}</span>
-          <span>{bgmMuted ? 'BGM 關' : 'BGM 開'}</span>
-        </button>
+        {/* Independent BGM Toggle + Volume Slider */}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleToggleBgm}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-extrabold transition cursor-pointer ${
+              bgmMuted
+                ? 'border-slate-700 bg-slate-800 text-slate-400 hover:text-white'
+                : 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+            }`}
+            title="切換多層次街機合成配樂"
+          >
+            <span>{bgmMuted ? '🔇' : '🎵'}</span>
+            <span>{bgmMuted ? 'BGM 關' : 'BGM 開'}</span>
+          </button>
+          {!bgmMuted && (
+            <input
+              type="range"
+              min={10}
+              max={100}
+              step={5}
+              value={bgmVol}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setBgmVol(v);
+                arcadeBgm.setVolume(v / 100);
+              }}
+              title={`音樂音量 ${bgmVol}%`}
+              className="hidden sm:block w-16 accent-emerald-400 cursor-pointer"
+            />
+          )}
+        </div>
       </div>
 
       {/* Milestone Star Chest Bar (15★ / 30★ / 45★ / 60★ / 75★ / 90★) */}
@@ -202,7 +230,7 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
               <div>
                 <h3 className="text-base font-black text-white">🎭 全系列火柴人造型衣櫃（6 款遊戲同步換裝）</h3>
                 <p className="text-xs text-slate-400">
-                  持有金幣：<span className="font-black text-amber-300">{coins} 💰</span> · 可用金幣購買或開 30★～90★ 星數寶箱免費領取！
+                  可用金幣：<span className="font-black text-amber-300">{combinedCoins} 💰</span>（本作 {coins} ＋ 跨作金庫 {sharedCoins}）· 或開星數寶箱免費領！
                 </p>
               </div>
               <button
