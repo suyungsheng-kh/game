@@ -124,14 +124,14 @@ const RAW_STAGES: RawStage[] = [
     speed: 265,
     length: 2900,
     bossName: '紅軍千夫長',
-    bossRatio: 0.68,
+    bossRatio: 0.56,
     events: [
       g(520, { op: 'mul', value: 2 }, { op: 'add', value: 5 }),
-      squad(980, -0.45, 0.72, 16),
+      squad(980, -0.56, 0.54, 12),
       g(1420, { op: 'add', value: 24 }, { op: 'sub', value: 10 }),
-      squad(1860, 0.45, 0.72, 22),
+      squad(1860, 0.56, 0.54, 16),
       g(2280, { op: 'sub', value: 18 }, { op: 'mul', value: 2 }),
-      squad(2600, 0, 1.9, 28),
+      squad(2600, 0, 1.9, 24),
     ],
   },
   {

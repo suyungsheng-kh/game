@@ -459,9 +459,9 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         sound.playSlashWin(room.kind === 'boss');
         playComboChime(rt.comboCount++);
         haptic(room.kind === 'boss' ? 'boss' : 'hit');
-        rt.hitStop = room.kind === 'boss' ? 0.085 : 0.042;
-        rt.flashAlpha = room.kind === 'boss' ? 0.52 : 0.22;
-        rt.shake = room.kind === 'boss' ? 12 : 6;
+        rt.hitStop = room.kind === 'boss' ? 0.135 : 0.042;
+        rt.flashAlpha = room.kind === 'boss' ? 0.62 : 0.22;
+        rt.shake = room.kind === 'boss' ? 14 : 6;
         rt.flyingEnemies.push({
           x: box.x + box.w * 0.68,
           y: destY - 18,
@@ -477,11 +477,32 @@ export const TowerGame: React.FC<TowerGameProps> = ({
           x: cx,
           y: cy,
           color: room.kind === 'boss' ? '#facc15' : '#fde047',
-          maxR: room.kind === 'boss' ? 58 : 42,
+          maxR: room.kind === 'boss' ? 76 : 42,
           life: 0,
-          maxLife: 0.36,
+          maxLife: room.kind === 'boss' ? 0.48 : 0.36,
           slashArc: true,
         });
+        if (room.kind === 'boss') {
+          rt.rings.push({
+            x: cx,
+            y: cy,
+            color: '#f43f5e',
+            maxR: 98,
+            life: 0,
+            maxLife: 0.56,
+            slashArc: false,
+          });
+          rt.texts.push({
+            x: CANVAS_W * 0.5,
+            y: CANVAS_H * 0.36,
+            vy: -26,
+            text: '⚔️ EXECUTION!! 魔王斬首！',
+            color: '#fde047',
+            life: 0,
+            maxLife: 1.25,
+            size: 24,
+          });
+        }
         rt.texts.push({
           x: cx,
           y: cy - 8,
@@ -1112,6 +1133,92 @@ export const TowerGame: React.FC<TowerGameProps> = ({
             ctx.restore();
           }
 
+          // 3.8 Hero Wars Live Outcome Preview Tooltip on Hovered Accessible Room!
+          if (statusRef.current === 'playing' && rt.hoveredRoomId) {
+            const hBox = layout.boxes.find((b) => b.roomId === rt.hoveredRoomId);
+            if (hBox) {
+              const hRoom = level.towers[hBox.tIdx].rooms[hBox.rIdx];
+              const isCleared = !!st.cleared[hRoom.id];
+              const blockReason = getRoomBlockReason(level, st, hBox.tIdx, hBox.rIdx);
+              if (!isCleared && blockReason === null) {
+                const curVal = st.roomValues[hRoom.id];
+                let previewText = '';
+                let bg = '#064e3b';
+                let fg = '#a7f3d0';
+                let bd = '#34d399';
+                if (hRoom.kind === 'enemy' || hRoom.kind === 'boss') {
+                  if (st.power > curVal) {
+                    previewText = `✓ WIN! → ${formatPower(st.power + curVal)}`;
+                  } else {
+                    previewText = `✗ 危！差 ${formatPower(curVal - st.power + 1)} 戰力`;
+                    bg = '#7f1d1d';
+                    fg = '#fecaca';
+                    bd = '#f87171';
+                  }
+                } else if (hRoom.kind === 'add') {
+                  previewText = `▲ 戰力 → ${formatPower(st.power + curVal)}`;
+                } else if (hRoom.kind === 'mul') {
+                  previewText = `⚡ 翻倍 → ${formatPower(st.power * curVal)}`;
+                  bg = '#713f12';
+                  fg = '#fef08a';
+                  bd = '#facc15';
+                } else if (hRoom.kind === 'shield') {
+                  previewText = `🛡️ 獲得免疫護盾`;
+                  bg = '#0c4a6e';
+                  fg = '#bae6fd';
+                  bd = '#38bdf8';
+                } else if (hRoom.kind === 'curse_sub' || hRoom.kind === 'curse_div') {
+                  if (st.shields > 0) {
+                    previewText = `🛡️ 護盾完全抵銷！`;
+                    bg = '#0c4a6e';
+                    fg = '#bae6fd';
+                    bd = '#38bdf8';
+                  } else {
+                    const after =
+                      hRoom.kind === 'curse_div'
+                        ? Math.max(1, Math.floor(st.power / curVal))
+                        : Math.max(1, st.power - curVal);
+                    previewText = `☠️ 中咒 → ${formatPower(after)}`;
+                    bg = '#4c1d95';
+                    fg = '#e9d5ff';
+                    bd = '#c084fc';
+                  }
+                } else if (hRoom.kind === 'barrel') {
+                  previewText = `💥 十字敵軍戰力 ÷2`;
+                  bg = '#7c2d12';
+                  fg = '#fed7aa';
+                  bd = '#fb923c';
+                }
+                if (previewText) {
+                  const px = Math.max(82, Math.min(CANVAS_W - 82, hBox.x + hBox.w / 2));
+                  const py = Math.max(22, hBox.y - 14);
+                  ctx.save();
+                  ctx.font = '900 11.5px "Segoe UI", "Noto Sans TC", sans-serif';
+                  const tw = Math.max(84, ctx.measureText(previewText).width + 18);
+                  ctx.fillStyle = bg;
+                  ctx.strokeStyle = bd;
+                  ctx.lineWidth = 2.2;
+                  ctx.beginPath();
+                  ctx.roundRect(px - tw / 2, py - 12, tw, 23, 999);
+                  ctx.fill();
+                  ctx.stroke();
+                  // Small downward arrow tip
+                  ctx.beginPath();
+                  ctx.moveTo(px - 5, py + 10);
+                  ctx.lineTo(px + 5, py + 10);
+                  ctx.lineTo(px, py + 16);
+                  ctx.closePath();
+                  ctx.fill();
+                  ctx.fillStyle = fg;
+                  ctx.textAlign = 'center';
+                  ctx.textBaseline = 'middle';
+                  ctx.fillText(previewText, px, py - 0.5);
+                  ctx.restore();
+                }
+              }
+            }
+          }
+
           // 4. Draw Flying Defeated Enemies
           for (const fe of rt.flyingEnemies) {
             ctx.save();
@@ -1156,9 +1263,40 @@ export const TowerGame: React.FC<TowerGameProps> = ({
               heroSquashY = 1 - Math.sin(sp * Math.PI) * 0.26;
             }
 
+            // Hero Wars Power Snowball Growth & Battle Aura!
+            const growthRatio = st.power / Math.max(1, level.heroStartPower);
+            const heroScale = 0.94 + Math.min(0.22, Math.log10(Math.max(1, growthRatio)) * 0.09);
+            if (growthRatio >= 3) {
+              const highAura = growthRatio >= 15;
+              const pulse = 1 + Math.sin(nowSec * 9) * 0.1;
+              ctx.save();
+              const auraGrad = ctx.createRadialGradient(hx, hy - 24 * heroScale, 4, hx, hy - 24 * heroScale, 34 * heroScale * pulse);
+              auraGrad.addColorStop(0, highAura ? 'rgba(250, 204, 21, 0.45)' : 'rgba(56, 189, 248, 0.36)');
+              auraGrad.addColorStop(0.65, highAura ? 'rgba(245, 158, 11, 0.18)' : 'rgba(56, 189, 248, 0.12)');
+              auraGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+              ctx.fillStyle = auraGrad;
+              ctx.beginPath();
+              ctx.arc(hx, hy - 24 * heroScale, 34 * heroScale * pulse, 0, Math.PI * 2);
+              ctx.fill();
+              // Rising energy flames
+              ctx.strokeStyle = highAura ? 'rgba(253, 224, 71, 0.72)' : 'rgba(125, 211, 252, 0.65)';
+              ctx.lineWidth = 2;
+              for (let i = 0; i < 3; i++) {
+                const phase = (nowSec * 2.4 + i * 0.33) % 1;
+                const fx = hx + Math.sin(i * 2.3 + nowSec * 5) * 14 * heroScale;
+                const fy = hy - 4 - phase * 42 * heroScale;
+                ctx.globalAlpha = 1 - phase;
+                ctx.beginPath();
+                ctx.moveTo(fx, fy);
+                ctx.lineTo(fx, fy - 9);
+                ctx.stroke();
+              }
+              ctx.restore();
+            }
+
             drawMiniStickman(ctx, hx, hy, {
               color: st.power >= 1000 ? '#fde047' : '#38bdf8',
-              scale: 0.96,
+              scale: heroScale,
               facing: 1,
               isHero: true,
               heroPower: st.power,

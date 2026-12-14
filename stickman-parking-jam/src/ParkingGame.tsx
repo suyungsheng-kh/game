@@ -107,6 +107,10 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
     pedAngryTimer: number;
     shake: number;
     startTime: number;
+    hoveredCarId: string | null;
+    exitComboCount: number;
+    exitComboTimer: number;
+    maxExitCombo: number;
     pointerStart: { carId: string; x: number; y: number; halfDir: -1 | 1; triggered: boolean } | null;
   }>({
     activeSlide: null,
@@ -118,6 +122,10 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
     pedAngryTimer: 0,
     shake: 0,
     startTime: performance.now(),
+    hoveredCarId: null,
+    exitComboCount: 0,
+    exitComboTimer: 0,
+    maxExitCombo: 0,
     pointerStart: null,
   });
 
@@ -155,6 +163,10 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       pedAngryTimer: 0,
       shake: 0,
       startTime: performance.now(),
+      hoveredCarId: null,
+      exitComboCount: 0,
+      exitComboTimer: 0,
+      maxExitCombo: 0,
       pointerStart: null,
     };
   }, []);
@@ -513,19 +525,27 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       ctx.fill();
       ctx.stroke();
 
-      // Sunroof Stickman Driver Head!
+      // Sunroof 2.5D Sphere-Shaded Stickman Driver Head!
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
       ctx.arc(0, 0, 10.2, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#ffffff';
+      const drvGrad = ctx.createRadialGradient(-2.6, -3.6, 1.2, 0, -1, 8.4);
+      drvGrad.addColorStop(0, '#ffffff');
+      drvGrad.addColorStop(0.62, '#f1f5f9');
+      drvGrad.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = drvGrad;
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(0, -1, 7.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(-2.6, -4.0, 2.2, 1.2, -0.5, 0, Math.PI * 2);
+      ctx.fill();
 
       // Cute driver eyes
       ctx.fillStyle = '#0f172a';
@@ -726,6 +746,12 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       ctx.strokeStyle = angry ? '#f87171' : '#f8fafc';
       ctx.lineWidth = 2.8;
       strokeLimbs();
+      ctx.save();
+      ctx.translate(-0.7, -0.7);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+      ctx.lineWidth = 1.0;
+      strokeLimbs();
+      ctx.restore();
 
       // Smartphone glow!
       if (!angry) {
@@ -733,14 +759,22 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
         ctx.fillRect(8, -7, 5, 8);
       }
 
-      // Head
-      ctx.fillStyle = '#ffffff';
+      // 2.5D Sphere-Shaded Pedestrian Head
+      const pedGrad = ctx.createRadialGradient(-2.2, -18.5, 1, 0, -16, 7.5);
+      pedGrad.addColorStop(0, '#ffffff');
+      pedGrad.addColorStop(0.62, '#f1f5f9');
+      pedGrad.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = pedGrad;
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.arc(0, -16, 6.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(-2.2, -18.5, 2.0, 1.1, -0.55, 0, Math.PI * 2);
+      ctx.fill();
 
       // Eyes looking at phone
       ctx.fillStyle = '#0f172a';
@@ -762,6 +796,10 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
 
       if (anim.shake > 0) anim.shake = Math.max(0, anim.shake - dt * 28);
       if (anim.pedAngryTimer > 0) anim.pedAngryTimer = Math.max(0, anim.pedAngryTimer - dt);
+      if (anim.exitComboTimer > 0) {
+        anim.exitComboTimer = Math.max(0, anim.exitComboTimer - dt);
+        if (anim.exitComboTimer === 0) anim.exitComboCount = 0;
+      }
 
       if (anim.recoil) {
         anim.recoil.t += dt * 9;
@@ -800,9 +838,38 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             anim.exitingCars.push(s);
             anim.activeSlide = null;
             const exitedCount = level.cars.length - remaining.length;
-            sound.playCoin(exitedCount);
-            playComboChime(exitedCount - 1);
-            haptic('good');
+            // Traffic Escape / Parking Jam 3D Speed Exit Combo!
+            anim.exitComboCount = anim.exitComboTimer > 0 ? Math.min(5, anim.exitComboCount + 1) : 1;
+            anim.exitComboTimer = 2.6;
+            anim.maxExitCombo = Math.max(anim.maxExitCombo, anim.exitComboCount);
+
+            sound.playCoin(exitedCount + anim.exitComboCount);
+            playComboChime(Math.min(12, anim.exitComboCount + 1));
+            haptic(anim.exitComboCount >= 3 ? 'combo' : 'good');
+
+            // Nitro burst dust trail at lot exit point
+            const exCx = LOT_ORIGIN + (s.toC + (s.car.axis === 'h' ? s.car.len / 2 : 0.5)) * CELL_SIZE;
+            const exCy = LOT_ORIGIN + (s.toR + (s.car.axis === 'v' ? s.car.len / 2 : 0.5)) * CELL_SIZE;
+            for (let i = 0; i < 6 + anim.exitComboCount * 2; i++) {
+              anim.smokes.push({
+                x: Math.max(36, Math.min(STAGE_SIZE - 36, exCx + (Math.random() - 0.5) * 24)),
+                y: Math.max(36, Math.min(STAGE_SIZE - 36, exCy + (Math.random() - 0.5) * 24)),
+                vx: (Math.random() - 0.5) * 55,
+                vy: (Math.random() - 0.5) * 55,
+                r: 5 + Math.random() * 5,
+                life: 0.42,
+                maxLife: 0.42,
+              });
+            }
+            if (anim.exitComboCount >= 2) {
+              const labels = ['', '', '⚡ 極速連出 ×2!', '🔥 漂移連出 ×3!', '💥 車神連發 ×4!', '👑 完美清空 ×5!'];
+              anim.bubbles.push({
+                x: Math.max(90, Math.min(STAGE_SIZE - 90, exCx)),
+                y: Math.max(54, Math.min(STAGE_SIZE - 54, exCy)),
+                text: labels[anim.exitComboCount],
+                life: 0.95,
+              });
+            }
 
             // Key car unlock celebration!
             if (level.lockPair && s.car.id === level.lockPair.keyCarId) {
@@ -840,7 +907,8 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
               let stars = 3;
               if (heartsRef.current < 3 || usedHint) stars = 2;
               if (heartsRef.current === 1) stars = 1;
-              const coins = stars * 40 + level.cars.length * 10;
+              const comboBonus = anim.maxExitCombo >= 2 ? anim.maxExitCombo * 8 : 0;
+              const coins = stars * 40 + level.cars.length * 10 + comboBonus;
               setEarnedStars(stars);
               setEarnedCoins(coins);
               sound.playWin();
@@ -1118,6 +1186,56 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             }
             const isHinted = hintMove?.carId === c.id;
             drawVehicle(ctx, c, rx, ry, 0, isHinted, isHinted ? hintMove!.dir : null, nowSec, isRecoiling, chapter);
+
+            // Traffic Escape One-Tap Exit Ready Chevron on Hovered Car!
+            if (statusRef.current === 'playing' && anim.hoveredCarId === c.id && !anim.activeSlide) {
+              const isLocked = Boolean(
+                level.lockPair &&
+                  level.lockPair.lockedCarId === c.id &&
+                  carsRef.current.some((x) => x.id === level.lockPair!.keyCarId)
+              );
+              if (!isLocked) {
+                const fwd = computeSlideMove(level.gridSize, level.curbs, level.cones, carsRef.current, c.id, 1);
+                const bwd = computeSlideMove(level.gridSize, level.curbs, level.cones, carsRef.current, c.id, -1);
+                const clearDir: -1 | 1 | null = fwd.exits ? 1 : bwd.exits ? -1 : null;
+                if (clearDir !== null) {
+                  const cw = (c.axis === 'h' ? c.len : 1) * CELL_SIZE;
+                  const ch = (c.axis === 'v' ? c.len : 1) * CELL_SIZE;
+                  const pulse = Math.sin(nowSec * 12) * 3.5;
+                  const cx =
+                    c.axis === 'h'
+                      ? rx + (clearDir === 1 ? cw + 4 + pulse : -4 - pulse)
+                      : rx + cw * 0.5;
+                  const cy =
+                    c.axis === 'v'
+                      ? ry + (clearDir === 1 ? ch + 4 + pulse : -4 - pulse)
+                      : ry + ch * 0.5;
+                  ctx.save();
+                  ctx.translate(cx, cy);
+                  ctx.rotate(
+                    c.axis === 'h'
+                      ? clearDir === 1
+                        ? 0
+                        : Math.PI
+                      : clearDir === 1
+                        ? Math.PI / 2
+                        : -Math.PI / 2
+                  );
+                  ctx.fillStyle = '#34d399';
+                  ctx.strokeStyle = '#064e3b';
+                  ctx.lineWidth = 2.2;
+                  ctx.beginPath();
+                  ctx.moveTo(8, 0);
+                  ctx.lineTo(-4, -7);
+                  ctx.lineTo(-1, 0);
+                  ctx.lineTo(-4, 7);
+                  ctx.closePath();
+                  ctx.fill();
+                  ctx.stroke();
+                  ctx.restore();
+                }
+              }
+            }
           }
 
           if (anim.activeSlide) {
@@ -1197,6 +1315,31 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             ctx.restore();
           }
 
+          // 7.5 Live Speed Exit Combo Gauge Pill (Parking Jam 3D / Traffic Escape!)
+          if (anim.exitComboCount >= 2 && anim.exitComboTimer > 0) {
+            const ratio = Math.min(1, anim.exitComboTimer / 2.6);
+            ctx.save();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+            ctx.strokeStyle = anim.exitComboCount >= 4 ? '#f43f5e' : '#facc15';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.roundRect(STAGE_SIZE - 144, 10, 132, 32, 999);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = anim.exitComboCount >= 4 ? '#fda4af' : '#fef08a';
+            ctx.font = '900 12px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`⚡ 極速連出 ×${anim.exitComboCount}`, STAGE_SIZE - 78, 22);
+
+            ctx.fillStyle = 'rgba(255,255,255,0.18)';
+            ctx.fillRect(STAGE_SIZE - 126, 33, 96, 4);
+            ctx.fillStyle = anim.exitComboCount >= 4 ? '#fb7185' : '#facc15';
+            ctx.fillRect(STAGE_SIZE - 126, 33, 96 * ratio, 4);
+            ctx.restore();
+          }
+
           ctx.restore();
         }
       }
@@ -1253,9 +1396,21 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const ps = animRef.current.pointerStart;
-    if (!ps || ps.triggered) return;
     const { x, y } = getStagePos(e);
+    const ps = animRef.current.pointerStart;
+    if (!ps) {
+      // Update hovered car for one-tap exit chevron cue
+      const col = Math.floor((x - LOT_ORIGIN) / CELL_SIZE);
+      const row = Math.floor((y - LOT_ORIGIN) / CELL_SIZE);
+      const hitCar = carsRef.current.find((c) =>
+        c.axis === 'h'
+          ? row === c.row && col >= c.col && col < c.col + c.len
+          : col === c.col && row >= c.row && row < c.row + c.len
+      );
+      animRef.current.hoveredCarId = hitCar ? hitCar.id : null;
+      return;
+    }
+    if (ps.triggered) return;
     const dx = x - ps.x;
     const dy = y - ps.y;
     const car = carsRef.current.find((c) => c.id === ps.carId);
@@ -1274,8 +1429,19 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
     const ps = animRef.current.pointerStart;
     animRef.current.pointerStart = null;
     if (!ps || ps.triggered) return;
-    // Quick tap/click -> slide toward the half of the car clicked!
-    attemptSlide(ps.carId, ps.halfDir);
+    // Smart Tap-to-Go (Traffic Escape style): if either end exits cleanly, send it straight out!
+    const otherDir: -1 | 1 = ps.halfDir === 1 ? -1 : 1;
+    const resHalf = computeSlideMove(level.gridSize, level.curbs, level.cones, carsRef.current, ps.carId, ps.halfDir);
+    const resOther = computeSlideMove(level.gridSize, level.curbs, level.cones, carsRef.current, ps.carId, otherDir);
+    if (resHalf.exits) {
+      attemptSlide(ps.carId, ps.halfDir);
+    } else if (resOther.exits) {
+      attemptSlide(ps.carId, otherDir);
+    } else if (!resHalf.valid && resOther.valid) {
+      attemptSlide(ps.carId, otherDir);
+    } else {
+      attemptSlide(ps.carId, ps.halfDir);
+    }
   };
 
   return (
@@ -1382,6 +1548,9 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerLeave={() => {
+            animRef.current.hoveredCarId = null;
+          }}
           className="w-full h-full block touch-none cursor-grab active:cursor-grabbing"
         />
 

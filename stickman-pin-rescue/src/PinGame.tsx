@@ -1283,9 +1283,52 @@ export const PinGame: React.FC<PinGameProps> = ({
       const allRescued = sim.hostages.every((h) => h.rescued);
       const goldOk = sim.totalGold === 0 || sim.collectedGold >= Math.ceil(sim.totalGold * 0.7);
       if (allRescued && goldOk && sim.hero.alive) {
-        const anyGoldLeft = sim.totalGold > 0 && sim.beads.some((b) => b.alive && b.kind === 'gold');
+        // Hero Rescue signature Victory Gold Magnet: vacuum remaining coins right into the hero!
+        let anyGoldLeft = false;
+        for (const b of sim.beads) {
+          if (!b.alive || b.kind !== 'gold') continue;
+          anyGoldLeft = true;
+          const dx = sim.hero.x - b.x;
+          const dy = sim.hero.y - 26 - b.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          if (dist < 26) {
+            b.alive = false;
+            sim.collectedGold += 1;
+            sound.playCoin(Math.min(14, sim.collectedGold));
+            playComboChime(Math.min(12, sim.collectedGold));
+            sim.fx.push({
+              x: sim.hero.x + (Math.random() - 0.5) * 18,
+              y: sim.hero.y - 44,
+              vx: (Math.random() - 0.5) * 28,
+              vy: -55,
+              life: 0,
+              maxLife: 0.45,
+              color: '#fde047',
+              size: 11,
+              text: '+✨',
+            });
+          } else {
+            const pullSpeed = 360 + sim.winTimer * 420;
+            b.x += (dx / dist) * pullSpeed * dt;
+            b.y += (dy / dist) * pullSpeed * dt;
+            b.vx = 0;
+            b.vy = 0;
+            if (Math.random() < 0.35) {
+              sim.fx.push({
+                x: b.x,
+                y: b.y,
+                vx: (Math.random() - 0.5) * 20,
+                vy: (Math.random() - 0.5) * 20,
+                life: 0,
+                maxLife: 0.22,
+                color: '#fef08a',
+                size: 3.2,
+              });
+            }
+          }
+        }
         sim.winTimer += dt;
-        if ((!anyGoldLeft && sim.winTimer > 0.45) || sim.winTimer > 0.9) {
+        if ((!anyGoldLeft && sim.winTimer > 0.38) || sim.winTimer > 1.05) {
           triggerWin();
         }
       }
@@ -1473,16 +1516,87 @@ export const PinGame: React.FC<PinGameProps> = ({
         }
       });
 
-      // Draw Hero
+      // Hero Rescue Signature Anticipation: inspect hovered/dragged pin payload!
+      const activePinId = sim.draggingPin?.id ?? sim.hoveredPinId;
+      const activePin =
+        sim.status === 'playing' && activePinId
+          ? sim.pins.find((p) => p.id === activePinId && !p.pulled) ?? null
+          : null;
+      let hoverReaction: 'none' | 'danger' | 'treasure' | 'water' = 'none';
+      let hoverMidX = 0;
+      let hoverMidY = 0;
+      if (activePin) {
+        hoverMidX = (activePin.hx + activePin.tx) * 0.5;
+        hoverMidY = (activePin.hy + activePin.ty) * 0.5;
+        let hasDanger = false;
+        let hasTreasure = false;
+        let hasWater = false;
+        for (const b of sim.beads) {
+          if (!b.alive) continue;
+          const { cx, cy } = closestPointOnSeg(b.x, b.y, activePin.hx, activePin.hy, activePin.tx, activePin.ty);
+          const dist = Math.hypot(b.x - cx, b.y - cy);
+          if (dist < b.r + 28 && b.y <= cy + 12) {
+            if (b.kind === 'lava' || b.kind === 'acid' || b.kind === 'bomb' || b.kind === 'boulder') {
+              hasDanger = true;
+            } else if (b.kind === 'gold' || b.kind === 'sword') {
+              hasTreasure = true;
+            } else if (b.kind === 'water') {
+              hasWater = true;
+            }
+          }
+        }
+        if (hasDanger) hoverReaction = 'danger';
+        else if (hasTreasure) hoverReaction = 'treasure';
+        else if (hasWater) hoverReaction = 'water';
+      }
+
+      // Draw Hero (reacts dynamically when hovering a pin!)
+      const heroHoverPose =
+        activePin && sim.hero.alive && sim.hero.pose !== 'walk' && sim.hero.pose !== 'cheer'
+          ? hoverReaction === 'danger'
+            ? 'panic'
+            : hoverReaction === 'treasure'
+              ? 'cheer'
+              : sim.hero.pose
+          : sim.hero.pose;
+      const heroHoverFacing: 1 | -1 =
+        activePin && sim.hero.alive && Math.abs(hoverMidX - sim.hero.x) > 10
+          ? hoverMidX >= sim.hero.x
+            ? 1
+            : -1
+          : sim.hero.facing;
+
       drawStickman(ctx, {
         x: sim.hero.x,
         y: sim.hero.y,
-        pose: sim.hero.pose,
-        facing: sim.hero.facing,
+        pose: heroHoverPose,
+        facing: heroHoverFacing,
         hasSword: sim.hero.hasSword,
         squashY: actorSquash(sim.hero),
         time: timeSec,
       });
+
+      // Hero Hover Anticipation Speech Bubble (Hero Rescue style!)
+      if (activePin && sim.hero.alive && (hoverReaction === 'danger' || hoverReaction === 'treasure')) {
+        const isDanger = hoverReaction === 'danger';
+        const bob = Math.sin(timeSec * 11) * 2.5;
+        const bx = sim.hero.x;
+        const by = sim.hero.y - 68 + bob;
+        ctx.save();
+        ctx.fillStyle = isDanger ? 'rgba(127, 29, 29, 0.94)' : 'rgba(120, 53, 15, 0.94)';
+        ctx.strokeStyle = isDanger ? '#f87171' : '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(bx - 30, by - 11, 60, 21, 999);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isDanger ? '#fecaca' : '#fef08a';
+        ctx.font = '900 10.5px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(isDanger ? '💦 危險!' : '✨ 寶藏!', bx, by - 0.5);
+        ctx.restore();
+      }
 
       // Draw Beads & Special Items
       for (const b of sim.beads) {
@@ -1739,6 +1853,42 @@ export const PinGame: React.FC<PinGameProps> = ({
           ctx.moveTo(curHx + ux * 15, curHy + uy * 15);
           ctx.lineTo(curHx + ux * arrowDist, curHy + uy * arrowDist);
           ctx.stroke();
+
+          // Gravity Flow Dotted Preview underneath hovered pin (Hero Rescue / Pull Him Out cue!)
+          if (hoverReaction !== 'none') {
+            const flowColor =
+              hoverReaction === 'danger'
+                ? 'rgba(249, 115, 22, 0.78)'
+                : hoverReaction === 'treasure'
+                  ? 'rgba(250, 204, 21, 0.82)'
+                  : 'rgba(56, 189, 248, 0.78)';
+            const pxMid = (curHx + curTx) * 0.5;
+            const pyMid = (curHy + curTy) * 0.5;
+            const dashOffset = (timeSec * 42) % 14;
+            ctx.save();
+            ctx.strokeStyle = flowColor;
+            ctx.lineWidth = 2.6;
+            ctx.setLineDash([5, 6]);
+            ctx.lineDashOffset = -dashOffset;
+            for (const ox of [-14, 0, 14]) {
+              ctx.beginPath();
+              ctx.moveTo(pxMid + ox, pyMid + 6);
+              ctx.lineTo(pxMid + ox, pyMid + 48);
+              ctx.stroke();
+            }
+            ctx.setLineDash([]);
+            ctx.fillStyle = flowColor;
+            for (const ox of [-14, 0, 14]) {
+              const tipY = pyMid + 51;
+              ctx.beginPath();
+              ctx.moveTo(pxMid + ox, tipY + 5);
+              ctx.lineTo(pxMid + ox - 4, tipY - 2);
+              ctx.lineTo(pxMid + ox + 4, tipY - 2);
+              ctx.closePath();
+              ctx.fill();
+            }
+            ctx.restore();
+          }
         }
 
         ctx.strokeStyle = palette.border;

@@ -96,6 +96,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
   const [usedHint, setUsedHint] = useState(false);
   const [earnedStars, setEarnedStars] = useState(3);
   const [earnedCoins, setEarnedCoins] = useState(0);
+  const [winOverlayReady, setWinOverlayReady] = useState(false);
 
   const worldRef = useRef<DrawSimWorld>(createDrawWorld(level));
   const draftPtsRef = useRef<Vec2[]>([]);
@@ -106,6 +107,8 @@ export const DrawGame: React.FC<DrawGameProps> = ({
   const shakeRef = useRef(0);
   const startWallMsRef = useRef(performance.now());
   const lastSecondTickRef = useRef<number>(5);
+  const lastProjectedStarsRef = useRef<number>(3);
+  const winCelebrateTimerRef = useRef<number>(0);
   const usedHintRef = useRef(false);
   const showHintRef = useRef(false);
 
@@ -122,8 +125,11 @@ export const DrawGame: React.FC<DrawGameProps> = ({
     shakeRef.current = 0;
     startWallMsRef.current = performance.now();
     lastSecondTickRef.current = Math.ceil(lvl.surviveSec ?? 5);
+    lastProjectedStarsRef.current = 3;
+    winCelebrateTimerRef.current = 0;
     usedHintRef.current = false;
     setPhase('drawing');
+    setWinOverlayReady(false);
     setInkUsed(0);
     setTimeLeft(lvl.surviveSec ?? 5.0);
     setFailReason('');
@@ -263,6 +269,21 @@ export const DrawGame: React.FC<DrawGameProps> = ({
       setInkUsed(curLen);
       sound.playDrawTick(curLen / level.maxInk);
       if (Math.random() < 0.45) spawnSparks(last.x, last.y, '#6ee7b7', 2);
+      // Save-the-Doge live star threshold drop feedback!
+      const nextProj = curLen <= level.star3Ink ? 3 : curLen <= level.star2Ink ? 2 : 1;
+      if (nextProj < lastProjectedStarsRef.current) {
+        lastProjectedStarsRef.current = nextProj;
+        haptic('tap');
+        ripplesRef.current.push({
+          x: last.x,
+          y: Math.max(44, last.y - 16),
+          color: '#fbbf24',
+          maxR: 34,
+          life: 0,
+          maxLife: 0.55,
+          label: nextProj === 2 ? '★3 線過了!' : '★2 線過了!',
+        });
+      }
     }
   };
 
@@ -303,6 +324,50 @@ export const DrawGame: React.FC<DrawGameProps> = ({
         mood,
         timeSec: t,
       });
+
+      // Save-the-Doge Victory Smug Sunglasses & Taunt Speech Bubble!
+      if (curPhase === 'won' && !stung) {
+        const headY = y + r - 39.5;
+        ctx.save();
+        // Deal-With-It Black Shades + White Specular Slash
+        ctx.fillStyle = '#09090b';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.roundRect(x - 10, headY - 3, 9, 5.5, 1.5);
+        ctx.roundRect(x + 1, headY - 3, 9, 5.5, 1.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillRect(x - 1.5, headY - 1.6, 3, 1.8);
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x - 8, headY + 1.2);
+        ctx.lineTo(x - 4, headY - 2);
+        ctx.moveTo(x + 3, headY + 1.2);
+        ctx.lineTo(x + 7, headY - 2);
+        ctx.stroke();
+
+        // Smug taunt speech bubble above main hero!
+        if (!isHostage) {
+          const bob = Math.sin(t * 10) * 2.5;
+          const bx = x;
+          const by = headY - 24 + bob;
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(bx - 36, by - 11, 72, 21, 999);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '900 10.5px "Noto Sans TC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('😎 咬不到我!', bx, by - 0.5);
+        }
+        ctx.restore();
+      }
 
       // Subtle safe-zone halo during drawing phase
       if (curPhase === 'drawing') {
@@ -419,6 +484,8 @@ export const DrawGame: React.FC<DrawGameProps> = ({
           arcadeBgm.setIntense(false);
           confetti({ particleCount: 75, spread: 70, origin: { y: 0.6 } });
           setPhase('won');
+          winCelebrateTimerRef.current = 0;
+          setWinOverlayReady(false);
           const usedLen = world.stroke?.length ?? 0;
           let stars = usedLen <= level.star3Ink ? 3 : usedLen <= level.star2Ink ? 2 : 1;
           if (usedHintRef.current) stars = Math.min(stars, 2);
@@ -430,9 +497,21 @@ export const DrawGame: React.FC<DrawGameProps> = ({
           onLevelClear(level.id, stars, coins, wallSec, inkLeftPct);
         }
       } else {
-        // Keep explosion visual decaying after win/loss
+        // Keep explosion visual decaying after win/loss + dizzy bee tumble celebration on win!
         for (const bm of world.bombs) {
           if (bm.exploded) bm.explosionAge += dt;
+        }
+        if (world.phase === 'won') {
+          winCelebrateTimerRef.current += dt;
+          for (const bee of world.bees) {
+            bee.vy += 320 * dt;
+            bee.vx *= 0.95;
+            bee.x += bee.vx * dt;
+            bee.y += bee.vy * dt;
+          }
+          if (winCelebrateTimerRef.current >= 0.78) {
+            setWinOverlayReady(true);
+          }
         }
       }
 
@@ -823,14 +902,15 @@ export const DrawGame: React.FC<DrawGameProps> = ({
             drawInkPolyline(ctx, world.stroke.worldPts, true, nowSec);
           }
 
-          // 13. Angry Buzzing Bees
+          // 13. Angry Buzzing Bees (Dizzy Tumbling Stars on Win!)
           for (const bee of world.bees) {
             ctx.save();
             ctx.translate(bee.x, bee.y);
-            const ang = Math.atan2(bee.vy, bee.vx);
+            const isDizzy = world.phase === 'won';
+            const ang = isDizzy ? nowSec * 9 + bee.id : Math.atan2(bee.vy, bee.vx);
             ctx.rotate(ang);
             // Flapping wings
-            const wingY = Math.sin(nowSec * 65 + bee.id) * 4;
+            const wingY = Math.sin(nowSec * (isDizzy ? 22 : 65) + bee.id) * 4;
             ctx.fillStyle = 'rgba(224, 242, 254, 0.78)';
             ctx.beginPath();
             ctx.ellipse(-1, -7 + wingY * 0.4, 5.5, 3, -0.4, 0, Math.PI * 2);
@@ -851,12 +931,29 @@ export const DrawGame: React.FC<DrawGameProps> = ({
             ctx.moveTo(2.5, -5);
             ctx.lineTo(2.5, 5);
             ctx.stroke();
-            // Angry eye + stinger
-            ctx.fillStyle = '#ef4444';
-            ctx.beginPath();
-            ctx.arc(5, -1.5, 1.5, 0, Math.PI * 2);
-            ctx.fill();
+            // Angry eye or dizzy X eye
+            if (isDizzy) {
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(3.5, -3);
+              ctx.lineTo(6.5, 0);
+              ctx.moveTo(6.5, -3);
+              ctx.lineTo(3.5, 0);
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = '#ef4444';
+              ctx.beginPath();
+              ctx.arc(5, -1.5, 1.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
             ctx.restore();
+            if (isDizzy) {
+              ctx.fillStyle = '#fde047';
+              ctx.beginPath();
+              ctx.arc(bee.x + Math.cos(nowSec * 11 + bee.id) * 10, bee.y - 10, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
 
           // 14. Sparks & Impact Ripples + Manga Callouts FX
@@ -886,22 +983,34 @@ export const DrawGame: React.FC<DrawGameProps> = ({
             }
           }
 
-          // 15. Big Dramatic Countdown Pill on Canvas while Running!
+          // 15. Big Dramatic Countdown Pill + Last-2-Second Heartbeat Tension Edge Vignette!
           if (world.phase === 'running') {
             const rem = Math.max(0, world.surviveSec - world.elapsed);
+            const isFinal2s = rem <= 2.0;
+            if (isFinal2s) {
+              const pulseAlpha = (0.14 + Math.abs(Math.sin(nowSec * 8.5)) * 0.24) * (1 - rem / 2.2 + 0.35);
+              ctx.save();
+              ctx.strokeStyle = rem <= 1.0 ? `rgba(52, 211, 153, ${pulseAlpha.toFixed(2)})` : `rgba(244, 63, 94, ${pulseAlpha.toFixed(2)})`;
+              ctx.lineWidth = 18;
+              ctx.strokeRect(9, 9, WORLD_W - 18, WORLD_H - 18);
+              ctx.restore();
+            }
+            const beatScale = isFinal2s ? 1 + Math.abs(Math.sin(nowSec * 9.5)) * 0.12 : 1;
             ctx.save();
-            ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
-            ctx.strokeStyle = rem <= 1.5 ? '#34d399' : '#fbbf24';
-            ctx.lineWidth = 2.5;
+            ctx.translate(WORLD_W / 2, 30);
+            ctx.scale(beatScale, beatScale);
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.84)';
+            ctx.strokeStyle = rem <= 1.2 ? '#34d399' : isFinal2s ? '#fb7185' : '#fbbf24';
+            ctx.lineWidth = 2.8;
             ctx.beginPath();
-            ctx.roundRect(WORLD_W / 2 - 54, 12, 108, 36, 18);
+            ctx.roundRect(-56, -18, 112, 36, 18);
             ctx.fill();
             ctx.stroke();
-            ctx.fillStyle = rem <= 1.5 ? '#6ee7b7' : '#fef08a';
+            ctx.fillStyle = rem <= 1.2 ? '#6ee7b7' : isFinal2s ? '#fda4af' : '#fef08a';
             ctx.font = '900 18px system-ui, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(`🛡️ ${rem.toFixed(1)}s`, WORLD_W / 2, 31);
+            ctx.fillText(`🛡️ ${rem.toFixed(1)}s`, 0, 1);
             ctx.restore();
           }
 
@@ -993,21 +1102,46 @@ export const DrawGame: React.FC<DrawGameProps> = ({
           <span className="flex items-center gap-1 font-black text-emerald-300">
             <Pencil className="w-3.5 h-3.5" /> 剩餘墨水 {inkPct}%
           </span>
-          <div className="relative w-32 h-3 rounded-full bg-slate-800 overflow-hidden border border-slate-700">
+          <div className="relative w-44 h-4 rounded-full bg-slate-800 border border-slate-700 overflow-visible">
+            <div className="absolute inset-0 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-75 ${
+                  projectedStars === 3
+                    ? 'bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300'
+                    : projectedStars === 2
+                      ? 'bg-gradient-to-r from-amber-500 to-yellow-300'
+                      : 'bg-gradient-to-r from-rose-500 to-orange-400'
+                }`}
+                style={{ width: `${inkPct}%` }}
+              />
+            </div>
+            {/* Save-the-Doge Pinned Star Threshold Markers directly on Ink Ruler! */}
             <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-400 via-emerald-400 to-teal-300 transition-all duration-75"
-              style={{ width: `${inkPct}%` }}
-            />
-            <div
-              className="absolute top-0 bottom-0 w-0.5 bg-white/80"
-              style={{ left: `${star3PosPct}%` }}
+              className="absolute -top-1.5 -bottom-1.5 flex flex-col items-center pointer-events-none"
+              style={{ left: `${star3PosPct}%`, transform: 'translateX(-50%)' }}
               title="3 星省墨門檻"
-            />
+            >
+              <span className={`text-[11px] leading-none transition-transform ${projectedStars >= 3 ? 'text-amber-300 scale-110 drop-shadow-[0_0_6px_rgba(251,191,36,0.9)]' : 'text-slate-600 scale-90'}`}>
+                ★
+              </span>
+              <span className="w-0.5 flex-1 bg-white/80 rounded-full" />
+            </div>
             <div
-              className="absolute top-0 bottom-0 w-0.5 bg-amber-300/70"
-              style={{ left: `${star2PosPct}%` }}
+              className="absolute -top-1.5 -bottom-1.5 flex flex-col items-center pointer-events-none"
+              style={{ left: `${star2PosPct}%`, transform: 'translateX(-50%)' }}
               title="2 星省墨門檻"
-            />
+            >
+              <span className={`text-[11px] leading-none transition-transform ${projectedStars >= 2 ? 'text-amber-300 scale-110 drop-shadow-[0_0_6px_rgba(251,191,36,0.9)]' : 'text-slate-600 scale-90'}`}>
+                ★
+              </span>
+              <span className="w-0.5 flex-1 bg-amber-300/80 rounded-full" />
+            </div>
+            <div
+              className="absolute -top-1.5 -bottom-1.5 left-1 flex flex-col items-center pointer-events-none"
+              title="1 星最低保底"
+            >
+              <span className="text-[11px] leading-none text-amber-300">★</span>
+            </div>
           </div>
           <span className="text-amber-300 font-black tracking-tighter">
             {'★'.repeat(projectedStars)}
@@ -1034,8 +1168,8 @@ export const DrawGame: React.FC<DrawGameProps> = ({
           </div>
         )}
 
-        {/* Win Overlay */}
-        {phase === 'won' && !challengeMode && (
+        {/* Win Overlay (delayed 0.78s so player enjoys smug sunglasses + dizzy falling bees!) */}
+        {phase === 'won' && winOverlayReady && !challengeMode && (
           <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
             <div className="px-3.5 py-1 rounded-full bg-emerald-400/20 border-2 border-emerald-400 text-emerald-300 text-xs font-black tracking-widest mb-2 rotate-[-2deg]">
               【RESCUE COMPLETE!! 完美守護 5 秒！】

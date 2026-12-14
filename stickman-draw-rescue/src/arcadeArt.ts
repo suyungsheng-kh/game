@@ -224,10 +224,15 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
   const sx = (1 / Math.sqrt(Math.max(0.6, squashY))) * scale * facing;
   const sy = squashY * scale;
 
-  // Ground Shadow
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.36)';
+  // Soft 2-layer 2.5D Ground Contact Shadow
+  const shR = (isBoss ? 17 : 12) * scale;
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.2)';
   ctx.beginPath();
-  ctx.ellipse(0, 0, (isBoss ? 16 : 11) * scale, 3.6 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0.5, shR * 1.25, 4.4 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, shR * 0.82, 2.8 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const bounce =
@@ -305,44 +310,70 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
 
   const legSwing = stride > 0 ? Math.sin(timeSec * 15 * stride) * 7.5 : 0;
   const armWave = mood === 'panic' || isHostage ? Math.sin(timeSec * 14) * 4.5 : 0;
+  const inkW = isBoss ? 7.4 : 5.8;
+  const coreW = isBoss ? 4.4 : 3.2;
 
-  // Double-pass Cel-Shaded Body (Dark Ink Outline + Vibrant Core)
-  for (const pass of [
-    { w: isBoss ? 7.2 : 5.6, col: INK },
-    { w: isBoss ? 4.2 : 3.0, col: coreColor },
-  ]) {
-    ctx.strokeStyle = pass.col;
-    ctx.lineWidth = pass.w;
+  const traceBackLimbs = () => {
     ctx.beginPath();
-    // Bent Knees Legs
+    // Back leg
     ctx.moveTo(0, hipY);
     ctx.lineTo(-4 - legSwing * 0.5, -7);
     ctx.lineTo(-6 - legSwing, 0);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(4 + legSwing * 0.5, -7);
-    ctx.lineTo(6 + legSwing, 0);
+    // Back arm
+    ctx.moveTo(0, neckY + 3);
+    if (mood === 'cool') ctx.lineTo(-9, neckY - 7);
+    else if (mood === 'panic' || isHostage) ctx.lineTo(-10, neckY - 5 + armWave);
+    else ctx.lineTo(-8, neckY + 9 + legSwing * 0.4);
+    ctx.stroke();
+  };
+
+  const traceFrontBody = () => {
+    ctx.beginPath();
     // Torso
     ctx.moveTo(0, hipY);
     ctx.lineTo(0, neckY);
-    // Expressive Arms
-    if (mood === 'cool') {
-      ctx.moveTo(0, neckY + 3);
-      ctx.lineTo(-9, neckY - 7);
-      ctx.moveTo(0, neckY + 3);
-      ctx.lineTo(9, neckY - 7);
-    } else if (mood === 'panic' || isHostage) {
-      ctx.moveTo(0, neckY + 3);
-      ctx.lineTo(-10, neckY - 5 + armWave);
-      ctx.moveTo(0, neckY + 3);
-      ctx.lineTo(10, neckY - 5 - armWave);
-    } else {
-      ctx.moveTo(0, neckY + 3);
-      ctx.lineTo(-8, neckY + 9 + legSwing * 0.4);
-      ctx.moveTo(0, neckY + 3);
-      ctx.lineTo(10, neckY + 2 - legSwing * 0.4);
-    }
+    // Front leg
+    ctx.moveTo(0, hipY);
+    ctx.lineTo(4 + legSwing * 0.5, -7);
+    ctx.lineTo(6 + legSwing, 0);
+    // Front arm
+    ctx.moveTo(0, neckY + 3);
+    if (mood === 'cool') ctx.lineTo(9, neckY - 7);
+    else if (mood === 'panic' || isHostage) ctx.lineTo(10, neckY - 5 - armWave);
+    else ctx.lineTo(10, neckY + 2 - legSwing * 0.4);
     ctx.stroke();
-  }
+  };
+
+  // 2.5D Layered Back Limbs (ink -> core -> depth shadow veil)
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = inkW;
+  traceBackLimbs();
+  ctx.strokeStyle = coreColor;
+  ctx.lineWidth = coreW;
+  traceBackLimbs();
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+  ctx.lineWidth = coreW;
+  traceBackLimbs();
+
+  // 2.5D Cylindrical Front Body & Limbs (ink -> core -> top-left tubular specular rim!)
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = inkW;
+  traceFrontBody();
+  ctx.strokeStyle = coreColor;
+  ctx.lineWidth = coreW;
+  traceFrontBody();
+  ctx.save();
+  ctx.translate(-0.85, -0.85);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.46)';
+  ctx.lineWidth = Math.max(1.0, coreW * 0.34);
+  traceFrontBody();
+  ctx.restore();
+
+  // Subtle Chin-to-Neck 3D Occlusion Shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(0, neckY + 0.5, 3.2, 1.5, 0, 0, Math.PI * 2);
+  ctx.fill();
 
   // Flowing Headband Tails behind head!
   if (hbColor) {
@@ -478,8 +509,37 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
     ctx.restore();
   }
 
-  // Head (Cel-shaded white or demon crimson tint)
-  ctx.fillStyle = mood === 'dizzy' ? '#fecdd3' : isBoss ? '#fee2e2' : isGoblin ? '#dcfce7' : isDemon ? '#ffedd5' : '#ffffff';
+  // 2.5D Sphere-Shaded Head (Top-left lit radial gradient + specular highlight + rim bounce!)
+  const headGrad = ctx.createRadialGradient(
+    -headR * 0.34,
+    headY - headR * 0.36,
+    headR * 0.12,
+    0,
+    headY,
+    headR * 1.1
+  );
+  if (mood === 'dizzy') {
+    headGrad.addColorStop(0, '#fff1f2');
+    headGrad.addColorStop(0.65, '#fecdd3');
+    headGrad.addColorStop(1, '#fda4af');
+  } else if (isBoss) {
+    headGrad.addColorStop(0, '#fff1f2');
+    headGrad.addColorStop(0.6, '#fecaca');
+    headGrad.addColorStop(1, '#f87171');
+  } else if (isGoblin) {
+    headGrad.addColorStop(0, '#f0fdf4');
+    headGrad.addColorStop(0.62, '#bbf7d0');
+    headGrad.addColorStop(1, '#4ade80');
+  } else if (isDemon) {
+    headGrad.addColorStop(0, '#fff7ed');
+    headGrad.addColorStop(0.62, '#fed7aa');
+    headGrad.addColorStop(1, '#fb923c');
+  } else {
+    headGrad.addColorStop(0, '#ffffff');
+    headGrad.addColorStop(0.62, '#f1f5f9');
+    headGrad.addColorStop(1, '#cbd5e1');
+  }
+  ctx.fillStyle = headGrad;
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.8;
   ctx.beginPath();
@@ -487,12 +547,23 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
   ctx.fill();
   ctx.stroke();
 
-  // Headband across forehead
+  // Crisp 3D Forehead Specular Gloss Bean!
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+  ctx.beginPath();
+  ctx.ellipse(-headR * 0.34, headY - headR * 0.38, headR * 0.28, headR * 0.15, -0.55, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Headband across forehead + subtle top specular glint
   if (hbColor) {
     ctx.strokeStyle = hbColor;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.1;
     ctx.beginPath();
     ctx.arc(0, headY, headR - 1.2, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(0, headY - 0.5, headR - 1.3, Math.PI * 1.22, Math.PI * 1.52);
     ctx.stroke();
   }
 

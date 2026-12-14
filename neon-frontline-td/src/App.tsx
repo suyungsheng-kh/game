@@ -118,6 +118,20 @@ export default function App() {
     return () => cancelAnimationFrame(rafId);
   }, [engine]);
 
+  // Spacebar triggers Active EMP Nova Ultimate!
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !e.repeat) {
+        if (engine.triggerEmpNova()) {
+          e.preventDefault();
+          setSnap(engine.getSnapshot());
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [engine]);
+
   // Roll 3 Roguelike upgrade cards whenever pendingLevelUps > 0
   useEffect(() => {
     if (
@@ -558,6 +572,46 @@ export default function App() {
             className="h-full w-full touch-none cursor-crosshair block"
           />
 
+          {/* Active EMP Nova Ultimate Button (Bottom-Left of Arena — Space or Tap!) */}
+          {snap.outcome === 'playing' && (
+            <button
+              onClick={() => {
+                if (engine.triggerEmpNova()) setSnap(engine.getSnapshot());
+              }}
+              disabled={snap.empCharge < 100}
+              title="電磁脈衝清屏大絕：蒸發全屏敵彈並反制充能（空白鍵 Space 釋放）"
+              className={`absolute bottom-3 left-3 z-20 flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-[11px] font-black transition-all ${
+                snap.empCharge >= 100
+                  ? 'animate-bounce cursor-pointer border-cyan-300 bg-gradient-to-r from-cyan-500 via-sky-400 to-amber-300 text-slate-950 shadow-[0_0_20px_rgba(56,189,248,0.85)]'
+                  : 'cursor-not-allowed border-slate-700 bg-slate-950/80 text-slate-400'
+              }`}
+            >
+              <span>⚡</span>
+              <span>
+                {snap.empCharge >= 100 ? 'EMP 清屏 (Space)' : `EMP ${snap.empCharge}%`}
+              </span>
+            </button>
+          )}
+
+          {/* Active Dual-Chip Synergy Evolution Badges (Top-Left of Arena!) */}
+          {snap.activeSynergies.length > 0 && snap.outcome === 'playing' && (
+            <div className="pointer-events-none absolute left-2.5 top-2.5 z-20 flex flex-col gap-1">
+              {snap.activeSynergies.map((syn) => (
+                <span
+                  key={syn}
+                  className="rounded-full border border-amber-300/80 bg-amber-950/85 px-2.5 py-0.5 text-[10px] font-black text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.45)]"
+                >
+                  🌟{' '}
+                  {syn === 'supernova'
+                    ? '超新星稜鏡砲'
+                    : syn === 'plasma_storm'
+                      ? '電漿共振風暴'
+                      : '量子幻影極速'}
+                </span>
+              ))}
+            </div>
+          )}
+
           {/* Sandbox Inline Box Editor Popover */}
           {snap.mode === 'sandbox' && selectedBox && (
             <div className="absolute top-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5 rounded-xl border border-cyan-400/50 bg-slate-950/95 px-3 py-2 shadow-2xl backdrop-blur-md">
@@ -600,6 +654,17 @@ export default function App() {
               <div className="flex w-full flex-col gap-2.5">
                 {draftCards.map((card) => {
                   const currentLv = snap.acquiredCards[card.id] || 0;
+                  const synergyHint =
+                    (card.id === 'fan_volley' && (snap.acquiredCards['pierce_round'] || 0) > 0) ||
+                    (card.id === 'pierce_round' && (snap.acquiredCards['fan_volley'] || 0) > 0)
+                      ? '🌟 觸發進化：超新星稜鏡砲'
+                      : (card.id === 'splash_warhead' && (snap.acquiredCards['wall_overcharge'] || 0) > 0) ||
+                          (card.id === 'wall_overcharge' && (snap.acquiredCards['splash_warhead'] || 0) > 0)
+                        ? '🌟 觸發進化：電漿共振風暴'
+                        : (card.id === 'rapid_barrel' && (snap.acquiredCards['ricochet_coat'] || 0) > 0) ||
+                            (card.id === 'ricochet_coat' && (snap.acquiredCards['rapid_barrel'] || 0) > 0)
+                          ? '🌟 觸發進化：量子幻影極速'
+                          : null;
                   const rarityStyles =
                     card.rarity === 'legendary'
                       ? 'border-amber-400/80 bg-gradient-to-r from-amber-950/90 via-slate-900/95 to-amber-950/70 hover:border-yellow-300 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
@@ -640,6 +705,11 @@ export default function App() {
                           {currentLv > 0 && (
                             <span className="text-[10px] font-bold text-slate-400">
                               Lv.{currentLv} → {currentLv + 1}
+                            </span>
+                          )}
+                          {synergyHint && (
+                            <span className="animate-pulse rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
+                              {synergyHint}
                             </span>
                           )}
                         </div>

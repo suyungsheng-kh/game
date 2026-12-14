@@ -211,6 +211,7 @@ export interface RunnerSimWorld {
   bossHp: number;
   bossMaxHp: number;
   bossClashTimer: number;
+  giantTimer: number; // Mob Control Giant Champion active duration!
   failReason: string;
   events: RunnerEventFx[];
 }
@@ -331,6 +332,7 @@ export function createRunnerWorld(level: RunnerLevelDef): RunnerSimWorld {
     bossHp: level.bossHp,
     bossMaxHp: level.bossHp,
     bossClashTimer: 0,
+    giantTimer: 0,
     failReason: '',
     events: [],
   };
@@ -352,6 +354,9 @@ export function stepRunnerWorld(world: RunnerSimWorld, dt: number): void {
   world.events.length = 0;
   const clampedDt = Math.min(dt, 1 / 24);
   world.time += clampedDt;
+  if (world.giantTimer > 0) {
+    world.giantTimer = Math.max(0, world.giantTimer - clampedDt);
+  }
 
   // Update popups
   for (const p of world.popups) p.age += clampedDt;
@@ -587,28 +592,47 @@ export function stepRunnerWorld(world: RunnerSimWorld, dt: number): void {
         if (Math.abs(world.playerX - obj.x) <= 0.24 + squadR * 0.45) {
           // Physically shatter the barrel on collision so stickmen NEVER clip through a solid barrel!
           obj.broken = true;
-          const pushDir = world.playerX >= obj.x ? 1 : -1;
-          world.playerX = Math.max(-0.82, Math.min(0.82, world.playerX + pushDir * 0.14));
-          const lost = Math.min(world.crowd, Math.max(4, Math.round(world.crowd * 0.24)));
-          world.crowd = Math.max(0, world.crowd - lost);
-          addPopup(world, obj.x, obj.z, `💥 -${lost}`, '#fb923c');
-          world.events.push({ type: 'clash', x: obj.x, z: obj.z });
-          if (world.crowd <= 0) {
-            failWorld(world, '🛢️ 沒打爆鐵桶直接撞上去了！提早對準鐵桶傾瀉火力或閃開！');
-            return;
+          if (world.giantTimer > 0) {
+            // Mob Control Giant Champion one-punch smashes barrels for FREE + instant reward!
+            if (obj.rewardKind === 'firepower') {
+              world.firepower = Math.min(3, world.firepower + 1);
+              addPopup(world, obj.x, obj.z, '👑 巨人破桶 🔥火力UP!', '#fde047');
+            } else {
+              world.crowd = Math.min(9999, world.crowd + obj.rewardValue);
+              world.peakCrowd = Math.max(world.peakCrowd, world.crowd);
+              addPopup(world, obj.x, obj.z, `👑 巨人破桶 +${obj.rewardValue}`, '#fde047');
+            }
+            world.events.push({ type: 'barrel_break', x: obj.x, z: obj.z });
+          } else {
+            const pushDir = world.playerX >= obj.x ? 1 : -1;
+            world.playerX = Math.max(-0.82, Math.min(0.82, world.playerX + pushDir * 0.14));
+            const lost = Math.min(world.crowd, Math.max(4, Math.round(world.crowd * 0.24)));
+            world.crowd = Math.max(0, world.crowd - lost);
+            addPopup(world, obj.x, obj.z, `💥 -${lost}`, '#fb923c');
+            world.events.push({ type: 'clash', x: obj.x, z: obj.z });
+            if (world.crowd <= 0) {
+              failWorld(world, '🛢️ 沒打爆鐵桶直接撞上去了！提早對準鐵桶傾瀉火力或閃開！');
+              return;
+            }
           }
         }
       }
     } else if (obj.kind === 'enemy_squad' && !obj.cleared) {
       if (prevZ < obj.z && world.playerZ >= obj.z) {
         const distX = Math.abs(world.playerX - obj.x);
-        if (distX <= obj.width * 0.5 + squadR * 0.55) {
+        if (distX <= obj.width * 0.46 + squadR * 0.42) {
           obj.cleared = true;
-          const efficiency = world.firepower >= 2 ? 0.85 : 1.0;
+          const efficiency = (world.firepower >= 2 ? 0.85 : 1.0) * (world.giantTimer > 0 ? 0.55 : 1.0);
           const cost = Math.ceil(obj.count * efficiency);
           if (world.crowd > cost) {
             world.crowd -= cost;
-            addPopup(world, obj.x, obj.z, `⚔️ -${cost}`, '#fca5a5');
+            addPopup(
+              world,
+              obj.x,
+              obj.z,
+              world.giantTimer > 0 ? `👊 巨人橫掃 -${cost}` : `⚔️ -${cost}`,
+              world.giantTimer > 0 ? '#fde047' : '#fca5a5'
+            );
             world.events.push({ type: 'clash', x: obj.x, z: obj.z });
           } else {
             failWorld(world, `⚔️ 紅軍小隊（${obj.count} 人）擋住了去路！先多衝藍門擴編兵力吧！`);

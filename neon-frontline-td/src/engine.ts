@@ -98,6 +98,9 @@ export class NeonTerritoryEngine {
   public lastStandActive = false;
   public feverCharge = 0; // 0..100
   public feverTimer = 0; // >0 while 4s FEVER active
+  public empCharge = 45; // 0..100 Vampire Survivors / Archero Active EMP Nova Ultimate!
+  private empWaveAnim = 0; // >0 expanding EMP shockwave ring (0..1)
+  public activeSynergies: string[] = [];
   private boxCombo = 0;
   private flashAlpha = 0;
   private animTime = 0;
@@ -397,6 +400,9 @@ export class NeonTerritoryEngine {
     this.selectedBoxId = null;
     this.feverCharge = 0;
     this.feverTimer = 0;
+    this.empCharge = 45;
+    this.empWaveAnim = 0;
+    this.activeSynergies = [];
     this.boxCombo = 0;
     this.flashAlpha = 0;
     arcadeBgm.setIntense(false);
@@ -537,11 +543,15 @@ export class NeonTerritoryEngine {
     this.selectedBoxId = null;
     this.feverCharge = 0;
     this.feverTimer = 0;
+    this.empCharge = Math.max(45, this.empCharge);
+    this.empWaveAnim = 0;
     this.boxCombo = 0;
     this.flashAlpha = 0;
     arcadeBgm.setIntense(false);
 
     if (fullReset) {
+      this.empCharge = 45;
+      this.activeSynergies = [];
       this.xp = 0;
       this.xpToNext = 110;
       this.level = 1;
@@ -733,6 +743,49 @@ export class NeonTerritoryEngine {
   public selectUpgrade(cardId: string) {
     this.acquiredCards[cardId] = (this.acquiredCards[cardId] || 0) + 1;
     applyUpgradeCard(cardId, this.player, this.boxes);
+
+    // Vampire Survivors Dual-Chip Synergy Evolutions!
+    const has = (id: string) => (this.acquiredCards[id] || 0) > 0;
+    const unlockSynergy = (key: string, label: string, applyFn: () => void) => {
+      if (!this.activeSynergies.includes(key)) {
+        this.activeSynergies.push(key);
+        applyFn();
+        this.flashAlpha = 0.45;
+        playComboChime(10);
+        haptic('boss');
+        this.floatingTexts.push({
+          x: CANVAS_W * 0.5,
+          y: Y_MID - 30,
+          vy: -32,
+          text: `🌟 羈絆進化！${label}`,
+          color: '#fde047',
+          life: 2.1,
+          maxLife: 2.1,
+          scale: 1.25,
+        });
+      }
+    };
+    if (has('fan_volley') && has('pierce_round')) {
+      unlockSynergy('supernova', '超新星稜鏡砲', () => {
+        this.player.multishot += 2;
+        this.player.pierce += 1;
+      });
+    }
+    if (has('splash_warhead') && has('wall_overcharge')) {
+      unlockSynergy('plasma_storm', '電漿共振風暴', () => {
+        this.player.splashRadius += 1;
+        this.player.chargePower *= 1.35;
+        this.player.bonusAmmoQueue += 35;
+      });
+    }
+    if (has('rapid_barrel') && has('ricochet_coat')) {
+      unlockSynergy('quantum_phantom', '量子幻影極速', () => {
+        this.player.fireRate *= 1.28;
+        this.player.maxBounces += 3;
+        this.player.bulletSpeed += 90;
+      });
+    }
+
     // Sync box charges array bounds
     for (let i = 0; i < this.boxes.length; i++) {
       this.boxCharges[i].yellow = this.boxes[i].charge;
@@ -741,6 +794,63 @@ export class NeonTerritoryEngine {
       this.pendingLevelUps--;
     }
     sound.playCardSelect();
+  }
+
+  public triggerEmpNova(): boolean {
+    if (this.outcome !== 'playing' || this.paused || this.empCharge < 100) return false;
+    this.empCharge = 0;
+    this.empWaveAnim = 0.01;
+    this.flashAlpha = 0.58;
+    haptic('boss');
+    playComboChime(11);
+    sound.playBoxTrigger(99);
+
+    // Vaporize ALL enemy blue bullets and convert 45% into yellow bonus barrage!
+    let clearedBlue = 0;
+    for (let i = this.bullets.length - 1; i >= 0; i--) {
+      const b = this.bullets[i];
+      if (b.team === 2) {
+        clearedBlue++;
+        if (this.sparks.length < 220) {
+          this.sparks.push({
+            x: b.x,
+            y: b.y,
+            vx: (Math.random() - 0.5) * 180,
+            vy: (Math.random() - 0.5) * 180,
+            life: 0.35,
+            maxLife: 0.35,
+            color: '#38bdf8',
+            size: 3.2,
+          });
+        }
+        this.bullets.splice(i, 1);
+      }
+    }
+
+    const bonusVolley = Math.max(24, Math.min(110, 20 + Math.round(clearedBlue * 0.45)));
+    this.player.bonusAmmoQueue = Math.min(350, this.player.bonusAmmoQueue + bonusVolley);
+    this.enemy.coreHp = Math.max(1, this.enemy.coreHp - 10);
+
+    // Supercharge all 8 side boxes toward Yellow!
+    for (let i = 0; i < this.boxes.length; i++) {
+      this.boxCharges[i].yellow = Math.min(
+        this.boxes[i].maxCharge * 0.96,
+        this.boxCharges[i].yellow + this.boxes[i].maxCharge * 0.45
+      );
+      this.boxes[i].triggerPulse = 0.9;
+    }
+
+    this.floatingTexts.push({
+      x: CANVAS_W * 0.5,
+      y: Y_MID,
+      vy: -36,
+      text: `⚡ EMP 脈衝清屏！彈幕 +${bonusVolley}`,
+      color: '#38bdf8',
+      life: 1.5,
+      maxLife: 1.5,
+      scale: 1.25,
+    });
+    return true;
   }
 
   public setBoxPreset(boxId: number, kind: 'add' | 'multiply', value: number) {
@@ -799,6 +909,11 @@ export class NeonTerritoryEngine {
 
   private stepSingle(dt: number) {
     this.animTime += dt;
+    this.empCharge = Math.min(100, this.empCharge + dt * 7.5);
+    if (this.empWaveAnim > 0) {
+      this.empWaveAnim += dt * 2.1;
+      if (this.empWaveAnim >= 1) this.empWaveAnim = 0;
+    }
     const yellowPct = (this.yellowCells / Math.max(1, this.totalArenaCells)) * 100;
     const bluePct = 100 - yellowPct;
     this.lastStandActive = yellowPct < 28;
@@ -1396,6 +1511,8 @@ export class NeonTerritoryEngine {
       pendingLevelUps: this.pendingLevelUps,
       outcome: this.outcome,
       acquiredCards: { ...this.acquiredCards },
+      activeSynergies: [...this.activeSynergies],
+      empCharge: Math.floor(this.empCharge),
       selectedBoxId: this.selectedBoxId,
     };
   }
@@ -1489,6 +1606,62 @@ export class NeonTerritoryEngine {
         this.player.x + Math.cos(this.player.angle) * 260,
         this.player.y + Math.sin(this.player.angle) * 260
       );
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 8.5 Archero Boss Surge Red Laser Telegraph (1.35s warning before enemy surge barrage!)
+    const showBossTelegraph =
+      this.outcome === 'playing' &&
+      ((this.mode === 'roguelike' && this.wave >= 2) || this.mode === 'campaign') &&
+      this.enemyBurstTimer > 0 &&
+      this.enemyBurstTimer <= 1.35;
+    if (showBossTelegraph) {
+      const urg = 1 - this.enemyBurstTimer / 1.35; // 0 -> 1
+      const blink = 0.45 + Math.abs(Math.sin(this.animTime * 22)) * 0.5;
+      ctx.save();
+      ctx.strokeStyle = `rgba(244, 63, 94, ${(blink * (0.45 + urg * 0.5)).toFixed(2)})`;
+      ctx.lineWidth = 2.2 + urg * 2.4;
+      ctx.setLineDash([10, 6]);
+      ctx.lineDashOffset = -this.animTime * 90;
+      for (const spread of [-0.22, 0, 0.22]) {
+        const a = this.enemy.angle + spread;
+        ctx.beginPath();
+        ctx.moveTo(this.enemy.x, this.enemy.y);
+        ctx.lineTo(this.enemy.x + Math.cos(a) * 520, this.enemy.y + Math.sin(a) * 520);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      // Crisp warning badge beneath top turret
+      ctx.fillStyle = 'rgba(127, 29, 29, 0.92)';
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(this.enemy.x - 66, this.enemy.y + 44, 132, 22, 999);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fecaca';
+      ctx.font = '900 11px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`⚠️ 重砲蓄力 ${this.enemyBurstTimer.toFixed(1)}s`, this.enemy.x, this.enemy.y + 55);
+      ctx.restore();
+    }
+
+    // 8.6 Active EMP Nova Expanding Electromagnetic Shockwave Ring!
+    if (this.empWaveAnim > 0) {
+      const rad = this.empWaveAnim * 880;
+      const alpha = Math.max(0, 1 - this.empWaveAnim);
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${(alpha * 0.95).toFixed(2)})`;
+      ctx.lineWidth = 14 * alpha + 3;
+      ctx.beginPath();
+      ctx.arc(this.player.x, this.player.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(253, 224, 71, ${(alpha * 0.85).toFixed(2)})`;
+      ctx.lineWidth = 5 * alpha + 1.5;
+      ctx.beginPath();
+      ctx.arc(this.player.x, this.player.y, Math.max(0, rad - 18), 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -1977,6 +2150,14 @@ export class NeonTerritoryEngine {
     ctx.lineWidth = 3.2;
     ctx.stroke();
 
+    // 2.5D cylindrical top-left specular rim highlight on limbs & torso
+    ctx.save();
+    ctx.translate(-0.75, -0.75);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+    ctx.restore();
+
     // Fluttering hero headband tails & Cape (Player with Cross-Game Wearable Skins!)
     const playerSkin = isPlayer ? getActiveSkinColors(this.animTime) : null;
     if (isPlayer && playerSkin) {
@@ -2008,18 +2189,60 @@ export class NeonTerritoryEngine {
       ctx.stroke();
     }
 
-    // Crisp white Stickman head (matches stickmanDraw.ts family!)
+    // 2.5D Volumetric Cel-Shaded Sphere Stickman Head (matches stickmanDraw.ts & arcadeArt.ts family!)
     const shakeX = isPanicking ? Math.sin(this.animTime * 36) * 1.6 : 0;
     const hx = shakeX;
     const hy = headY;
 
-    ctx.fillStyle = '#ffffff';
+    // Subtle chin-to-neck ambient occlusion shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(hx, hy + (isPlayer ? headR * 0.86 : -headR * 0.86), headR * 0.48, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const isEnemyBoss =
+      !isPlayer &&
+      ((this.mode === 'roguelike' && (this.wave - 1) % 5 === 4) ||
+        (this.mode === 'campaign' && this.campaignIsBoss));
+    const headGrad = ctx.createRadialGradient(
+      hx - headR * 0.36,
+      hy - headR * 0.38,
+      headR * 0.12,
+      hx + headR * 0.14,
+      hy + headR * 0.18,
+      headR * 1.15
+    );
+    if (isPlayer) {
+      headGrad.addColorStop(0, '#ffffff');
+      headGrad.addColorStop(0.58, '#f1f5f9');
+      headGrad.addColorStop(1, '#cbd5e1');
+    } else if (isEnemyBoss) {
+      headGrad.addColorStop(0, '#fff1f2');
+      headGrad.addColorStop(0.58, '#ffe4e6');
+      headGrad.addColorStop(1, '#fda4af');
+    } else {
+      headGrad.addColorStop(0, '#ffffff');
+      headGrad.addColorStop(0.58, '#e2e8f0');
+      headGrad.addColorStop(1, '#94a3b8');
+    }
+
+    ctx.fillStyle = headGrad;
     ctx.strokeStyle = outline;
     ctx.lineWidth = 3.4;
     ctx.beginPath();
     ctx.arc(hx, hy, headR, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Glossy forehead specular highlight bean
+    ctx.save();
+    ctx.translate(hx - headR * 0.36, hy - headR * 0.38);
+    ctx.rotate(-0.55);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, headR * 0.28, headR * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
     // Headgear per faction, wearable skin & wave archetype!
     if (isPlayer && playerSkin) {
@@ -2028,6 +2251,12 @@ export class NeonTerritoryEngine {
       ctx.lineWidth = 3.6;
       ctx.beginPath();
       ctx.arc(hx, hy, headR - 1.2, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+      // Subtle specular glint along headband top
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(hx, hy, headR - 2.1, Math.PI * 1.22, Math.PI * 1.56);
       ctx.stroke();
       ctx.fillStyle = playerSkin.accentColor;
       ctx.beginPath();
@@ -2215,14 +2444,22 @@ export class NeonTerritoryEngine {
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // Mini Stickman head
-      ctx.fillStyle = '#ffffff';
+      // Mini 2.5D Volumetric Sphere Stickman head
+      const mhGrad = ctx.createRadialGradient(-2.4, -6.5 + bob, 0.8, 0.8, -3.2 + bob, 7.8);
+      mhGrad.addColorStop(0, '#ffffff');
+      mhGrad.addColorStop(0.6, '#f1f5f9');
+      mhGrad.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = mhGrad;
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(0, -4 + bob, 7, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.beginPath();
+      ctx.ellipse(-2.4, -6.5 + bob, 2.0, 1.0, -0.5, 0, Math.PI * 2);
+      ctx.fill();
 
       // Little helmet band
       ctx.strokeStyle = borderCore;

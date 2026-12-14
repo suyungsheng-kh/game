@@ -715,32 +715,62 @@
           </div>
 
           <div class="hero-title-wrap">
-            <!-- Expressive Animated Stickman Trio Mascot Emblem -->
+            <!-- Expressive Animated 2.5D Volumetric Stickman Trio Mascot Emblem -->
             <svg class="mascot-svg mascot-bob" viewBox="0 0 110 86" fill="none">
-              <!-- Glow platform -->
+              <defs>
+                <radialGradient id="stickHead3d" cx="35%" cy="30%" r="72%" fx="30%" fy="25%">
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="58%" stop-color="#f1f5f9" />
+                  <stop offset="100%" stop-color="#cbd5e1" />
+                </radialGradient>
+                <linearGradient id="goldenPin3d" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#fef08a" />
+                  <stop offset="55%" stop-color="#f59e0b" />
+                  <stop offset="100%" stop-color="#b45309" />
+                </linearGradient>
+              </defs>
+              <!-- 2-layer glow & contact platform -->
               <ellipse cx="55" cy="77" rx="46" ry="6" fill="rgba(251,191,36,0.22)" />
+              <ellipse cx="24" cy="74.5" rx="9" ry="2.6" fill="rgba(15,23,42,0.45)" />
+              <ellipse cx="86" cy="74.5" rx="9" ry="2.6" fill="rgba(15,23,42,0.45)" />
+              <ellipse cx="55" cy="75.5" rx="13" ry="3.4" fill="rgba(15,23,42,0.52)" />
               <!-- Left Stickman (Driver Cyan) -->
-              <circle cx="24" cy="34" r="8.5" fill="#ffffff" stroke="#0f172a" stroke-width="3" />
+              <path d="M24 42.5 L24 60 M24 47 L14 41 M24 47 L33 51 M24 60 L17 73 M24 60 L30 73" stroke="#0f172a" stroke-width="5.8" stroke-linecap="round" />
+              <path d="M24 42.5 L24 60 M24 47 L14 41 M24 47 L33 51 M24 60 L17 73 M24 60 L30 73" stroke="#7dd3fc" stroke-width="3.2" stroke-linecap="round" />
+              <path d="M23.3 42 L23.3 59.5 M23.3 46.4 L13.5 40.4" stroke="rgba(255,255,255,0.48)" stroke-width="1.1" stroke-linecap="round" />
+              <ellipse cx="24" cy="41.8" rx="4.2" ry="1.8" fill="rgba(15,23,42,0.34)" />
+              <circle cx="24" cy="34" r="8.5" fill="url(#stickHead3d)" stroke="#0f172a" stroke-width="3" />
+              <ellipse cx="20.8" cy="30.6" rx="2.4" ry="1.2" transform="rotate(-32 20.8 30.6)" fill="rgba(255,255,255,0.9)" />
               <path d="M17 31 Q24 27 31 31" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" />
               <circle cx="21.5" cy="34.5" r="1.3" fill="#0f172a" />
               <circle cx="26.5" cy="34.5" r="1.3" fill="#0f172a" />
-              <path d="M24 42.5 L24 60 M24 47 L14 41 M24 47 L33 51 M24 60 L17 73 M24 60 L30 73" stroke="#7dd3fc" stroke-width="3.4" stroke-linecap="round" />
               <!-- Right Stickman (Barrage Magenta-Gold) -->
-              <circle cx="86" cy="34" r="8.5" fill="#ffffff" stroke="#0f172a" stroke-width="3" />
+              <path d="M86 42.5 L86 60 M86 47 L77 51 M86 47 L96 39 M86 60 L80 73 M86 60 L93 73" stroke="#0f172a" stroke-width="5.8" stroke-linecap="round" />
+              <path d="M86 42.5 L86 60 M86 47 L77 51 M86 47 L96 39 M86 60 L80 73 M86 60 L93 73" stroke="#f0abfc" stroke-width="3.2" stroke-linecap="round" />
+              <path d="M85.3 42 L85.3 59.5 M85.3 46.4 L95.3 38.4" stroke="rgba(255,255,255,0.48)" stroke-width="1.1" stroke-linecap="round" />
+              <ellipse cx="86" cy="41.8" rx="4.2" ry="1.8" fill="rgba(15,23,42,0.34)" />
+              <circle cx="86" cy="34" r="8.5" fill="url(#stickHead3d)" stroke="#0f172a" stroke-width="3" />
+              <ellipse cx="82.8" cy="30.6" rx="2.4" ry="1.2" transform="rotate(-32 82.8 30.6)" fill="rgba(255,255,255,0.9)" />
               <path d="M79 31 Q86 27 93 31" stroke="#e879f9" stroke-width="3" stroke-linecap="round" />
               <circle cx="83.5" cy="34.5" r="1.3" fill="#0f172a" />
               <circle cx="88.5" cy="34.5" r="1.3" fill="#0f172a" />
-              <path d="M86 42.5 L86 60 M86 47 L77 51 M86 47 L96 39 M86 60 L80 73 M86 60 L93 73" stroke="#f0abfc" stroke-width="3.4" stroke-linecap="round" />
               <!-- Center Hero Stickman (Golden Headband + Giant Pin) -->
+              <path d="M55 36.5 L55 57 M55 42 L41 32 M55 42 L69 32 M55 57 L46 74 M55 57 L64 74" stroke="#0f172a" stroke-width="6.8" stroke-linecap="round" />
+              <path d="M55 36.5 L55 57 M55 42 L41 32 M55 42 L69 32 M55 57 L46 74 M55 57 L64 74" stroke="#fde047" stroke-width="4" stroke-linecap="round" />
+              <path d="M54.2 36 L54.2 56.5 M54.2 41.3 L40.5 31.4 M54.2 41.3 L68.2 31.4 M54.2 56.5 L45.3 73.2" stroke="rgba(255,255,255,0.52)" stroke-width="1.3" stroke-linecap="round" />
+              <ellipse cx="55" cy="35.8" rx="5.2" ry="2.1" fill="rgba(15,23,42,0.36)" />
               <path d="M44 25 L34 22 M44 27 L35 30" stroke="#f59e0b" stroke-width="2.8" stroke-linecap="round" />
-              <circle cx="55" cy="26" r="10.5" fill="#ffffff" stroke="#0f172a" stroke-width="3.4" />
+              <circle cx="55" cy="26" r="10.5" fill="url(#stickHead3d)" stroke="#0f172a" stroke-width="3.4" />
+              <ellipse cx="51.1" cy="21.9" rx="3.1" ry="1.5" transform="rotate(-32 51.1 21.9)" fill="rgba(255,255,255,0.92)" />
               <path d="M45.5 23 Q55 19 64.5 23" stroke="#f59e0b" stroke-width="3.4" stroke-linecap="round" />
+              <path d="M48 21.6 Q53 19.6 58 20.5" stroke="rgba(255,255,255,0.62)" stroke-width="1.1" stroke-linecap="round" />
               <path d="M50 25.5 Q52 23 54 25.5 M56 25.5 Q58 23 60 25.5" stroke="#0f172a" stroke-width="2" stroke-linecap="round" />
               <path d="M51 29.5 Q55 33 59 29.5" stroke="#0f172a" stroke-width="2" stroke-linecap="round" />
-              <path d="M55 36.5 L55 57 M55 42 L41 32 M55 42 L69 32 M55 57 L46 74 M55 57 L64 74" stroke="#fde047" stroke-width="4" stroke-linecap="round" />
               <!-- Golden Pin held overhead -->
-              <line x1="36" y1="12" x2="76" y2="12" stroke="#f59e0b" stroke-width="4.2" stroke-linecap="round" />
+              <line x1="36" y1="12" x2="76" y2="12" stroke="url(#goldenPin3d)" stroke-width="4.4" stroke-linecap="round" />
+              <line x1="39" y1="10.8" x2="73" y2="10.8" stroke="rgba(255,255,255,0.55)" stroke-width="1.1" stroke-linecap="round" />
               <circle cx="34" cy="12" r="5" fill="#fde047" stroke="#92400e" stroke-width="2.5" />
+              <circle cx="32.4" cy="10.4" r="1.4" fill="rgba(255,255,255,0.88)" />
             </svg>
 
             <div>
@@ -1385,10 +1415,14 @@
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        // Shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        // 2-layer ground shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
         ctx.beginPath();
-        ctx.ellipse(0, 18, 9, 3, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 18.4, 10.5, 3.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.34)';
+        ctx.beginPath();
+        ctx.ellipse(0, 18.2, 6.2, 2.0, 0, 0, Math.PI * 2);
         ctx.fill();
 
         const armWave = Math.sin(waveTime * 7) * 5;
@@ -1412,15 +1446,49 @@
           ctx.lineTo(9, -4 - armWave);
           ctx.stroke();
         }
+        // Cylindrical top-left specular rim highlight on limbs
+        ctx.save();
+        ctx.translate(-0.6, -0.6);
+        ctx.strokeStyle = 'rgba(255,255,255,0.44)';
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        ctx.moveTo(0, -2);
+        ctx.lineTo(0, 10);
+        ctx.moveTo(0, 1);
+        ctx.lineTo(-9, -4 + armWave);
+        ctx.moveTo(0, 1);
+        ctx.lineTo(9, -4 - armWave);
+        ctx.stroke();
+        ctx.restore();
 
-        // White head
-        ctx.fillStyle = '#ffffff';
+        // Chin-to-neck occlusion shadow
+        ctx.fillStyle = 'rgba(15,23,42,0.34)';
+        ctx.beginPath();
+        ctx.ellipse(0, -3.2, 3.6, 1.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2.5D Volumetric radial-gradient sphere head
+        const headGrad = ctx.createRadialGradient(-2.7, -12.8, 0.9, 1.0, -8.5, 8.6);
+        headGrad.addColorStop(0, '#ffffff');
+        headGrad.addColorStop(0.58, '#f1f5f9');
+        headGrad.addColorStop(1, '#cbd5e1');
+        ctx.fillStyle = headGrad;
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 2.8;
         ctx.beginPath();
         ctx.arc(0, -10, 7.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+
+        // Glossy forehead specular highlight bean
+        ctx.save();
+        ctx.translate(-2.7, -12.9);
+        ctx.rotate(-0.55);
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 2.2, 1.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
 
         if (headBandColor) {
           ctx.strokeStyle = headBandColor;

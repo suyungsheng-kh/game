@@ -100,6 +100,8 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
   const [earnedStars, setEarnedStars] = useState(3);
   const [earnedCoins, setEarnedCoins] = useState(0);
   const [finalPeak, setFinalPeak] = useState(level.startCount);
+  const [stairMultiplier, setStairMultiplier] = useState(1);
+  const [winOverlayReady, setWinOverlayReady] = useState(false);
 
   const worldRef = useRef<RunnerSimWorld>(createRunnerWorld(level));
   const readyRef = useRef(true);
@@ -112,6 +114,12 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
   const comboRef = useRef(0);
   const feverChargeRef = useRef(0); // 0..100
   const feverTimerRef = useRef(0); // >0 during 3.5s FEVER!
+  const winStairRef = useRef<{ active: boolean; timer: number; targetStep: number; lastStepSound: number }>({
+    active: false,
+    timer: 0,
+    targetStep: 1,
+    lastStepSound: 0,
+  });
 
   const resetStage = useCallback((lvl: RunnerLevelDef, autoStart = false) => {
     worldRef.current = createRunnerWorld(lvl);
@@ -123,8 +131,11 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
     comboRef.current = 0;
     feverChargeRef.current = 0;
     feverTimerRef.current = 0;
+    winStairRef.current = { active: false, timer: 0, targetStep: 1, lastStepSound: 0 };
     arcadeBgm.setIntense(false);
     setPhase(autoStart ? 'running' : 'ready');
+    setWinOverlayReady(false);
+    setStairMultiplier(1);
     setHudCrowd(lvl.startCount);
     setHudFirepower(1);
     setHudProgress(0);
@@ -367,6 +378,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
           if (feverChargeRef.current >= 100) {
             feverChargeRef.current = 0;
             feverTimerRef.current = 3.6;
+            world.giantTimer = Math.max(world.giantTimer, 4.4);
             flashAlphaRef.current = 0.38;
             shakeRef.current = Math.max(shakeRef.current, 7);
             haptic('combo');
@@ -375,10 +387,10 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             world.popups.push({
               x: world.playerX,
               z: world.playerZ + 45,
-              text: '🔥 FEVER 狂熱連射！',
+              text: '👑 巨人隊長降臨 + FEVER!',
               color: '#fde047',
               age: 0,
-              maxAge: 1.15,
+              maxAge: 1.25,
             });
           }
         };
@@ -458,7 +470,22 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             setFinalPeak(world.peakCrowd);
             const stars =
               world.crowd >= level.star3Remain ? 3 : world.crowd >= level.star2Remain ? 2 : 1;
-            const coins = stars * 40 + Math.min(80, Math.floor(world.crowd * 0.4));
+            // Count Masters Victory Bonus Staircase Multiplier (×1..×5 based on surviving crowd!)
+            const mult =
+              world.crowd >= level.star3Remain * 1.75
+                ? 5
+                : world.crowd >= level.star3Remain * 1.25
+                  ? 4
+                  : world.crowd >= level.star3Remain
+                    ? 3
+                    : world.crowd >= level.star2Remain
+                      ? 2
+                      : 1;
+            setStairMultiplier(mult);
+            setWinOverlayReady(false);
+            winStairRef.current = { active: true, timer: 0, targetStep: mult, lastStepSound: 0 };
+            const baseCoins = stars * 35 + Math.min(60, Math.floor(world.crowd * 0.3));
+            const coins = Math.round(baseCoins * (1 + (mult - 1) * 0.25));
             setEarnedStars(stars);
             setEarnedCoins(coins);
             onLevelClear(level.id, stars, coins, world.crowd, world.peakCrowd);
@@ -928,6 +955,32 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
               drawRunnerStickman(ctx, mp.sx, mp.sy, mp.scale, limbColor, '#fde047', nowSec, m.idx * 0.7, false, true);
             }
 
+            // Mob Control Giant Champion Stickman towering at front-center during FEVER!
+            if (world.giantTimer > 0) {
+              const gp = project(world.playerX, 24);
+              ctx.save();
+              const pulse = 1 + Math.sin(nowSec * 12) * 0.08;
+              ctx.fillStyle = 'rgba(250, 204, 21, 0.26)';
+              ctx.strokeStyle = '#fde047';
+              ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.ellipse(gp.sx, gp.sy + 2, 34 * pulse, 11 * pulse, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.restore();
+              drawBrandStickman(ctx, {
+                x: gp.sx,
+                y: gp.sy + 2,
+                scale: 1.75,
+                facing: 1,
+                role: 'hero',
+                limbColor: '#38bdf8',
+                mood: 'fierce',
+                timeSec: nowSec,
+                weaponTier: 4,
+              });
+            }
+
             // Overhead Bold Squad Count Badge!
             const hp = project(world.playerX, 0);
             drawPill(
@@ -1012,6 +1065,69 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
           }
           ctx.restore();
+
+          // 10.5 Count Masters Victory Bonus Staircase Climb (×1 → ×5)!
+          if (world.phase === 'won' && winStairRef.current.active) {
+            const ws = winStairRef.current;
+            ws.timer += dt;
+            const climbProg = Math.min(1, ws.timer / 0.95);
+            const reachedFloat = 1 + (ws.targetStep - 1) * climbProg;
+            const reachedInt = Math.floor(reachedFloat);
+            if (reachedInt > ws.lastStepSound) {
+              ws.lastStepSound = reachedInt;
+              playComboChime(reachedInt + 3);
+              haptic('good');
+              spawnBurst(CANVAS_W * 0.5, CANVAS_H - 95 - (reachedInt - 1) * 52, '#fde047', 16, true);
+            }
+            if (ws.timer >= 1.15) {
+              setWinOverlayReady(true);
+            }
+
+            const stairColors = ['#0284c7', '#059669', '#d97706', '#e11d48', '#9333ea'];
+            ctx.save();
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+            ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+            for (let step = 1; step <= 5; step++) {
+              const sy = CANVAS_H - 56 - (step - 1) * 56;
+              const sw = 420 - (step - 1) * 44;
+              const sx = CANVAS_W * 0.5 - sw * 0.5;
+              const lit = step <= reachedInt;
+              ctx.fillStyle = lit ? stairColors[step - 1] : 'rgba(30, 41, 59, 0.85)';
+              ctx.strokeStyle = lit ? '#fef08a' : '#475569';
+              ctx.lineWidth = lit ? 3.2 : 2;
+              ctx.beginPath();
+              ctx.roundRect(sx, sy, sw, 46, 12);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = lit ? '#ffffff' : '#94a3b8';
+              ctx.font = '900 20px system-ui, sans-serif';
+              ctx.textAlign = 'right';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(`×${step}`, sx + sw - 20, sy + 23);
+            }
+            // Climbing Stickman Pyramid on the active stair!
+            const pyY = CANVAS_H - 56 - (reachedFloat - 1) * 56;
+            const pyramidRows = Math.min(3, Math.max(1, Math.ceil(reachedFloat * 0.65)));
+            for (let row = 0; row < pyramidRows; row++) {
+              const countInRow = pyramidRows - row;
+              for (let c = 0; c < countInRow; c++) {
+                const px = CANVAS_W * 0.5 + (c - (countInRow - 1) / 2) * 32;
+                const py = pyY - row * 38;
+                drawBrandStickman(ctx, {
+                  x: px,
+                  y: py,
+                  scale: 0.9,
+                  facing: 1,
+                  role: 'hero',
+                  limbColor: '#38bdf8',
+                  mood: 'cool',
+                  timeSec: nowSec + c,
+                });
+              }
+            }
+            drawComicCallout(ctx, CANVAS_W * 0.5, 58, `🪜 戰利品階梯 ×${reachedInt}!!`, '#fde047', 26, 1);
+            ctx.restore();
+          }
 
           ctx.restore();
         }
@@ -1115,15 +1231,15 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
           </div>
         )}
 
-        {/* Win Overlay */}
-        {phase === 'won' && !challengeMode && (
+        {/* Win Overlay (opens right after 1.15s Count Masters Victory Staircase Climb!) */}
+        {phase === 'won' && winOverlayReady && !challengeMode && (
           <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
             <div className="px-3.5 py-1 rounded-full bg-cyan-400/20 border-2 border-cyan-400 text-cyan-300 text-xs font-black tracking-widest mb-2 rotate-[-2deg]">
-              【BOSS CRUSHED!! 軍團大獲全勝！】
+              【BOSS CRUSHED!! 階梯疊羅漢 ×{stairMultiplier}！】
             </div>
             <h3 className="text-2xl font-black text-white mb-1">👑 斬殺 {level.bossName}！</h3>
             <p className="text-sm font-black text-cyan-300 mb-1">
-              生還兵力：{hudCrowd} 人 · 本關最高人潮：{finalPeak} 人
+              生還兵力：{hudCrowd} 人 · 最高人潮：{finalPeak} 人 · 🪜 階梯倍率 ×{stairMultiplier}
             </p>
             <div className="flex items-center gap-2.5 text-4xl my-2">
               {[1, 2, 3].map((s) => (

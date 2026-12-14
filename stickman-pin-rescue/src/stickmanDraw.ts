@@ -55,10 +55,14 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
   const sy = squashY * scale;
   ctx.scale(sx, sy);
 
-  // Ground shadow
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+  // Soft 2-layer 2.5D Ground Contact Shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
   ctx.beginPath();
-  ctx.ellipse(0, 0, 13, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0.5, 16, 4.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 10.5, 3, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const jumpOffset = pose === 'cheer' ? Math.abs(Math.sin(time * 9)) * -10 : 0;
@@ -115,13 +119,31 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
   }
   ctx.stroke();
 
-  // Torso
+  // Torso (with 2.5D dark ink outline + cylindrical top-left highlight!)
   const actualHipY = pose === 'bonked' ? -12 : hipY;
   const actualNeckY = pose === 'bonked' ? -28 : neckY;
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 6.6;
   ctx.beginPath();
   ctx.moveTo(0, actualHipY);
   ctx.lineTo(0, actualNeckY);
   ctx.stroke();
+  ctx.strokeStyle = bodyColor;
+  ctx.lineWidth = 4.4;
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(-1, -0.8);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.restore();
+  // Chin-to-neck 3D occlusion shadow
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(0, actualNeckY + 1, 3.6, 1.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = bodyColor;
+  ctx.lineWidth = 4.5;
 
   // Arms
   ctx.beginPath();
@@ -245,15 +267,43 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
     ctx.restore();
   }
 
-  // Head
+  // 2.5D Sphere-Shaded Head (Top-left radial light + cool bottom-right crescent shadow + specular bean!)
   const actualHeadY = pose === 'bonked' ? -39 : headY;
-  ctx.fillStyle = isBurnt ? '#3f3f46' : '#ffffff';
+  const hGrad = ctx.createRadialGradient(
+    -headR * 0.34,
+    actualHeadY - headR * 0.36,
+    headR * 0.14,
+    0,
+    actualHeadY,
+    headR * 1.12
+  );
+  if (isBurnt) {
+    hGrad.addColorStop(0, '#71717a');
+    hGrad.addColorStop(0.65, '#3f3f46');
+    hGrad.addColorStop(1, '#18181b');
+  } else if (isGoblin) {
+    hGrad.addColorStop(0, '#fff1f2');
+    hGrad.addColorStop(0.62, '#fecaca');
+    hGrad.addColorStop(1, '#f87171');
+  } else {
+    hGrad.addColorStop(0, '#ffffff');
+    hGrad.addColorStop(0.62, '#f1f5f9');
+    hGrad.addColorStop(1, '#cbd5e1');
+  }
+  ctx.fillStyle = hGrad;
   ctx.strokeStyle = isHero ? '#0f172a' : bodyColor;
-  ctx.lineWidth = 3.8;
+  ctx.lineWidth = 3.6;
   ctx.beginPath();
   ctx.arc(0, actualHeadY, headR, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+
+  if (!isBurnt) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath();
+    ctx.ellipse(-headR * 0.34, actualHeadY - headR * 0.36, headR * 0.28, headR * 0.16, -0.55, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Signature Headband & Wearable Skin Accessories!
   if (isHero) {
@@ -261,6 +311,11 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
     ctx.lineWidth = 3.2;
     ctx.beginPath();
     ctx.arc(0, actualHeadY, headR - 1.3, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(0, actualHeadY - 0.5, headR - 1.4, Math.PI * 1.22, Math.PI * 1.52);
     ctx.stroke();
 
     if (activeSkin?.hasCrown) {

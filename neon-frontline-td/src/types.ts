@@ -147,5 +147,7 @@ export interface GameSnapshot {
   pendingLevelUps: number;
   outcome: 'playing' | 'victory' | 'defeat';
   acquiredCards: Record<string, number>;
+  activeSynergies: string[];
+  empCharge: number; // 0..100 active ultimate gauge
   selectedBoxId: number | null;
 }
