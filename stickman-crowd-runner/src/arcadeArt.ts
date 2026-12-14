@@ -12,7 +12,7 @@ export interface BrandStickmanOpts {
   y: number; // foot bottom Y
   scale?: number;
   facing?: 1 | -1;
-  role: 'hero' | 'hostage' | 'goblin' | 'enemy' | 'boss';
+  role: 'hero' | 'hostage' | 'goblin' | 'knight' | 'demon' | 'enemy' | 'boss';
   limbColor?: string;
   mood?: StickmanMood;
   timeSec?: number;
@@ -189,6 +189,8 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
   const isHostage = role === 'hostage';
   const isBoss = role === 'boss';
   const isGoblin = role === 'goblin';
+  const isKnight = role === 'knight';
+  const isDemon = role === 'demon';
 
   const coreColor =
     o.limbColor ??
@@ -200,7 +202,11 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
           ? '#ef4444'
           : isGoblin
             ? '#4ade80'
-            : '#f87171');
+            : isKnight
+              ? '#94a3b8'
+              : isDemon
+                ? '#f97316'
+                : '#f87171');
   const hbColor = o.headbandColor ?? (isHero ? '#fbbf24' : null);
 
   ctx.save();
@@ -224,7 +230,7 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
   ctx.scale(sx, sy);
   ctx.translate(0, bounce);
 
-  // Hero high-tier radiant aura
+  // Hero high-tier radiant aura / Demon flame aura / Boss dark bat wings!
   if (isHero && weaponTier >= 2) {
     const auraCol =
       weaponTier >= 4
@@ -236,6 +242,29 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
     ctx.beginPath();
     ctx.arc(0, -24, 18 + Math.sin(timeSec * 8) * 2.5, 0, Math.PI * 2);
     ctx.fill();
+  } else if (isDemon) {
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.24)';
+    ctx.beginPath();
+    ctx.arc(0, -24, 17 + Math.sin(timeSec * 10) * 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (isBoss) {
+    // Winged Demon Lord flapping bat wings behind torso!
+    const flap = Math.sin(timeSec * 7.5) * 4.5;
+    ctx.save();
+    ctx.fillStyle = '#7f1d1d';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sgn * 3, -24);
+      ctx.quadraticCurveTo(sgn * 16, -38 + flap, sgn * 26, -30 + flap);
+      ctx.quadraticCurveTo(sgn * 19, -22 + flap * 0.5, sgn * 22, -16 + flap * 0.4);
+      ctx.quadraticCurveTo(sgn * 12, -20, sgn * 3, -17);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   ctx.lineCap = 'round';
@@ -329,32 +358,100 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
     ctx.lineTo(5, 0);
     ctx.stroke();
     ctx.restore();
-  } else if (isBoss || role === 'enemy' || isGoblin) {
+  } else if (isBoss || role === 'enemy' || isGoblin || isKnight || isDemon) {
     ctx.save();
     ctx.translate(10, neckY + 2);
     ctx.rotate(-0.4 + Math.sin(timeSec * 5.5) * 0.12);
-    ctx.fillStyle = isBoss ? '#991b1b' : '#78350f';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(-2.2, isBoss ? -20 : -14, 4.4, isBoss ? 22 : 16, 2);
-    ctx.fill();
-    ctx.stroke();
-    if (isBoss) {
-      // Twin-bladed demon axe head!
-      ctx.fillStyle = '#fca5a5';
+    if (isKnight) {
+      // Steel spear + cel-shaded iron tower shield!
+      ctx.fillStyle = '#cbd5e1';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.9;
       ctx.beginPath();
-      ctx.moveTo(2, -19);
-      ctx.quadraticCurveTo(11, -15, 2, -10);
+      ctx.roundRect(-1.8, -20, 3.6, 22, 1.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -26);
+      ctx.lineTo(-4, -19);
+      ctx.lineTo(4, -19);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      // Tower Shield in front
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.moveTo(-8, -11);
+      ctx.lineTo(2, -11);
+      ctx.lineTo(2, 2);
+      ctx.lineTo(-3, 7);
+      ctx.lineTo(-8, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-3, -8);
+      ctx.lineTo(-3, 3);
+      ctx.moveTo(-6, -3);
+      ctx.lineTo(0, -3);
+      ctx.stroke();
+    } else if (isDemon) {
+      // Heavy flame cleaver!
+      ctx.fillStyle = '#9a3412';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-2, -18, 4, 20, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.moveTo(-1, -18);
+      ctx.lineTo(8, -15);
+      ctx.lineTo(7, -6);
+      ctx.lineTo(-1, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (isGoblin) {
+      // Short jagged goblin dagger
+      ctx.fillStyle = '#a3e635';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-2, 0);
+      ctx.lineTo(-1.5, -11);
+      ctx.lineTo(3, -13);
+      ctx.lineTo(2, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = isBoss ? '#991b1b' : '#78350f';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-2.2, isBoss ? -20 : -14, 4.4, isBoss ? 22 : 16, 2);
+      ctx.fill();
+      ctx.stroke();
+      if (isBoss) {
+        // Twin-bladed demon axe head!
+        ctx.fillStyle = '#fca5a5';
+        ctx.beginPath();
+        ctx.moveTo(2, -19);
+        ctx.quadraticCurveTo(11, -15, 2, -10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
 
   // Head (Cel-shaded white or demon crimson tint)
-  ctx.fillStyle = mood === 'dizzy' ? '#fecdd3' : isBoss ? '#fee2e2' : '#ffffff';
+  ctx.fillStyle = mood === 'dizzy' ? '#fecdd3' : isBoss ? '#fee2e2' : isGoblin ? '#dcfce7' : isDemon ? '#ffedd5' : '#ffffff';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.8;
   ctx.beginPath();
@@ -371,7 +468,7 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
     ctx.stroke();
   }
 
-  // Role Headgear (Boss Horns + Crown / Goblin Pointed Ears / Hostage Ribbon Bow)
+  // Role Headgear (Boss Horns + Crown / Knight Crested Helm / Demon Horns / Goblin Pointed Ears / Hostage Ribbon Bow)
   if (isBoss) {
     ctx.fillStyle = '#dc2626';
     ctx.strokeStyle = INK;
@@ -398,6 +495,38 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+  } else if (isKnight) {
+    // Steel helmet cap + crimson plume!
+    ctx.fillStyle = '#64748b';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, headY - 1, headR + 0.8, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(-2, headY - headR);
+    ctx.quadraticCurveTo(-8, headY - headR - 7, 3, headY - headR - 5);
+    ctx.lineTo(2, headY - headR);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (isDemon) {
+    // Curved flame demon horns!
+    ctx.fillStyle = '#ea580c';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sgn * 5, headY - 5);
+      ctx.lineTo(sgn * 11, headY - 14);
+      ctx.lineTo(sgn * 2, headY - 7.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
   } else if (isGoblin) {
     ctx.fillStyle = '#4ade80';
     ctx.strokeStyle = INK;

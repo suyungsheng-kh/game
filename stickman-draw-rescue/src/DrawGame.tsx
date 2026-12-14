@@ -1036,13 +1036,14 @@ export const DrawGame: React.FC<DrawGameProps> = ({
             <p className="text-sm font-black text-emerald-300 mb-1">
               剩餘墨水：{inkPct}% {usedHint ? '（使用提示上限 2 星）' : ''}
             </p>
-            <div className="flex items-center gap-2 text-3xl my-2">
+            <div className="flex items-center gap-2.5 text-4xl my-2">
               {[1, 2, 3].map((s) => (
                 <span
                   key={s}
+                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
                   className={
                     s <= earnedStars
-                      ? 'text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]'
+                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
                       : 'text-slate-700'
                   }
                 >

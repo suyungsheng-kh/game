@@ -96,6 +96,7 @@ interface HeroAnimState {
   toY: number;
   progress: number; // 0..1
   slashing: number; // 0..1 countdown
+  squashTimer: number; // >0 landing squash-and-stretch spring
   bonkedFly: { x: number; y: number; vx: number; vy: number; rot: number } | null;
 }
 
@@ -180,6 +181,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
       toY: 430,
       progress: 0,
       slashing: 0,
+      squashTimer: 0,
       bonkedFly: null,
     },
     texts: [],
@@ -264,6 +266,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
           toY: layout.heroPerchY,
           progress: 0,
           slashing: 0,
+          squashTimer: 0,
           bonkedFly: null,
         },
         texts: [],
@@ -621,6 +624,8 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         hasShield?: boolean;
         isBoss?: boolean;
         isHostage?: boolean;
+        enemyRole?: 'goblin' | 'knight' | 'demon' | 'enemy';
+        squashY?: number;
         slashing?: number;
         timeSec: number;
       }
@@ -634,6 +639,8 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         hasShield = false,
         isBoss = false,
         isHostage = false,
+        enemyRole = 'enemy',
+        squashY = 1,
         slashing = 0,
         timeSec,
       } = opts;
@@ -660,7 +667,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
               ? 2
               : 1
         : 0;
-      const role = isHero ? 'hero' : isHostage ? 'hostage' : isBoss ? 'boss' : 'enemy';
+      const role = isHero ? 'hero' : isHostage ? 'hostage' : isBoss ? 'boss' : enemyRole;
       const mood = isHero
         ? statusRef.current === 'won'
           ? 'cool'
@@ -686,6 +693,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         timeSec,
         weaponTier,
         slashing,
+        squashY,
       });
     };
 
@@ -728,6 +736,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
 
       if (rt.shake > 0) rt.shake = Math.max(0, rt.shake - dt * 28);
       if (rt.heroAnim.slashing > 0) rt.heroAnim.slashing = Math.max(0, rt.heroAnim.slashing - dt);
+      if (rt.heroAnim.squashTimer > 0) rt.heroAnim.squashTimer = Math.max(0, rt.heroAnim.squashTimer - dt);
 
       // Advance Hero parabolic leap
       if (rt.heroAnim.jumping) {
@@ -735,6 +744,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         if (rt.heroAnim.progress >= 1) {
           rt.heroAnim.jumping = false;
           rt.heroAnim.progress = 1;
+          rt.heroAnim.squashTimer = 0.24;
           const cb = rt.pendingCommit;
           rt.pendingCommit = null;
           cb?.();
@@ -961,18 +971,22 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                   });
                 }
                 const enemyX = room.rescuesHostage ? midX + 4 : midX + 10;
+                const ratio = curVal / Math.max(1, level.heroStartPower);
+                const enemyRole: 'goblin' | 'knight' | 'demon' =
+                  ratio <= 2.8 ? 'goblin' : ratio <= 14 ? 'knight' : 'demon';
                 const enemyColor = isBoss
                   ? '#ef4444'
-                  : curVal >= 1000
-                    ? '#c084fc'
-                    : curVal >= 150
-                      ? '#f97316'
-                      : '#f87171';
+                  : enemyRole === 'demon'
+                    ? '#f97316'
+                    : enemyRole === 'knight'
+                      ? '#94a3b8'
+                      : '#4ade80';
                 drawMiniStickman(ctx, enemyX, floorY, {
                   color: enemyColor,
                   scale: isBoss ? (compact ? 0.9 : 1.05) : compact ? 0.78 : 0.9,
                   facing: -1,
                   isBoss,
+                  enemyRole,
                   timeSec: nowSec + box.rIdx,
                 });
 
@@ -1097,12 +1111,19 @@ export const TowerGame: React.FC<TowerGameProps> = ({
           } else {
             let hx = rt.heroAnim.perchX;
             let hy = rt.heroAnim.perchY;
+            let heroSquashY = 1;
             if (rt.heroAnim.jumping) {
               const p = rt.heroAnim.progress;
               hx = rt.heroAnim.fromX + (rt.heroAnim.toX - rt.heroAnim.fromX) * p;
               const linearY = rt.heroAnim.fromY + (rt.heroAnim.toY - rt.heroAnim.fromY) * p;
               const arc = Math.sin(p * Math.PI) * -52;
               hy = linearY + arc;
+              // Mid-air stretch!
+              heroSquashY = 1 + Math.sin(p * Math.PI) * 0.16;
+            } else if (rt.heroAnim.squashTimer > 0) {
+              // Crisp landing squash-and-rebound spring!
+              const sp = rt.heroAnim.squashTimer / 0.24; // 1 -> 0
+              heroSquashY = 1 - Math.sin(sp * Math.PI) * 0.26;
             }
 
             drawMiniStickman(ctx, hx, hy, {
@@ -1113,6 +1134,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
               heroPower: st.power,
               hasShield: st.shields > 0,
               slashing: rt.heroAnim.slashing,
+              squashY: heroSquashY,
               timeSec: nowSec,
             });
 
@@ -1311,13 +1333,14 @@ export const TowerGame: React.FC<TowerGameProps> = ({
             <p className="text-sm font-black text-violet-300 mb-1">
               最終突破戰力：⚡ {simState.power.toLocaleString()}
             </p>
-            <div className="flex items-center gap-2 text-3xl my-2">
+            <div className="flex items-center gap-2.5 text-4xl my-2">
               {[1, 2, 3].map((s) => (
                 <span
                   key={s}
+                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
                   className={
                     s <= earnedStars
-                      ? 'text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]'
+                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
                       : 'text-slate-600'
                   }
                 >

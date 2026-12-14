@@ -775,15 +775,44 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             }
           }
 
-          // 6. Flying Volley Bullets
+          // 6. Flying Volley Bullets + Front-Line Muzzle Flash Bursts!
           for (const b of world.bullets) {
             const dz = b.z - world.playerZ;
             if (dz < -10 || dz > DRAW_MAX_DZ) continue;
             const p = project(b.x, dz);
+            const by = p.sy - 18 * p.scale;
             const r = Math.max(2, (b.tier >= 3 ? 5.2 : 4.0) * p.scale);
+
+            // Crisp Muzzle Flash Star right as bullet leaves front shooters!
+            if (dz > -6 && dz < 72) {
+              const fAlpha = Math.max(0, 1 - Math.abs(dz - 26) / 48);
+              const fSize = (b.tier >= 3 ? 13 : b.tier === 2 ? 10.5 : 8.5) * p.scale;
+              ctx.save();
+              ctx.translate(p.sx, by);
+              ctx.globalAlpha = fAlpha * 0.92;
+              // Outer neon halo
+              ctx.fillStyle = b.tier >= 3 ? '#f0abfc' : b.tier === 2 ? '#fde047' : '#7dd3fc';
+              ctx.beginPath();
+              ctx.arc(0, 0, fSize * 0.72, 0, Math.PI * 2);
+              ctx.fill();
+              // 4-point crisp white muzzle spark star
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              for (let k = 0; k < 8; k++) {
+                const ang = (k * Math.PI) / 4 + nowSec * 12;
+                const rad = k % 2 === 0 ? fSize * 1.15 : fSize * 0.34;
+                if (k === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+                else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+              }
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            }
+
+            // Bullet glowing trail + core
             ctx.fillStyle = b.tier >= 3 ? '#f0abfc' : b.tier === 2 ? '#fde047' : '#38bdf8';
             ctx.beginPath();
-            ctx.arc(p.sx, p.sy - 18 * p.scale, r, 0, Math.PI * 2);
+            ctx.arc(p.sx, by, r, 0, Math.PI * 2);
             ctx.fill();
           }
 
@@ -980,13 +1009,14 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             <p className="text-sm font-black text-cyan-300 mb-1">
               生還兵力：{hudCrowd} 人 · 本關最高人潮：{finalPeak} 人
             </p>
-            <div className="flex items-center gap-2 text-3xl my-2">
+            <div className="flex items-center gap-2.5 text-4xl my-2">
               {[1, 2, 3].map((s) => (
                 <span
                   key={s}
+                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
                   className={
                     s <= earnedStars
-                      ? 'text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]'
+                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
                       : 'text-slate-700'
                   }
                 >

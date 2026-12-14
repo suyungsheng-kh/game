@@ -44,6 +44,16 @@ interface BumpBubble {
   life: number;
 }
 
+interface TireSmoke {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  life: number;
+  maxLife: number;
+}
+
 export interface ParkingGameProps {
   levelIndex?: number;
   customLevel?: ParkingLevelDef;
@@ -91,6 +101,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
     exitingCars: MovingCarAnim[];
     recoil: { carId: string; dx: number; dy: number; t: number } | null;
     bubbles: BumpBubble[];
+    smokes: TireSmoke[];
     pedAngryId: string | null;
     pedAngryTimer: number;
     shake: number;
@@ -101,6 +112,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
     exitingCars: [],
     recoil: null,
     bubbles: [],
+    smokes: [],
     pedAngryId: null,
     pedAngryTimer: 0,
     shake: 0,
@@ -134,6 +146,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       exitingCars: [],
       recoil: null,
       bubbles: [],
+      smokes: [],
       pedAngryId: null,
       pedAngryTimer: 0,
       shake: 0,
@@ -180,6 +193,20 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
         animRef.current.shake = 5;
         const cx = LOT_ORIGIN + (car.col + (car.axis === 'h' ? car.len / 2 : 0.5)) * CELL_SIZE;
         const cy = LOT_ORIGIN + (car.row + (car.axis === 'v' ? car.len / 2 : 0.5)) * CELL_SIZE;
+        // Spawn tire-screech smoke puffs on sudden brake/bump!
+        for (let i = 0; i < 7; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 20 + Math.random() * 44;
+          animRef.current.smokes.push({
+            x: cx + (Math.random() - 0.5) * 26,
+            y: cy + (Math.random() - 0.5) * 26,
+            vx: Math.cos(ang) * spd - dx * 2.2,
+            vy: Math.sin(ang) * spd - dy * 2.2,
+            r: 5 + Math.random() * 5,
+            life: 0.45 + Math.random() * 0.25,
+            maxLife: 0.7,
+          });
+        }
         animRef.current.bubbles.push({
           x: cx,
           y: cy - 18,
@@ -638,6 +665,17 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
         if (anim.bubbles[i].life <= 0) anim.bubbles.splice(i, 1);
       }
 
+      for (let i = anim.smokes.length - 1; i >= 0; i--) {
+        const sm = anim.smokes[i];
+        sm.life -= dt;
+        sm.x += sm.vx * dt;
+        sm.y += sm.vy * dt;
+        sm.vx *= 0.92;
+        sm.vy *= 0.92;
+        sm.r += dt * 15;
+        if (sm.life <= 0) anim.smokes.splice(i, 1);
+      }
+
       // Advance active sliding car
       if (anim.activeSlide) {
         const s = anim.activeSlide;
@@ -670,6 +708,20 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
               onLevelClear(level.id, stars, coins, sec);
             }
           } else {
+            // Sudden brake tire smoke puffs on internal stop!
+            const stopCx = LOT_ORIGIN + (s.toC + (s.car.axis === 'h' ? s.car.len / 2 : 0.5)) * CELL_SIZE;
+            const stopCy = LOT_ORIGIN + (s.toR + (s.car.axis === 'v' ? s.car.len / 2 : 0.5)) * CELL_SIZE;
+            for (let i = 0; i < 5; i++) {
+              anim.smokes.push({
+                x: stopCx + (Math.random() - 0.5) * 20,
+                y: stopCy + (Math.random() - 0.5) * 20,
+                vx: (Math.random() - 0.5) * 32,
+                vy: (Math.random() - 0.5) * 32,
+                r: 4.5 + Math.random() * 4,
+                life: 0.36 + Math.random() * 0.16,
+                maxLife: 0.52,
+              });
+            }
             const updated = carsRef.current.map((c) =>
               c.id === s.car.id ? { ...c, row: s.toR, col: s.toC } : c
             );
@@ -680,10 +732,35 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
         }
       }
 
-      // Advance highway zoom-away cars
+      // Advance highway zoom-away cars + drift exhaust smoke
       for (let i = anim.exitingCars.length - 1; i >= 0; i--) {
-        anim.exitingCars[i].progress += dt * 2.8;
-        if (anim.exitingCars[i].progress >= 2.2) {
+        const ex = anim.exitingCars[i];
+        ex.progress += dt * 2.8;
+        if (Math.random() < 0.45 && ex.progress < 1.95) {
+          const p = ex.progress - 1;
+          const sx =
+            ex.car.axis === 'h'
+              ? ex.dir === -1
+                ? 42
+                : STAGE_SIZE - 42
+              : LOT_ORIGIN + (ex.toC + 0.5) * CELL_SIZE + (ex.dir === -1 ? 1 : -1) * p * 340;
+          const sy =
+            ex.car.axis === 'h'
+              ? LOT_ORIGIN + (ex.toR + 0.5) * CELL_SIZE + (ex.dir === -1 ? -1 : 1) * p * 340
+              : ex.dir === -1
+                ? 42
+                : STAGE_SIZE - 42;
+          anim.smokes.push({
+            x: sx + (Math.random() - 0.5) * 10,
+            y: sy + (Math.random() - 0.5) * 10,
+            vx: (Math.random() - 0.5) * 18,
+            vy: (Math.random() - 0.5) * 18,
+            r: 4 + Math.random() * 3.5,
+            life: 0.34,
+            maxLife: 0.34,
+          });
+        }
+        if (ex.progress >= 2.2) {
           anim.exitingCars.splice(i, 1);
         }
       }
@@ -854,6 +931,18 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
           }
 
           const nowSec = now / 1000;
+
+          // 4.5 Draw Tire Smoke & Drift Dust Puffs
+          for (const sm of anim.smokes) {
+            const alpha = Math.max(0, (sm.life / sm.maxLife) * 0.55);
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
 
           // 5. Draw Parked & Sliding Cars
           for (const c of carsRef.current) {
@@ -1129,9 +1218,17 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
               PARKING CLEAR!! 全員華麗出庫！
             </div>
             <h3 className="text-2xl font-black text-white mb-2">🏎️ 停車場清空完畢！</h3>
-            <div className="flex items-center gap-2 text-3xl my-2">
+            <div className="flex items-center gap-2.5 text-4xl my-2">
               {[1, 2, 3].map((s) => (
-                <span key={s} className={s <= earnedStars ? 'text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]' : 'text-slate-600'}>
+                <span
+                  key={s}
+                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
+                  className={
+                    s <= earnedStars
+                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
+                      : 'text-slate-600'
+                  }
+                >
                   ★
                 </span>
               ))}

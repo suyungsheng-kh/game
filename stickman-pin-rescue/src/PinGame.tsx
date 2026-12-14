@@ -54,6 +54,7 @@ interface Actor {
   pose: StickmanPose;
   hasSword: boolean;
   springCd?: number;
+  squashTimer?: number;
 }
 
 interface NeutralSteamZone {
@@ -755,6 +756,7 @@ export const PinGame: React.FC<PinGameProps> = ({
         for (const act of allActors) {
           if (!act.alive) continue;
           if (act.springCd && act.springCd > 0) act.springCd = Math.max(0, act.springCd - subDt);
+          if (act.squashTimer && act.squashTimer > 0) act.squashTimer = Math.max(0, act.squashTimer - subDt);
 
           act.vy += gravity * subDt;
           act.x += act.vx * subDt;
@@ -816,6 +818,9 @@ export const PinGame: React.FC<PinGameProps> = ({
               act.y += ny * overlap;
               if (ny < -0.45) act.onGround = true;
               const vn = act.vx * nx + act.vy * ny;
+              if (ny < -0.45 && vn < -110) {
+                act.squashTimer = 0.22;
+              }
               if (vn < 0) {
                 act.vx -= vn * nx;
                 act.vy -= vn * ny;
@@ -1303,6 +1308,37 @@ export const PinGame: React.FC<PinGameProps> = ({
 
       const timeSec = now / 1000;
 
+      // Dynamic Ambient Lava Glow illuminating the cavern background!
+      const lavaBeads = sim.beads.filter((b) => b.alive && b.kind === 'lava');
+      if (lavaBeads.length > 0) {
+        const pulse = 0.88 + Math.sin(timeSec * 5.2) * 0.12;
+        const step = Math.max(1, Math.floor(lavaBeads.length / 10));
+        ctx.save();
+        for (let i = 0; i < lavaBeads.length; i += step) {
+          const lb = lavaBeads[i];
+          const rad = 64 * pulse;
+          const g = ctx.createRadialGradient(lb.x, lb.y, 4, lb.x, lb.y, rad);
+          g.addColorStop(0, 'rgba(249, 115, 22, 0.24)');
+          g.addColorStop(0.55, 'rgba(239, 68, 68, 0.1)');
+          g.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(lb.x, lb.y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      const actorSquash = (act: Actor) => {
+        if (act.squashTimer && act.squashTimer > 0) {
+          return 1 - Math.sin((act.squashTimer / 0.22) * Math.PI) * 0.24;
+        }
+        if (!act.onGround && Math.abs(act.vy) > 150) {
+          return 1 + Math.min(0.14, (Math.abs(act.vy) - 150) / 1400);
+        }
+        return 1;
+      };
+
       // Draw Spring Launch Pads!
       if (level.springs) {
         for (const sp of level.springs) {
@@ -1352,6 +1388,7 @@ export const PinGame: React.FC<PinGameProps> = ({
           pose: h.pose,
           facing: h.facing,
           isHostage: true,
+          squashY: actorSquash(h),
           time: timeSec + idx * 0.5,
         });
 
@@ -1383,6 +1420,7 @@ export const PinGame: React.FC<PinGameProps> = ({
         pose: sim.hero.pose,
         facing: sim.hero.facing,
         hasSword: sim.hero.hasSword,
+        squashY: actorSquash(sim.hero),
         time: timeSec,
       });
 
@@ -1567,6 +1605,36 @@ export const PinGame: React.FC<PinGameProps> = ({
         ctx.moveTo(w.x1, w.y1);
         ctx.lineTo(w.x2, w.y2);
         ctx.stroke();
+      }
+
+      // Warm Lava Rim Reflection onto Nearby Rock Walls!
+      if (lavaBeads.length > 0) {
+        const flicker = 0.42 + Math.sin(timeSec * 7.5) * 0.14;
+        const sampleStep = Math.max(1, Math.floor(lavaBeads.length / 12));
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = `rgba(251, 146, 60, ${flicker.toFixed(2)})`;
+        ctx.lineWidth = 3.2;
+        for (const w of level.walls) {
+          let nearLava = false;
+          for (let i = 0; i < lavaBeads.length; i += sampleStep) {
+            const lb = lavaBeads[i];
+            const { cx, cy } = closestPointOnSeg(lb.x, lb.y, w.x1, w.y1, w.x2, w.y2);
+            const ddx = lb.x - cx;
+            const ddy = lb.y - cy;
+            if (ddx * ddx + ddy * ddy < 52 * 52) {
+              nearLava = true;
+              break;
+            }
+          }
+          if (nearLava) {
+            ctx.beginPath();
+            ctx.moveTo(w.x1, w.y1);
+            ctx.lineTo(w.x2, w.y2);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
       }
 
       // Draw Pins
@@ -1911,13 +1979,14 @@ export const PinGame: React.FC<PinGameProps> = ({
               【CLEAR!! 完美救援成功！】
             </div>
             <h3 className="text-2xl font-black text-white mb-2">💖 火柴人平安獲救！</h3>
-            <div className="flex items-center gap-2 text-3xl my-2">
+            <div className="flex items-center gap-2.5 text-4xl my-2">
               {[1, 2, 3].map((s) => (
                 <span
                   key={s}
+                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
                   className={
                     s <= earnedStars
-                      ? 'text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.8)]'
+                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
                       : 'text-slate-600'
                   }
                 >

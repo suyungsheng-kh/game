@@ -21,6 +21,7 @@ export interface DrawStickmanOptions {
   time?: number; // seconds
   hasSword?: boolean;
   isHostage?: boolean;
+  squashY?: number;
 }
 
 export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOptions): void {
@@ -33,6 +34,7 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
     time = 0,
     hasSword = false,
     isHostage = false,
+    squashY = 1,
   } = opts;
 
   const isGoblin = pose === 'goblin';
@@ -43,7 +45,9 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
 
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(scale * facing, scale);
+  const sx = (1 / Math.sqrt(Math.max(0.65, squashY))) * scale * facing;
+  const sy = squashY * scale;
+  ctx.scale(sx, sy);
 
   // Ground shadow
   ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
