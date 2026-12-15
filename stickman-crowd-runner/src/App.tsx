@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Volume2,
@@ -14,8 +14,15 @@ import {
   Zap,
   Infinity as InfinityIcon,
 } from 'lucide-react';
-import { RUNNER_CHAPTERS } from './runnerEngine';
+import { RUNNER_CHAPTERS, RunnerLevelDef } from './runnerEngine';
 import { RUNNER_LEVELS, generateEndlessRunnerLevel } from './runnerLevels';
+import { EndlessMutatorModal } from './EndlessMutatorModal';
+import {
+  EndlessMutatorCard,
+  pickThreeMutators,
+  rollStageLuckyEvent,
+  StageLuckyEvent,
+} from './arcadeJuice';
 import { RunnerGame } from './RunnerGame';
 import {
   SaveData,
@@ -66,6 +73,23 @@ export function App() {
   const [chalStageIdx, setChalStageIdx] = useState(0);
   const [chalPeak, setChalPeak] = useState(0);
   const [chalRemainSum, setChalRemainSum] = useState(0);
+  const [remixLevel, setRemixLevel] = useState<RunnerLevelDef | null>(null);
+  const [remixKey, setRemixKey] = useState(0);
+  const [luckyEvent, setLuckyEvent] = useState<StageLuckyEvent | null>(null);
+  const [mutatorChoices, setMutatorChoices] = useState<EndlessMutatorCard[] | null>(null);
+  const [activeMutator, setActiveMutator] = useState<{ card: EndlessMutatorCard; left: number } | null>(null);
+
+  useEffect(() => {
+    setRemixLevel(null);
+    if (screen.view === 'run' || screen.view === 'endless_run') {
+      setLuckyEvent(rollStageLuckyEvent(screen.view === 'endless_run' ? 0.6 : 0.45));
+    } else {
+      setLuckyEvent(null);
+    }
+    if (screen.view === 'endless_run' && screen.floor >= 2 && screen.floor % 2 === 0) {
+      setMutatorChoices(pickThreeMutators());
+    }
+  }, [screen]);
 
   const updateSave = useCallback((updater: (prev: SaveData) => SaveData) => {
     setSave((prev) => {
@@ -85,7 +109,10 @@ export function App() {
   const handleRunClear = useCallback(
     (levelId: number, stars: number, coinsEarned: number, _remain: number, peakCrowd: number) => {
       const { multiplier } = recordStreakWin('runner');
-      const finalCoins = Math.round(coinsEarned * multiplier);
+      const luckyMult = luckyEvent?.coinMult ?? 1;
+      const luckyFlat =
+        luckyEvent && (luckyEvent.id !== 'star3_jackpot' || stars === 3) ? luckyEvent.bonusCoins : 0;
+      const finalCoins = Math.round(coinsEarned * multiplier * luckyMult) + luckyFlat;
       updateSave((prev) => ({
         ...prev,
         coins: prev.coins + finalCoins,
@@ -96,19 +123,27 @@ export function App() {
         },
       }));
     },
-    [updateSave]
+    [updateSave, luckyEvent]
   );
 
   const handleEndlessClear = useCallback(
     (floor: number, coinsEarned: number, peakCrowd: number) => {
+      const mutMult = activeMutator?.card.coinMult ?? 1;
+      const mutFlat = activeMutator?.card.flatBonus ?? 0;
+      const luckyMult = luckyEvent?.coinMult ?? 1;
+      const luckyFlat = luckyEvent?.bonusCoins ?? 0;
+      const boosted = Math.round(coinsEarned * mutMult * luckyMult) + mutFlat + luckyFlat;
+      if (activeMutator) {
+        setActiveMutator((cur) => (cur && cur.left > 1 ? { ...cur, left: cur.left - 1 } : null));
+      }
       updateSave((prev) => ({
         ...prev,
-        coins: prev.coins + coinsEarned,
+        coins: prev.coins + boosted,
         endlessRunnerBest: Math.max(prev.endlessRunnerBest ?? 0, floor),
         peakCrowdEver: Math.max(prev.peakCrowdEver ?? 10, peakCrowd),
       }));
     },
-    [updateSave]
+    [updateSave, activeMutator, luckyEvent]
   );
 
   const startChallenge = () => {
@@ -580,29 +615,96 @@ export function App() {
         )}
 
         {screen.view === 'run' && (
-          <RunnerGame
-            levelIndex={screen.levelIdx}
-            onBack={() => setScreen({ view: 'hub' })}
-            onLevelClear={handleRunClear}
-            onSelectLevel={(nextIdx) => setScreen({ view: 'run', levelIdx: nextIdx })}
-          />
+          <div className="space-y-1">
+            <div className="max-w-4xl mx-auto px-3 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {luckyEvent && (
+                  <span className="rounded-full border border-yellow-400/50 bg-yellow-500/15 px-2.5 py-1 font-black text-yellow-200 animate-pulse">
+                    {luckyEvent.badge}：{luckyEvent.desc}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  const seedFloor = Math.floor(Math.random() * 500) + 1;
+                  setRemixLevel({
+                    ...generateEndlessRunnerLevel(seedFloor),
+                    title: `🎲 隨機賽道變體 #${seedFloor}`,
+                  });
+                  setRemixKey((k) => k + 1);
+                }}
+                className="rounded-xl border border-cyan-400/45 bg-cyan-500/15 hover:bg-cyan-500/25 px-3 py-1 font-black text-cyan-200 cursor-pointer"
+              >
+                🎲 隨機換賽道（自動校準）
+              </button>
+            </div>
+            <RunnerGame
+              key={remixLevel ? `run_remix_${remixKey}` : `run_${screen.levelIdx}`}
+              levelIndex={screen.levelIdx}
+              customLevel={remixLevel ?? undefined}
+              onBack={() => setScreen({ view: 'hub' })}
+              onLevelClear={handleRunClear}
+              onSelectLevel={(nextIdx) => setScreen({ view: 'run', levelIdx: nextIdx })}
+            />
+          </div>
         )}
 
         {screen.view === 'endless_run' && endlessLevel && (
-          <RunnerGame
-            levelIndex={0}
-            customLevel={endlessLevel}
-            endlessInfo={{
-              floor: screen.floor,
-              bestFloor: save.endlessRunnerBest,
-              onNextEndless: () =>
-                setScreen({ view: 'endless_run', floor: screen.floor + 1 }),
-            }}
-            onBack={() => setScreen({ view: 'hub' })}
-            onLevelClear={(_id, _stars, coins, _rem, peak) =>
-              handleEndlessClear(screen.floor, coins, peak)
-            }
-          />
+          <div className="space-y-1">
+            <div className="max-w-4xl mx-auto px-3 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {activeMutator && (
+                  <span className="rounded-full border border-amber-400/60 bg-amber-500/20 px-2.5 py-1 font-black text-amber-200">
+                    {activeMutator.card.emoji} {activeMutator.card.title}（餘 {activeMutator.left} 關）
+                  </span>
+                )}
+                {luckyEvent && (
+                  <span className="rounded-full border border-yellow-400/50 bg-yellow-500/15 px-2.5 py-1 font-black text-yellow-200">
+                    {luckyEvent.badge}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  setRemixLevel(generateEndlessRunnerLevel(screen.floor + Math.floor(Math.random() * 300) + 10));
+                  setRemixKey((k) => k + 1);
+                }}
+                className="rounded-xl border border-cyan-400/45 bg-cyan-500/15 hover:bg-cyan-500/25 px-3 py-1 font-black text-cyan-200 cursor-pointer"
+              >
+                🎲 重骰本層賽道
+              </button>
+            </div>
+            <RunnerGame
+              key={remixLevel ? `endless_run_remix_${remixKey}` : `endless_run_${screen.floor}`}
+              levelIndex={0}
+              customLevel={remixLevel ?? endlessLevel}
+              endlessInfo={{
+                floor: screen.floor,
+                bestFloor: save.endlessRunnerBest,
+                onNextEndless: () =>
+                  setScreen({ view: 'endless_run', floor: screen.floor + 1 }),
+              }}
+              onBack={() => setScreen({ view: 'hub' })}
+              onLevelClear={(_id, _stars, coins, _rem, peak) =>
+                handleEndlessClear(screen.floor, coins, peak)
+              }
+            />
+            {mutatorChoices && (
+              <EndlessMutatorModal
+                gameSlug="runner"
+                floor={screen.floor}
+                choices={mutatorChoices}
+                onPick={(card) => {
+                  if (card.coinMult || card.flatBonus) {
+                    setActiveMutator({ card, left: card.floorsDuration });
+                  }
+                  setMutatorChoices(null);
+                }}
+              />
+            )}
+          </div>
         )}
 
         {screen.view === 'challenge' && (

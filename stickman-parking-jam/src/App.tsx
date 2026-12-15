@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Volume2,
@@ -17,8 +17,16 @@ import {
 import {
   PARKING_LEVELS,
   PARKING_CHAPTERS,
+  ParkingLevelDef,
   generateEndlessParkingLevel,
 } from './parkingLevels';
+import { EndlessMutatorModal } from './EndlessMutatorModal';
+import {
+  EndlessMutatorCard,
+  pickThreeMutators,
+  rollStageLuckyEvent,
+  StageLuckyEvent,
+} from './arcadeJuice';
 import { ParkingGame } from './ParkingGame';
 import {
   SaveData,
@@ -61,6 +69,23 @@ export function App() {
 
   const [chalStageIdx, setChalStageIdx] = useState(0);
   const [chalTotalSec, setChalTotalSec] = useState(0);
+  const [remixLevel, setRemixLevel] = useState<ParkingLevelDef | null>(null);
+  const [remixKey, setRemixKey] = useState(0);
+  const [luckyEvent, setLuckyEvent] = useState<StageLuckyEvent | null>(null);
+  const [mutatorChoices, setMutatorChoices] = useState<EndlessMutatorCard[] | null>(null);
+  const [activeMutator, setActiveMutator] = useState<{ card: EndlessMutatorCard; left: number } | null>(null);
+
+  useEffect(() => {
+    setRemixLevel(null);
+    if (screen.view === 'parking' || screen.view === 'endless_parking') {
+      setLuckyEvent(rollStageLuckyEvent(screen.view === 'endless_parking' ? 0.6 : 0.45));
+    } else {
+      setLuckyEvent(null);
+    }
+    if (screen.view === 'endless_parking' && screen.floor >= 2 && screen.floor % 2 === 0) {
+      setMutatorChoices(pickThreeMutators());
+    }
+  }, [screen]);
 
   const updateSave = useCallback((updater: (prev: SaveData) => SaveData) => {
     setSave((prev) => {
@@ -80,7 +105,10 @@ export function App() {
   const handleParkingClear = useCallback(
     (levelId: number, stars: number, coinsEarned: number) => {
       const { multiplier } = recordStreakWin('parking');
-      const finalCoins = Math.round(coinsEarned * multiplier);
+      const luckyMult = luckyEvent?.coinMult ?? 1;
+      const luckyFlat =
+        luckyEvent && (luckyEvent.id !== 'star3_jackpot' || stars === 3) ? luckyEvent.bonusCoins : 0;
+      const finalCoins = Math.round(coinsEarned * multiplier * luckyMult) + luckyFlat;
       updateSave((prev) => {
         const prevStar = prev.parkingStars[levelId] ?? 0;
         return {
@@ -93,18 +121,26 @@ export function App() {
         };
       });
     },
-    [updateSave]
+    [updateSave, luckyEvent]
   );
 
   const handleEndlessParkingClear = useCallback(
     (floor: number, coinsEarned: number) => {
+      const mutMult = activeMutator?.card.coinMult ?? 1;
+      const mutFlat = activeMutator?.card.flatBonus ?? 0;
+      const luckyMult = luckyEvent?.coinMult ?? 1;
+      const luckyFlat = luckyEvent?.bonusCoins ?? 0;
+      const boosted = Math.round(coinsEarned * mutMult * luckyMult) + mutFlat + luckyFlat;
+      if (activeMutator) {
+        setActiveMutator((cur) => (cur && cur.left > 1 ? { ...cur, left: cur.left - 1 } : null));
+      }
       updateSave((prev) => ({
         ...prev,
-        coins: prev.coins + coinsEarned,
+        coins: prev.coins + boosted,
         endlessParkingBest: Math.max(prev.endlessParkingBest ?? 0, floor),
       }));
     },
-    [updateSave]
+    [updateSave, activeMutator, luckyEvent]
   );
 
   const startChallenge = () => {
@@ -552,26 +588,92 @@ export function App() {
         )}
 
         {screen.view === 'parking' && (
-          <ParkingGame
-            levelIndex={screen.levelIdx}
-            onSelectLevel={(idx) => setScreen({ view: 'parking', levelIdx: idx })}
-            onBack={() => setScreen({ view: 'hub' })}
-            onLevelClear={handleParkingClear}
-          />
+          <div className="space-y-1">
+            <div className="max-w-4xl mx-auto px-3 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {luckyEvent && (
+                  <span className="rounded-full border border-yellow-400/50 bg-yellow-500/15 px-2.5 py-1 font-black text-yellow-200 animate-pulse">
+                    {luckyEvent.badge}：{luckyEvent.desc}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  const seedFloor = Math.floor(Math.random() * 500) + 1;
+                  setRemixLevel({
+                    ...generateEndlessParkingLevel(seedFloor),
+                    title: `🎲 隨機車陣變體 #${seedFloor}`,
+                  });
+                  setRemixKey((k) => k + 1);
+                }}
+                className="rounded-xl border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/25 px-3 py-1 font-black text-sky-200 cursor-pointer"
+              >
+                🎲 隨機換車陣（BFS 可解）
+              </button>
+            </div>
+            <ParkingGame
+              key={remixLevel ? `park_remix_${remixKey}` : `park_${screen.levelIdx}`}
+              levelIndex={screen.levelIdx}
+              customLevel={remixLevel ?? undefined}
+              onSelectLevel={(idx) => setScreen({ view: 'parking', levelIdx: idx })}
+              onBack={() => setScreen({ view: 'hub' })}
+              onLevelClear={handleParkingClear}
+            />
+          </div>
         )}
 
         {screen.view === 'endless_parking' && endlessParkingLevel && (
-          <ParkingGame
-            key={`endless_parking_${screen.floor}`}
-            customLevel={endlessParkingLevel}
-            endlessInfo={{
-              floor: screen.floor,
-              bestFloor: Math.max(save.endlessParkingBest ?? 0, screen.floor - 1),
-              onNextFloor: () => setScreen({ view: 'endless_parking', floor: screen.floor + 1 }),
-            }}
-            onBack={() => setScreen({ view: 'hub' })}
-            onLevelClear={(_id, _stars, coins) => handleEndlessParkingClear(screen.floor, coins)}
-          />
+          <div className="space-y-1">
+            <div className="max-w-4xl mx-auto px-3 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {activeMutator && (
+                  <span className="rounded-full border border-amber-400/60 bg-amber-500/20 px-2.5 py-1 font-black text-amber-200">
+                    {activeMutator.card.emoji} {activeMutator.card.title}（餘 {activeMutator.left} 層）
+                  </span>
+                )}
+                {luckyEvent && (
+                  <span className="rounded-full border border-yellow-400/50 bg-yellow-500/15 px-2.5 py-1 font-black text-yellow-200">
+                    {luckyEvent.badge}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  setRemixLevel(generateEndlessParkingLevel(screen.floor + Math.floor(Math.random() * 300) + 10));
+                  setRemixKey((k) => k + 1);
+                }}
+                className="rounded-xl border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/25 px-3 py-1 font-black text-sky-200 cursor-pointer"
+              >
+                🎲 重骰本層車陣
+              </button>
+            </div>
+            <ParkingGame
+              key={remixLevel ? `endless_park_remix_${remixKey}` : `endless_parking_${screen.floor}`}
+              customLevel={remixLevel ?? endlessParkingLevel}
+              endlessInfo={{
+                floor: screen.floor,
+                bestFloor: Math.max(save.endlessParkingBest ?? 0, screen.floor - 1),
+                onNextFloor: () => setScreen({ view: 'endless_parking', floor: screen.floor + 1 }),
+              }}
+              onBack={() => setScreen({ view: 'hub' })}
+              onLevelClear={(_id, _stars, coins) => handleEndlessParkingClear(screen.floor, coins)}
+            />
+            {mutatorChoices && (
+              <EndlessMutatorModal
+                gameSlug="parking"
+                floor={screen.floor}
+                choices={mutatorChoices}
+                onPick={(card) => {
+                  if (card.coinMult || card.flatBonus) {
+                    setActiveMutator({ card, left: card.floorsDuration });
+                  }
+                  setMutatorChoices(null);
+                }}
+              />
+            )}
+          </div>
         )}
 
         {screen.view === 'challenge' && (

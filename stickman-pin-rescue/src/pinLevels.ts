@@ -1263,20 +1263,27 @@ const ENDLESS_ADJECTIVES = [
   '幻影高塔',
 ];
 
-export function generateEndlessPinLevel(floorNum: number): PinLevelDef {
-  const seed = (floorNum * 2654435761) >>> 0;
-  const templateId = ENDLESS_ARCHETYPE_IDS[(floorNum - 1) % ENDLESS_ARCHETYPE_IDS.length];
+export function generateEndlessPinLevel(floorNum: number, customSeed?: number): PinLevelDef {
+  const seed = ((customSeed ?? floorNum) * 2654435761) >>> 0;
+  const poolIdx = customSeed !== undefined ? seed % PIN_LEVELS.length : (floorNum - 1) % ENDLESS_ARCHETYPE_IDS.length;
+  const templateId = customSeed !== undefined ? PIN_LEVELS[poolIdx].id : ENDLESS_ARCHETYPE_IDS[poolIdx];
   const base = PIN_LEVELS.find((l) => l.id === templateId) || PIN_LEVELS[0];
   const mirrored = ((seed >>> 3) & 1) === 1;
   const adj = ENDLESS_ADJECTIVES[seed % ENDLESS_ADJECTIVES.length];
+  const bonusGold = ((seed >>> 5) & 1) === 1;
 
   const mx = (x: number) => (mirrored ? PIN_STAGE_W - x : x);
 
   const cloned: PinLevelDef = {
     ...structuredClone(base),
     id: 1000 + floorNum,
-    title: `無盡救援 第 ${floorNum} 層 · ${adj}`,
-    subtitle: mirrored ? `${base.subtitle}（鏡像變體地牢）` : base.subtitle,
+    title:
+      customSeed !== undefined
+        ? `🎲 隨機地牢變體 · ${adj}`
+        : `無盡救援 第 ${floorNum} 層 · ${adj}`,
+    subtitle:
+      (mirrored ? `${base.subtitle}（鏡像變體地牢）` : base.subtitle) +
+      (bonusGold ? ' · ✨ 額外黃金寶藏出沒！' : ''),
     hero: { x: mx(base.hero.x), y: base.hero.y },
     hostage: base.hostage ? { x: mx(base.hostage.x), y: base.hostage.y } : undefined,
     hostages: base.hostages?.map((h) => ({ x: mx(h.x), y: h.y })),
@@ -1292,6 +1299,18 @@ export function generateEndlessPinLevel(floorNum: number): PinLevelDef {
     })),
     decorLabels: base.decorLabels?.map((d) => ({ ...d, x: mx(d.x) })),
   };
+
+  // Randomly drop extra harmless gold coins near hero on 50% of runs for instant lucky surprise!
+  if (bonusGold) {
+    cloned.clusters.push({
+      kind: 'gold',
+      x: Math.max(90, Math.min(PIN_STAGE_W - 90, cloned.hero.x + (mirrored ? -22 : 22))),
+      y: Math.max(90, cloned.hero.y - 46),
+      cols: 3,
+      rows: 2,
+      spacing: 11,
+    });
+  }
 
   // On deeper Endless floors (>= 8), tighten timed volcano fuse slightly for extra adrenaline!
   if (cloned.timedPin && floorNum >= 8) {

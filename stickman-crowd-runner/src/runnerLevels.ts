@@ -689,8 +689,9 @@ function calibrateLevel(raw: RawStage): RunnerLevelDef {
   };
   const sim = simulateRunnerBot(probe, 'smart');
   const effectivePower = Math.max(15, Math.round(sim.crowd * (1 + (sim.firepower - 1) * 0.32)));
-  const chapterBoost = raw.chapter === 3 ? 0.08 : raw.chapter === 2 ? 0.06 : 0.02;
-  const tunedRatio = Math.min(0.86, raw.bossRatio + chapterBoost);
+  // Multi-route friendly calibration: allows 2–3 distinct gate/barrel strategies to clear, while optimal path earns 3 stars!
+  const chapterBoost = raw.chapter === 3 ? 0.03 : raw.chapter === 2 ? 0.01 : -0.04;
+  const tunedRatio = Math.max(0.48, Math.min(0.8, raw.bossRatio + chapterBoost));
   const bossHp = Math.max(10, Math.round((effectivePower * tunedRatio) / 5) * 5);
   const expectedRemain = Math.max(4, Math.round(sim.crowd - bossHp / (1 + (sim.firepower - 1) * 0.32)));
   const star3Remain = Math.max(3, Math.round(expectedRemain * 0.68));

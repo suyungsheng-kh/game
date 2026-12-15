@@ -21,7 +21,13 @@ import {
   drawComicCallout,
   type ArcadeChapter,
 } from './arcadeArt';
-import { arcadeBgm, haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
+import {
+  addSharedWalletCoins,
+  arcadeBgm,
+  haptic,
+  playComboChime,
+  recordStreakLoss,
+} from './arcadeJuice';
 import { sound } from './audio';
 
 interface Spark {
@@ -60,6 +66,8 @@ interface RicochetGameProps {
   onBack: () => void;
   onLevelClear: (levelId: number, stars: number, coins: number, shotsUsed: number) => void;
   onNextLevel?: () => void;
+  onRemixLevel?: () => void;
+  activeMutatorBadge?: string | null;
   endlessInfo?: { floor: number; bestFloor: number; onNextEndless: () => void };
   challengeMode?: {
     stageNum: number;
@@ -75,6 +83,8 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
   onBack,
   onLevelClear,
   onNextLevel,
+  onRemixLevel,
+  activeMutatorBadge,
   endlessInfo,
   challengeMode,
 }) => {
@@ -101,6 +111,8 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
   const flashAlphaRef = useRef(0);
   const shakeRef = useRef(0);
   const killComboRef = useRef(0);
+  const droneRef = useRef<{ x: number; y: number; baseY: number; alive: boolean; phase: number } | null>(null);
+  const [hasDrone, setHasDrone] = useState(false);
 
   const resetStage = useCallback((lvl: RicochetLevelDef) => {
     const w = createRicochetWorld(lvl);
@@ -117,9 +129,20 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
     flashAlphaRef.current = 0;
     shakeRef.current = 0;
     killComboRef.current = 0;
+    const spawnDrone = !challengeMode && Math.random() < 0.55;
+    droneRef.current = spawnDrone
+      ? {
+          x: 240 + Math.round(Math.random() * 210),
+          y: 78,
+          baseY: 74 + Math.round(Math.random() * 38),
+          alive: true,
+          phase: Math.random() * 6.28,
+        }
+      : null;
+    setHasDrone(spawnDrone);
     s1DemoAngleRef.current = lvl.id === 1 ? findWinningShotAngle(w)?.angle ?? -0.78 : null;
     arcadeBgm.setIntense(false);
-  }, []);
+  }, [challengeMode]);
 
   useEffect(() => {
     resetStage(level);
@@ -222,6 +245,30 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
 
       const prevPhase = world.phase;
       stepRicochetWorld(world, dt);
+
+      // Hovering Golden Lucky Drone Target (pierce-through bonus +80💰, never blocks bullets!)
+      const dr = droneRef.current;
+      if (dr && dr.alive) {
+        dr.y = dr.baseY + Math.sin(nowSec * 3.4 + dr.phase) * 14;
+        if (world.bullet && Math.hypot(world.bullet.x - dr.x, world.bullet.y - dr.y) <= 24) {
+          dr.alive = false;
+          setHasDrone(false);
+          addSharedWalletCoins(80);
+          playComboChime(7);
+          haptic('chest');
+          flashAlphaRef.current = 0.25;
+          spawnSparks(dr.x, dr.y, '#fde047', 26);
+          confetti({ particleCount: 40, spread: 60, origin: { y: 0.4 } });
+          calloutsRef.current.push({
+            x: dr.x,
+            y: dr.y - 16,
+            text: '🎯 黃金飛行靶 +80💰!',
+            color: '#fef08a',
+            life: 0,
+            maxLife: 1.25,
+          });
+        }
+      }
 
       for (const ev of world.events) {
         if (ev.type === 'bounce') {
@@ -440,6 +487,34 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
               ctx.stroke();
               ctx.restore();
             }
+          }
+
+          // Draw Hovering Golden Lucky Drone Target if active!
+          if (droneRef.current && droneRef.current.alive) {
+            const d = droneRef.current;
+            ctx.save();
+            ctx.translate(d.x, d.y);
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+            ctx.beginPath();
+            ctx.arc(0, 0, 24 + Math.sin(nowSec * 8) * 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#facc15';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.arc(0, 0, 14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = '#b45309';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, 7, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#fef08a';
+            ctx.font = '900 10px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('🎯+80💰', 0, -21);
+            ctx.restore();
           }
 
           // Hanging Iron Crates & Ropes (Slice rope to drop heavy crate!)
@@ -705,6 +780,18 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
             <Lightbulb className="w-3.5 h-3.5" />
             彈道提示
           </button>
+          {onRemixLevel && !challengeMode && (
+            <button
+              onClick={() => {
+                sound.playClick();
+                onRemixLevel();
+              }}
+              title="即時隨機生成一關保證可擊破的新靶場！"
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-rose-900/70 hover:bg-rose-800 text-rose-200 border border-rose-400/40 transition cursor-pointer"
+            >
+              🎲 換題
+            </button>
+          )}
           <button
             onClick={() => {
               sound.playClick();
@@ -718,11 +805,23 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
         </div>
       </div>
 
-      <div className="w-full flex items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
         <span className="text-slate-300">{level.subtitle}</span>
-        <span className="shrink-0 font-black text-amber-300 flex items-center gap-1">
-          <Crosshair className="w-3.5 h-3.5" /> 移動瞄準・點擊開火（{level.star3Ammo} 發內三星）
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          {activeMutatorBadge && (
+            <span className="rounded-full bg-amber-500/20 border border-amber-400/50 px-2 py-0.5 text-[11px] font-black text-amber-200">
+              {activeMutatorBadge}
+            </span>
+          )}
+          {hasDrone && (
+            <span className="rounded-full bg-yellow-500/20 border border-yellow-400/50 px-2 py-0.5 text-[11px] font-black text-yellow-200 animate-pulse">
+              🎯 奇遇：擊中空中黃金靶 +80💰
+            </span>
+          )}
+          <span className="font-black text-amber-300 flex items-center gap-1">
+            <Crosshair className="w-3.5 h-3.5" /> 移動瞄準・點擊開火（{level.star3Ammo} 發內三星）
+          </span>
+        </div>
       </div>
 
       <div className="relative w-full aspect-[760/510] rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_45px_rgba(244,63,94,0.35)] bg-slate-950">

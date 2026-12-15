@@ -17,14 +17,17 @@ import {
   ScrewSaveData,
 } from './storage';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { EndlessMutatorModal } from './EndlessMutatorModal';
 import {
   buildViralShareText,
   copyViralText,
   downloadGamePosterPng,
+  EndlessMutatorCard,
   getDailySeedInfo,
   getDailyStageIndices,
   getGlobalPercentile,
   loadStreak,
+  pickThreeMutators,
   recordStreakWin,
 } from './arcadeJuice';
 import { sound } from './audio';
@@ -40,6 +43,8 @@ export function App() {
   const [challengeElapsed, setChallengeElapsed] = useState<number>(0);
   const [challengeBanner, setChallengeBanner] = useState<string>('');
   const [lastSpeedrunSec, setLastSpeedrunSec] = useState<number | null>(null);
+  const [mutatorChoices, setMutatorChoices] = useState<EndlessMutatorCard[] | null>(null);
+  const [activeMutator, setActiveMutator] = useState<{ card: EndlessMutatorCard; left: number } | null>(null);
   const [muted, setMuted] = useState(false);
   const [showGacha, setShowGacha] = useState(false);
   const [gachaMsg, setGachaMsg] = useState('');
@@ -74,7 +79,12 @@ export function App() {
 
   const handleLevelClear = (levelId: number, stars: number, coins: number, platesDropped: number) => {
     const { multiplier } = recordStreakWin('screw');
-    const boosted = Math.round(coins * multiplier);
+    const mutMult = activeMutator?.card.coinMult ?? 1;
+    const mutFlat = activeMutator?.card.flatBonus ?? 0;
+    const boosted = Math.round(coins * multiplier * mutMult) + mutFlat;
+    if (activeMutator) {
+      setActiveMutator((cur) => (cur && cur.left > 1 ? { ...cur, left: cur.left - 1 } : null));
+    }
     updateSave((prev) => {
       if (endlessFloor !== null) {
         return {
@@ -101,6 +111,16 @@ export function App() {
     setChallengeIdx(null);
     setEndlessFloor(floor);
     setActiveLevel(generateEndlessScrewLevel(floor));
+    if (floor >= 2 && floor % 2 === 0) {
+      setMutatorChoices(pickThreeMutators());
+    }
+  };
+
+  const handleRemixCurrent = () => {
+    if (!activeLevel) return;
+    const tier = Math.max(1, Math.min(8, Math.ceil((endlessFloor ?? activeLevel.id) / 3)));
+    const fresh = generateEndlessScrewLevel(tier, Date.now());
+    setActiveLevel({ ...fresh, id: activeLevel.id });
   };
 
   const handleStartChallenge = () => {
@@ -177,6 +197,10 @@ export function App() {
           }}
           onLevelClear={handleLevelClear}
           onNextLevel={challengeIdx === null && nextLevel ? () => setActiveLevel(nextLevel) : undefined}
+          onRemixLevel={challengeIdx === null ? handleRemixCurrent : undefined}
+          activeMutatorBadge={
+            activeMutator ? `${activeMutator.card.emoji} ${activeMutator.card.title}（餘 ${activeMutator.left} 層）` : null
+          }
           endlessInfo={
             endlessFloor !== null
               ? {
@@ -197,6 +221,19 @@ export function App() {
               : undefined
           }
         />
+        {mutatorChoices && endlessFloor !== null && (
+          <EndlessMutatorModal
+            gameSlug="screw"
+            floor={endlessFloor}
+            choices={mutatorChoices}
+            onPick={(card) => {
+              if (card.coinMult || card.flatBonus) {
+                setActiveMutator({ card, left: card.floorsDuration });
+              }
+              setMutatorChoices(null);
+            }}
+          />
+        )}
       </div>
     );
   }

@@ -696,12 +696,98 @@ export const SCREW_LEVELS: ScrewLevelDef[] = [
   }),
 ];
 
-export function generateEndlessScrewLevel(floor: number): ScrewLevelDef {
-  const base = SCREW_LEVELS[(floor * 5 + 10) % SCREW_LEVELS.length];
+export function generateEndlessScrewLevel(floor: number, customSeed?: number): ScrewLevelDef {
+  const f = Math.max(1, floor);
+  const cols = f <= 2 ? 4 : f <= 5 ? 4 : 5;
+  const rows = f <= 2 ? 3 : 4;
+  const targetPlates = Math.min(8, 4 + Math.floor(f / 2));
+  const wantBlocks = f >= 2 ? Math.min(3, Math.floor((f + 1) / 2)) : 0;
+  const wantLocks = f >= 3 ? Math.min(3, Math.floor(f / 2)) : 0;
+  const chapter: 1 | 2 | 3 = wantLocks > 0 ? 3 : wantBlocks > 0 ? 2 : 1;
+
+  // Build candidate adjacent hole pairs (horizontal, vertical, diagonal)
+  const pairs: [number, number][] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c;
+      if (c + 1 < cols) pairs.push([i, i + 1]);
+      if (r + 1 < rows) pairs.push([i, i + cols]);
+      if (c + 1 < cols && r + 1 < rows) pairs.push([i, i + cols + 1]);
+    }
+  }
+
+  for (let attempt = 0; attempt < 35; attempt++) {
+    let s = ((customSeed ?? f * 2654435761) + attempt * 7919 + 1337) >>> 0 || 1;
+    const rand = () => {
+      s = (s + 0x6d2b79f5) >>> 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    const shuffled = [...pairs].sort(() => rand() - 0.5);
+    const chosen: { holes: number[]; blocks?: number[]; theme: PlateTheme; shape: PlateShape }[] = [];
+    const usedHoles = new Set<number>();
+    const totalHoles = cols * rows;
+    const maxBolted = totalHoles - 3; // guarantee >=3 open holes for multi-route freedom!
+
+    for (const [a, b] of shuffled) {
+      if (chosen.length >= targetPlates) break;
+      const newCount = (usedHoles.has(a) ? 0 : 1) + (usedHoles.has(b) ? 0 : 1);
+      if (usedHoles.size + newCount > maxBolted) continue;
+      usedHoles.add(a);
+      usedHoles.add(b);
+      const shapes: PlateShape[] = ['bar', 'l_bracket', 'gear'];
+      chosen.push({
+        holes: [a, b],
+        theme: THEMES[(chosen.length + attempt + f) % THEMES.length],
+        shape: shapes[Math.floor(rand() * shapes.length)],
+      });
+    }
+    if (chosen.length < 3) continue;
+
+    // Assign blocked empty holes (always leave >= 2 unblocked open holes!)
+    const emptyHoles = Array.from({ length: totalHoles }, (_, i) => i).filter((i) => !usedHoles.has(i));
+    const blockBudget = Math.min(wantBlocks, Math.max(0, emptyHoles.length - 2));
+    for (let k = 0; k < blockBudget && k < chosen.length; k++) {
+      chosen[k].blocks = [emptyHoles[k]];
+      chosen[k].shape = 'l_bracket';
+    }
+
+    const boltedList = Array.from(usedHoles).sort((a, b) => a - b);
+    const lockedScrewIndices: number[] = [];
+    if (wantLocks > 0 && boltedList.length >= 4) {
+      const lockPool = boltedList.map((_, idx) => idx).sort(() => rand() - 0.5);
+      for (let k = 0; k < Math.min(wantLocks, Math.floor(boltedList.length / 3)); k++) {
+        lockedScrewIndices.push(lockPool[k]);
+      }
+    }
+
+    const cand = buildWorkshopStage({
+      id: 1000 + f,
+      chapter,
+      title: customSeed !== undefined ? `🎲 隨機工坊變體 #${(customSeed % 999) + 1}` : `無盡蒸汽工坊 第 ${f} 層`,
+      subtitle: `${cols}×${rows} 真隨機鋼構 · ${chosen.length} 塊異形板${blockBudget > 0 ? ` · ${blockBudget} 遮孔` : ''}${lockedScrewIndices.length > 0 ? ` · ${lockedScrewIndices.length} 金鎖` : ''}（BFS 驗證可解！）`,
+      cols,
+      rows,
+      plateGroups: chosen,
+      lockedScrewIndices,
+    });
+
+    const st = makeInitialScrewState(cand);
+    const solved = solveScrewLevel(cand, st, 4200);
+    if (solved.solvable && solved.minMoves >= 3) {
+      return cand;
+    }
+  }
+
+  // Safe verified fallback
+  const base = SCREW_LEVELS[(f * 5 + 10) % SCREW_LEVELS.length];
   return {
     ...structuredClone(base),
-    id: 1000 + floor,
-    title: `無盡蒸汽工坊 第 ${floor} 層`,
+    id: 1000 + f,
+    title: `無盡蒸汽工坊 第 ${f} 層`,
     subtitle: `隨機輪換高難度鋼構陣（100% BFS 求解驗證可解！）`,
   };
 }

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Volume2,
@@ -14,7 +14,14 @@ import {
   Flame,
   Infinity as InfinityIcon,
 } from 'lucide-react';
-import { PIN_LEVELS, PIN_CHAPTERS, generateEndlessPinLevel } from './pinLevels';
+import { PIN_LEVELS, PIN_CHAPTERS, PinLevelDef, generateEndlessPinLevel } from './pinLevels';
+import { EndlessMutatorModal } from './EndlessMutatorModal';
+import {
+  EndlessMutatorCard,
+  pickThreeMutators,
+  rollStageLuckyEvent,
+  StageLuckyEvent,
+} from './arcadeJuice';
 import { PinGame } from './PinGame';
 import {
   SaveData,
@@ -58,6 +65,22 @@ export function App() {
 
   const [chalStageIdx, setChalStageIdx] = useState(0);
   const [chalTotalSec, setChalTotalSec] = useState(0);
+  const [remixLevel, setRemixLevel] = useState<PinLevelDef | null>(null);
+  const [luckyEvent, setLuckyEvent] = useState<StageLuckyEvent | null>(null);
+  const [mutatorChoices, setMutatorChoices] = useState<EndlessMutatorCard[] | null>(null);
+  const [activeMutator, setActiveMutator] = useState<{ card: EndlessMutatorCard; left: number } | null>(null);
+
+  useEffect(() => {
+    setRemixLevel(null);
+    if (screen.view === 'pin' || screen.view === 'endless_pin') {
+      setLuckyEvent(rollStageLuckyEvent(screen.view === 'endless_pin' ? 0.6 : 0.45));
+    } else {
+      setLuckyEvent(null);
+    }
+    if (screen.view === 'endless_pin' && screen.floor >= 2 && screen.floor % 2 === 0) {
+      setMutatorChoices(pickThreeMutators());
+    }
+  }, [screen]);
 
   const updateSave = useCallback((updater: (prev: SaveData) => SaveData) => {
     setSave((prev) => {
@@ -77,7 +100,10 @@ export function App() {
   const handlePinClear = useCallback(
     (levelId: number, stars: number, coinsEarned: number) => {
       const { multiplier } = recordStreakWin('pin');
-      const finalCoins = Math.round(coinsEarned * multiplier);
+      const luckyMult = luckyEvent?.coinMult ?? 1;
+      const luckyFlat =
+        luckyEvent && (luckyEvent.id !== 'star3_jackpot' || stars === 3) ? luckyEvent.bonusCoins : 0;
+      const finalCoins = Math.round(coinsEarned * multiplier * luckyMult) + luckyFlat;
       updateSave((prev) => {
         const prevStar = prev.pinStars[levelId] ?? 0;
         return {
@@ -90,18 +116,26 @@ export function App() {
         };
       });
     },
-    [updateSave]
+    [updateSave, luckyEvent]
   );
 
   const handleEndlessPinClear = useCallback(
     (floor: number, coinsEarned: number) => {
+      const mutMult = activeMutator?.card.coinMult ?? 1;
+      const mutFlat = activeMutator?.card.flatBonus ?? 0;
+      const luckyMult = luckyEvent?.coinMult ?? 1;
+      const luckyFlat = luckyEvent?.bonusCoins ?? 0;
+      const boosted = Math.round(coinsEarned * mutMult * luckyMult) + mutFlat + luckyFlat;
+      if (activeMutator) {
+        setActiveMutator((cur) => (cur && cur.left > 1 ? { ...cur, left: cur.left - 1 } : null));
+      }
       updateSave((prev) => ({
         ...prev,
-        coins: prev.coins + coinsEarned,
+        coins: prev.coins + boosted,
         endlessPinBest: Math.max(prev.endlessPinBest ?? 0, floor),
       }));
     },
-    [updateSave]
+    [updateSave, activeMutator, luckyEvent]
   );
 
   const startChallenge = () => {
@@ -546,26 +580,86 @@ export function App() {
         )}
 
         {screen.view === 'pin' && (
-          <PinGame
-            levelIndex={screen.levelIdx}
-            onSelectLevel={(idx) => setScreen({ view: 'pin', levelIdx: idx })}
-            onBack={() => setScreen({ view: 'hub' })}
-            onLevelClear={handlePinClear}
-          />
+          <div className="space-y-1">
+            <div className="max-w-4xl mx-auto px-3 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {luckyEvent && (
+                  <span className="rounded-full border border-yellow-400/50 bg-yellow-500/15 px-2.5 py-1 font-black text-yellow-200 animate-pulse">
+                    {luckyEvent.badge}：{luckyEvent.desc}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  setRemixLevel(generateEndlessPinLevel(screen.levelIdx + 1, Date.now()));
+                }}
+                className="rounded-xl border border-amber-400/45 bg-amber-500/15 hover:bg-amber-500/25 px-3 py-1 font-black text-amber-200 cursor-pointer"
+              >
+                🎲 隨機換題（保證可解）
+              </button>
+            </div>
+            <PinGame
+              key={remixLevel ? `remix_${remixLevel.title}_${remixLevel.id}` : `pin_${screen.levelIdx}`}
+              levelIndex={screen.levelIdx}
+              customLevel={remixLevel ?? undefined}
+              onSelectLevel={(idx) => setScreen({ view: 'pin', levelIdx: idx })}
+              onBack={() => setScreen({ view: 'hub' })}
+              onLevelClear={handlePinClear}
+            />
+          </div>
         )}
 
         {screen.view === 'endless_pin' && endlessPinLevel && (
-          <PinGame
-            key={`endless_pin_${screen.floor}`}
-            customLevel={endlessPinLevel}
-            endlessInfo={{
-              floor: screen.floor,
-              bestFloor: Math.max(save.endlessPinBest ?? 0, screen.floor - 1),
-              onNextFloor: () => setScreen({ view: 'endless_pin', floor: screen.floor + 1 }),
-            }}
-            onBack={() => setScreen({ view: 'hub' })}
-            onLevelClear={(_id, _stars, coins) => handleEndlessPinClear(screen.floor, coins)}
-          />
+          <div className="space-y-1">
+            <div className="max-w-4xl mx-auto px-3 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {activeMutator && (
+                  <span className="rounded-full border border-amber-400/60 bg-amber-500/20 px-2.5 py-1 font-black text-amber-200">
+                    {activeMutator.card.emoji} {activeMutator.card.title}（餘 {activeMutator.left} 層）
+                  </span>
+                )}
+                {luckyEvent && (
+                  <span className="rounded-full border border-yellow-400/50 bg-yellow-500/15 px-2.5 py-1 font-black text-yellow-200">
+                    {luckyEvent.badge}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  setRemixLevel(generateEndlessPinLevel(screen.floor, Date.now()));
+                }}
+                className="rounded-xl border border-amber-400/45 bg-amber-500/15 hover:bg-amber-500/25 px-3 py-1 font-black text-amber-200 cursor-pointer"
+              >
+                🎲 重骰本層地牢
+              </button>
+            </div>
+            <PinGame
+              key={remixLevel ? `endless_remix_${Date.now()}` : `endless_pin_${screen.floor}`}
+              customLevel={remixLevel ?? endlessPinLevel}
+              endlessInfo={{
+                floor: screen.floor,
+                bestFloor: Math.max(save.endlessPinBest ?? 0, screen.floor - 1),
+                onNextFloor: () => setScreen({ view: 'endless_pin', floor: screen.floor + 1 }),
+              }}
+              onBack={() => setScreen({ view: 'hub' })}
+              onLevelClear={(_id, _stars, coins) => handleEndlessPinClear(screen.floor, coins)}
+            />
+            {mutatorChoices && (
+              <EndlessMutatorModal
+                gameSlug="pin"
+                floor={screen.floor}
+                choices={mutatorChoices}
+                onPick={(card) => {
+                  if (card.coinMult || card.flatBonus) {
+                    setActiveMutator({ card, left: card.floorsDuration });
+                  }
+                  setMutatorChoices(null);
+                }}
+              />
+            )}
+          </div>
         )}
 
         {screen.view === 'challenge' && (

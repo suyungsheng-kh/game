@@ -909,3 +909,166 @@ export function downloadGamePosterPng(opts: {
   link.href = cv.toDataURL('image/png');
   link.click();
 }
+
+// =============================================================================
+// Safe Per-Stage Randomness: Golden Lucky Events + Endless Roguelite Mutators!
+// =============================================================================
+
+export interface StageLuckyEvent {
+  id: 'double_gold' | 'speed_bonus' | 'star3_jackpot' | 'lucky_target';
+  badge: string;
+  desc: string;
+  coinMult: number;
+  bonusCoins: number;
+}
+
+const LUCKY_EVENT_POOL: StageLuckyEvent[] = [
+  {
+    id: 'double_gold',
+    badge: '✨ 黃金雙倍奇遇',
+    desc: '本局觸發黃金光環：過關金幣直接 ×2.0！',
+    coinMult: 2,
+    bonusCoins: 0,
+  },
+  {
+    id: 'speed_bonus',
+    badge: '⚡ 閃電紅包奇遇',
+    desc: '本局觸發閃電紅包：順手通關額外 +90 💰！',
+    coinMult: 1,
+    bonusCoins: 90,
+  },
+  {
+    id: 'star3_jackpot',
+    badge: '🌟 滿星彩蛋奇遇',
+    desc: '本局觸發滿星大紅包：三星通關額外 +120 💰！',
+    coinMult: 1,
+    bonusCoins: 120,
+  },
+  {
+    id: 'lucky_target',
+    badge: '🎯 黃金彩蛋降臨',
+    desc: '關卡中刷出黃金紅利彩蛋：觸發或過關拿 +80 💰！',
+    coinMult: 1,
+    bonusCoins: 80,
+  },
+];
+
+export function rollStageLuckyEvent(forceChance = 0.45): StageLuckyEvent | null {
+  if (Math.random() > forceChance) return null;
+  const pick = LUCKY_EVENT_POOL[Math.floor(Math.random() * LUCKY_EVENT_POOL.length)];
+  return { ...pick };
+}
+
+export interface EndlessMutatorCard {
+  id: 'gold_rush' | 'vault_drop' | 'streak_shield' | 'fever_dice' | 'bounty_hunter' | 'lucky_charm';
+  emoji: string;
+  title: string;
+  tag: string;
+  desc: string;
+  accent: string;
+  coinMult?: number;
+  flatBonus?: number;
+  instantVaultCoins?: number;
+  streakBoost?: number;
+  floorsDuration: number;
+}
+
+export const ENDLESS_MUTATORS: EndlessMutatorCard[] = [
+  {
+    id: 'gold_rush',
+    emoji: '🔥',
+    title: '豪賭黃金狂潮',
+    tag: '金幣 ×2.5',
+    desc: '接下來 2 層無盡過關金幣全面 ×2.5 倍！',
+    accent: 'from-amber-500/25 to-rose-500/25 border-amber-400/70',
+    coinMult: 2.5,
+    floorsDuration: 2,
+  },
+  {
+    id: 'vault_drop',
+    emoji: '🧲',
+    title: '跨作金庫空投',
+    tag: '立刻 +120 💰',
+    desc: '立即向全 9 作通用金庫空投 +120 💰，換造型更輕鬆！',
+    accent: 'from-cyan-500/25 to-blue-500/25 border-cyan-400/70',
+    instantVaultCoins: 120,
+    floorsDuration: 1,
+  },
+  {
+    id: 'streak_shield',
+    emoji: '🛡️',
+    title: '連勝火焰增壓',
+    tag: '連勝 +2 層',
+    desc: '立刻把連勝火焰衝高 +2，直接啟動更高金幣倍率！',
+    accent: 'from-emerald-500/25 to-teal-500/25 border-emerald-400/70',
+    streakBoost: 2,
+    floorsDuration: 2,
+  },
+  {
+    id: 'fever_dice',
+    emoji: '🎲',
+    title: '奇蹟幸運骰',
+    tag: '隨機 80~240 💰',
+    desc: '擲出幸運金骰！立刻獲得隨機高額賞金並灑滿煙火！',
+    accent: 'from-fuchsia-500/25 to-purple-500/25 border-fuchsia-400/70',
+    instantVaultCoins: 140,
+    floorsDuration: 1,
+  },
+  {
+    id: 'bounty_hunter',
+    emoji: '👑',
+    title: '魔王懸賞契約',
+    tag: '每層 +90 💰',
+    desc: '接下來 3 層每次過關額外領取 +90 💰 懸賞紅利！',
+    accent: 'from-yellow-500/25 to-orange-500/25 border-yellow-400/70',
+    flatBonus: 90,
+    floorsDuration: 3,
+  },
+  {
+    id: 'lucky_charm',
+    emoji: '✨',
+    title: '奇遇保底護符',
+    tag: '必出雙倍彩蛋',
+    desc: '接下來 2 層 100% 必出黃金奇遇（過關金幣 ×2.0）！',
+    accent: 'from-violet-500/25 to-pink-500/25 border-violet-400/70',
+    coinMult: 2.0,
+    floorsDuration: 2,
+  },
+];
+
+export function pickThreeMutators(): EndlessMutatorCard[] {
+  const pool = [...ENDLESS_MUTATORS];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 3);
+}
+
+export function applyMutatorImmediateEffect(gameSlug: string, card: EndlessMutatorCard): {
+  instantCoins: number;
+  toast: string;
+} {
+  haptic('chest');
+  playComboChime(6);
+  if (card.id === 'fever_dice') {
+    const rolled = 80 + Math.floor(Math.random() * 17) * 10; // 80..240
+    addSharedWalletCoins(rolled);
+    return { instantCoins: rolled, toast: `🎲 奇蹟幸運骰擲出 +${rolled} 💰 已匯入跨作金庫！` };
+  }
+  if (card.instantVaultCoins) {
+    addSharedWalletCoins(card.instantVaultCoins);
+    return {
+      instantCoins: card.instantVaultCoins,
+      toast: `🧲 空投成功！+${card.instantVaultCoins} 💰 已匯入跨 9 作通用金庫！`,
+    };
+  }
+  if (card.streakBoost) {
+    for (let i = 0; i < card.streakBoost; i++) recordStreakWin(gameSlug);
+    return { instantCoins: 0, toast: `🛡️ 連勝火焰 +${card.streakBoost}！金幣倍率瞬間暴衝！` };
+  }
+  return {
+    instantCoins: 0,
+    toast: `${card.emoji} 已裝備無盡詞綴【${card.title}】(${card.tag})！`,
+  };
+}

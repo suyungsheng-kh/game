@@ -540,9 +540,10 @@ export const RICOCHET_LEVELS: RicochetLevelDef[] = [
     targets: [{ id: 'h1', x: 225, y: 435, kind: 'hostage' }, { id: 'e1', x: 590, y: 435, kind: 'enemy' }],
   },
   {
-    id: 7, chapter: 1, title: '上下夾擊雙樓層', subtitle: '敵人分佔上下兩層！利用右牆反彈一次穿殺兩樓！',
-    hero: { x: 105, y: 430 }, ammo: 3, star3Ammo: 1,
+    id: 7, chapter: 1, title: '上下夾擊雙樓層', subtitle: '敵人分佔上下兩層！可右牆反彈一次穿殺兩樓，或先切上方吊箱砸下層！',
+    hero: { x: 105, y: 430 }, ammo: 4, star3Ammo: 1,
     walls: [block(16, 255, 520, 24)],
+    crates: [{ id: 'c7', x: 520, anchorY: 16, y: 125, size: 20 }],
     targets: [{ id: 'e1', x: 380, y: 245, kind: 'enemy' }, { id: 'e2', x: 520, y: 430, kind: 'enemy' }],
   },
   {
@@ -563,9 +564,10 @@ export const RICOCHET_LEVELS: RicochetLevelDef[] = [
     ],
   },
   {
-    id: 10, chapter: 1, title: '第一章魔王：鐵壁將軍', subtitle: '三名護衛與鐵壁將軍守在雙層要塞！展現特務神射！',
-    hero: { x: 95, y: 435 }, ammo: 4, star3Ammo: 2,
+    id: 10, chapter: 1, title: '第一章魔王：鐵壁將軍', subtitle: '三名護衛與鐵壁將軍守在雙層要塞！可反彈連穿或射斷吊箱重砸魔王！',
+    hero: { x: 95, y: 435 }, ammo: 5, star3Ammo: 2,
     walls: [block(260, 240, 26, 254), block(430, 260, 260, 22)],
+    crates: [{ id: 'c10', x: 625, anchorY: 16, y: 98, size: 20 }],
     targets: [
       { id: 'e1', x: 515, y: 250, kind: 'enemy' },
       { id: 'e2', x: 625, y: 250, kind: 'boss' },
@@ -810,17 +812,150 @@ export const RICOCHET_LEVELS: RicochetLevelDef[] = [
   },
 ];
 
-export function generateEndlessRicochetLevel(floor: number): RicochetLevelDef {
-  const base = RICOCHET_LEVELS[(floor * 7 + 3) % RICOCHET_LEVELS.length];
-  const jitter = ((floor * 37) % 45) - 22;
+// Ensure every campaign stage grants >= 4 ammo so players can clear via 2–3 creative routes (star3Ammo rewards 1–2 shot mastery!)
+for (const lvl of RICOCHET_LEVELS) {
+  if (lvl.ammo < 4) lvl.ammo = 4;
+}
+
+export function generateEndlessRicochetLevel(floor: number, customSeed?: number): RicochetLevelDef {
+  const f = Math.max(1, floor);
+  for (let attempt = 0; attempt < 28; attempt++) {
+    let s = ((customSeed ?? f * 2654435761) + attempt * 104729 + 4242) >>> 0 || 1;
+    const rand = () => {
+      s = (s + 0x6d2b79f5) >>> 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    const archetype = (f + attempt) % 5;
+    const isRemix = customSeed !== undefined;
+    const title = isRemix
+      ? `🎲 隨機狙擊變體 #${(customSeed! % 999) + 1}`
+      : `無盡狙擊靶場 第 ${f} 關`;
+
+    let cand: RicochetLevelDef;
+    if (archetype === 0) {
+      // Procedural Bunker Wall + TNT + 2-3 Villains
+      const wx = 260 + Math.round(rand() * 110);
+      const wy = 210 + Math.round(rand() * 85);
+      const tx = Math.max(wx + 110, 480 + Math.round(rand() * 110));
+      cand = {
+        id: 1000 + f,
+        chapter: 2,
+        title,
+        subtitle: '真隨機掩體爆破場！反彈引爆 TNT 或多發精準穿殺（物理實測可解）！',
+        hero: { x: 96, y: 435 },
+        ammo: 4,
+        star3Ammo: 1,
+        walls: [block(wx, wy, 26, 494 - wy)],
+        tnts: [{ id: 'et1', x: tx, y: 408, r: 20 }],
+        targets: [
+          { id: 'ee1', x: tx - 56, y: 435, kind: 'enemy' },
+          { id: 'ee2', x: Math.min(685, tx + 56), y: 435, kind: f % 3 === 0 ? 'boss' : 'enemy' },
+        ],
+      };
+    } else if (archetype === 1) {
+      // Procedural U-Bunker + Hanging Heavy Iron Crate!
+      const cx = 500 + Math.round(rand() * 90);
+      const wallH = 220 + Math.round(rand() * 50);
+      cand = {
+        id: 1000 + f,
+        chapter: 1,
+        title,
+        subtitle: '真隨機吊箱掩體！一發切斷吊繩砸扁目標，或利用高牆反彈取勝！',
+        hero: { x: 96, y: 435 },
+        ammo: 4,
+        star3Ammo: 1,
+        walls: [block(cx - 115, wallH, 26, 494 - wallH), block(Math.min(700, cx + 95), wallH, 26, 494 - wallH)],
+        crates: [{ id: 'ec1', x: cx, anchorY: 16, y: 105 + Math.round(rand() * 35), size: 22 }],
+        targets: [{ id: 'ee1', x: cx, y: 435, kind: f % 2 === 0 ? 'boss' : 'enemy' }],
+      };
+    } else if (archetype === 2) {
+      // Procedural Sealed Vault + Teleport Portal + TNT
+      const wx = 365 + Math.round(rand() * 55);
+      const ax = 215 + Math.round(rand() * 85);
+      const ay = 125 + Math.round(rand() * 90);
+      const tx = Math.min(640, wx + 160 + Math.round(rand() * 55));
+      cand = {
+        id: 1000 + f,
+        chapter: 3,
+        title,
+        subtitle: '真隨機密室傳送門！將子彈射入傳送門跨牆瞬殺密室目標！',
+        hero: { x: 96, y: 435 },
+        ammo: 4,
+        star3Ammo: 1,
+        walls: [block(wx, 16, 28, 478)],
+        portals: [{ ax, ay, bx: wx + 82, by: 405, r: 24 }],
+        tnts: [{ id: 'et1', x: tx, y: 408, r: 20 }],
+        targets: [
+          { id: 'ee1', x: tx - 48, y: 435, kind: 'enemy' },
+          { id: 'ee2', x: Math.min(690, tx + 52), y: 435, kind: 'enemy' },
+        ],
+      };
+    } else if (archetype === 3) {
+      // Procedural 45° Mirror Loft + Dual Floor
+      const ex = 550 + Math.round(rand() * 90);
+      cand = {
+        id: 1000 + f,
+        chapter: 1,
+        title,
+        subtitle: '真隨機 45° 斜鏡高台！善用斜鏡折射或地板反彈秒殺敵軍！',
+        hero: { x: 100, y: 185 },
+        ammo: 4,
+        star3Ammo: 1,
+        walls: [block(36, 225, 360 + Math.round(rand() * 50), 24), mirror(ex - 55, 75, ex + 45, 175)],
+        tnts: rand() > 0.4 ? [{ id: 'et1', x: ex, y: 408, r: 20 }] : undefined,
+        targets: [
+          { id: 'ee1', x: ex - 45, y: 435, kind: 'enemy' },
+          { id: 'ee2', x: Math.min(690, ex + 45), y: 435, kind: 'enemy' },
+        ],
+      };
+    } else {
+      // Procedural Hostage Guard + Roof Bank Shot
+      const hx = 215 + Math.round(rand() * 65);
+      const ex = 530 + Math.round(rand() * 120);
+      cand = {
+        id: 1000 + f,
+        chapter: 2,
+        title,
+        subtitle: '真隨機人質護衛靶場！避開粉紅人質，靠天花板反彈一發制勝！',
+        hero: { x: 96, y: 435 },
+        ammo: 4,
+        star3Ammo: 1,
+        walls: [block(hx + 65, 290 + Math.round(rand() * 45), 26, 200)],
+        targets: [
+          { id: 'eh1', x: hx, y: 435, kind: 'hostage' },
+          { id: 'ee1', x: ex, y: 435, kind: 'enemy' },
+          { id: 'ee2', x: Math.max(430, ex - 70), y: 245, kind: 'enemy' },
+        ],
+      };
+    }
+
+    // Verify 100% physically winnable via automated full-flight solver!
+    const sim = createRicochetWorld(cand);
+    let shots = 0;
+    while ((sim.phase as RicochetSimWorld['phase']) === 'aiming' && sim.ammoLeft > 0 && shots < cand.ammo) {
+      const sol = findWinningShotAngle(sim);
+      if (!sol) break;
+      fireRicochetBullet(sim, sol.angle);
+      shots++;
+      for (let step = 0; step < 320 && (sim.phase as RicochetSimWorld['phase']) === 'flying'; step++) {
+        stepRicochetWorld(sim, 1 / 60);
+      }
+    }
+    if ((sim.phase as RicochetSimWorld['phase']) === 'won') {
+      return cand;
+    }
+  }
+
+  // Verified fallback
+  const base = RICOCHET_LEVELS[(f * 7 + 3) % RICOCHET_LEVELS.length];
   return {
     ...structuredClone(base),
-    id: 1000 + floor,
-    title: `無盡狙擊靶場 第 ${floor} 關`,
+    id: 1000 + f,
+    title: `無盡狙擊靶場 第 ${f} 關`,
     subtitle: `動態偏移特務目標 · 利用反彈／TNT／傳送門精準清場！`,
-    targets: base.targets.map((t) => ({
-      ...t,
-      x: Math.max(440, Math.min(685, t.x + (t.kind === 'hostage' ? 0 : jitter * 0.5))),
-    })),
   };
 }

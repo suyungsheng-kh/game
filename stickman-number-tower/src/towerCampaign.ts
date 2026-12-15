@@ -2798,15 +2798,34 @@ const RAW_TOWER_LEVELS: TowerLevelDef[] = [
   }
 ];
 
-// Golden First 5 Fast-Paced Reorder: front-load Cross-Tower Barrel (S03), Red Key (S04), and Holy Shield vs Curse (S05)!
+// Golden First 5 Fast-Paced Reorder + Multi-Route Freedom Calibration:
+// Gives previously single-solution stages (S1, S8, S10, S20) a slight starting/boss buffer so 2–3 smart orders can win!
 const TOWER_GOLDEN_ORDER = [
   1, 2, 13, 5, 11, 3, 4, 6, 7, 10,
   12, 14, 15, 8, 16, 17, 9, 18, 19, 20,
   21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
 ];
+const MULTI_ROUTE_BOOST_IDS = new Set([1, 8, 10, 20]);
 const _towerByOrigId = new Map(RAW_TOWER_LEVELS.map((l) => [l.id, l]));
-export const TOWER_LEVELS: TowerLevelDef[] = TOWER_GOLDEN_ORDER.map((origId, idx) => ({
-  ..._towerByOrigId.get(origId)!,
-  id: idx + 1,
-  chapter: (idx < 10 ? 1 : idx < 20 ? 2 : 3) as 1 | 2 | 3,
-}));
+export const TOWER_LEVELS: TowerLevelDef[] = TOWER_GOLDEN_ORDER.map((origId, idx) => {
+  const base = _towerByOrigId.get(origId)!;
+  const id = idx + 1;
+  const chapter = (idx < 10 ? 1 : idx < 20 ? 2 : 3) as 1 | 2 | 3;
+  if (!MULTI_ROUTE_BOOST_IDS.has(id)) {
+    return { ...base, id, chapter };
+  }
+  // Open 2–3 distinct valid winning routes while keeping highest-power sequence optimal
+  const boostFactor = id === 8 ? 1.45 : 1.12;
+  const heroStartPower = Math.max(base.heroStartPower + 3, Math.round(base.heroStartPower * boostFactor));
+  const towers = base.towers.map((t) => ({
+    ...t,
+    rooms: t.rooms.map((r) =>
+      r.kind === 'boss'
+        ? { ...r, value: Math.max(10, Math.round(r.value * 0.78)) }
+        : id === 8 && r.kind === 'enemy'
+          ? { ...r, value: Math.max(5, Math.round(r.value * 0.85)) }
+          : r
+    ),
+  }));
+  return { ...base, id, chapter, heroStartPower, towers };
+});

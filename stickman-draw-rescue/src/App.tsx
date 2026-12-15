@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Volume2,
@@ -14,8 +14,15 @@ import {
   Pencil,
   Infinity as InfinityIcon,
 } from 'lucide-react';
-import { DRAW_CHAPTERS } from './drawEngine';
+import { DRAW_CHAPTERS, DrawLevelDef } from './drawEngine';
 import { DRAW_LEVELS, generateEndlessDrawLevel } from './drawLevels';
+import { EndlessMutatorModal } from './EndlessMutatorModal';
+import {
+  EndlessMutatorCard,
+  pickThreeMutators,
+  rollStageLuckyEvent,
+  StageLuckyEvent,
+} from './arcadeJuice';
 import { DrawGame } from './DrawGame';
 import {
   SaveData,
@@ -68,6 +75,23 @@ export function App() {
   const [chalStageIdx, setChalStageIdx] = useState(0);
   const [chalTotalSec, setChalTotalSec] = useState(0);
   const [chalInkSum, setChalInkSum] = useState(0);
+  const [remixLevel, setRemixLevel] = useState<DrawLevelDef | null>(null);
+  const [remixKey, setRemixKey] = useState(0);
+  const [luckyEvent, setLuckyEvent] = useState<StageLuckyEvent | null>(null);
+  const [mutatorChoices, setMutatorChoices] = useState<EndlessMutatorCard[] | null>(null);
+  const [activeMutator, setActiveMutator] = useState<{ card: EndlessMutatorCard; left: number } | null>(null);
+
+  useEffect(() => {
+    setRemixLevel(null);
+    if (screen.view === 'draw' || screen.view === 'endless_draw') {
+      setLuckyEvent(rollStageLuckyEvent(screen.view === 'endless_draw' ? 0.6 : 0.45));
+    } else {
+      setLuckyEvent(null);
+    }
+    if (screen.view === 'endless_draw' && screen.floor >= 2 && screen.floor % 2 === 0) {
+      setMutatorChoices(pickThreeMutators());
+    }
+  }, [screen]);
 
   const updateSave = useCallback((updater: (prev: SaveData) => SaveData) => {
     setSave((prev) => {
@@ -87,7 +111,10 @@ export function App() {
   const handleDrawClear = useCallback(
     (levelId: number, stars: number, coinsEarned: number) => {
       const { multiplier } = recordStreakWin('draw');
-      const finalCoins = Math.round(coinsEarned * multiplier);
+      const luckyMult = luckyEvent?.coinMult ?? 1;
+      const luckyFlat =
+        luckyEvent && (luckyEvent.id !== 'star3_jackpot' || stars === 3) ? luckyEvent.bonusCoins : 0;
+      const finalCoins = Math.round(coinsEarned * multiplier * luckyMult) + luckyFlat;
       updateSave((prev) => {
         const prevStar = prev.drawStars[levelId] ?? 0;
         return {
@@ -100,18 +127,26 @@ export function App() {
         };
       });
     },
-    [updateSave]
+    [updateSave, luckyEvent]
   );
 
   const handleEndlessClear = useCallback(
     (floor: number, coinsEarned: number) => {
+      const mutMult = activeMutator?.card.coinMult ?? 1;
+      const mutFlat = activeMutator?.card.flatBonus ?? 0;
+      const luckyMult = luckyEvent?.coinMult ?? 1;
+      const luckyFlat = luckyEvent?.bonusCoins ?? 0;
+      const boosted = Math.round(coinsEarned * mutMult * luckyMult) + mutFlat + luckyFlat;
+      if (activeMutator) {
+        setActiveMutator((cur) => (cur && cur.left > 1 ? { ...cur, left: cur.left - 1 } : null));
+      }
       updateSave((prev) => ({
         ...prev,
-        coins: prev.coins + coinsEarned,
+        coins: prev.coins + boosted,
         endlessDrawBest: Math.max(prev.endlessDrawBest ?? 0, floor),
       }));
     },
-    [updateSave]
+    [updateSave, activeMutator, luckyEvent]
   );
 
   const startChallenge = () => {
@@ -583,27 +618,94 @@ export function App() {
         )}
 
         {screen.view === 'draw' && (
-          <DrawGame
-            levelIndex={screen.levelIdx}
-            onBack={() => setScreen({ view: 'hub' })}
-            onLevelClear={(id, stars, coins) => handleDrawClear(id, stars, coins)}
-            onSelectLevel={(nextIdx) => setScreen({ view: 'draw', levelIdx: nextIdx })}
-          />
+          <div className="space-y-1">
+            <div className="max-w-4xl mx-auto px-3 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {luckyEvent && (
+                  <span className="rounded-full border border-yellow-400/50 bg-yellow-500/15 px-2.5 py-1 font-black text-yellow-200 animate-pulse">
+                    {luckyEvent.badge}：{luckyEvent.desc}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  const seedFloor = Math.floor(Math.random() * 500) + 1;
+                  setRemixLevel({
+                    ...generateEndlessDrawLevel(seedFloor),
+                    title: `🎲 隨機救援變體 #${seedFloor}`,
+                  });
+                  setRemixKey((k) => k + 1);
+                }}
+                className="rounded-xl border border-emerald-400/45 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1 font-black text-emerald-200 cursor-pointer"
+              >
+                🎲 隨機換地形（物理可解）
+              </button>
+            </div>
+            <DrawGame
+              key={remixLevel ? `draw_remix_${remixKey}` : `draw_${screen.levelIdx}`}
+              levelIndex={screen.levelIdx}
+              customLevel={remixLevel ?? undefined}
+              onBack={() => setScreen({ view: 'hub' })}
+              onLevelClear={(id, stars, coins) => handleDrawClear(id, stars, coins)}
+              onSelectLevel={(nextIdx) => setScreen({ view: 'draw', levelIdx: nextIdx })}
+            />
+          </div>
         )}
 
         {screen.view === 'endless_draw' && endlessDrawLevel && (
-          <DrawGame
-            levelIndex={0}
-            customLevel={endlessDrawLevel}
-            endlessInfo={{
-              floor: screen.floor,
-              bestFloor: save.endlessDrawBest,
-              onNextEndless: () =>
-                setScreen({ view: 'endless_draw', floor: screen.floor + 1 }),
-            }}
-            onBack={() => setScreen({ view: 'hub' })}
-            onLevelClear={(_id, _stars, coins) => handleEndlessClear(screen.floor, coins)}
-          />
+          <div className="space-y-1">
+            <div className="max-w-4xl mx-auto px-3 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {activeMutator && (
+                  <span className="rounded-full border border-amber-400/60 bg-amber-500/20 px-2.5 py-1 font-black text-amber-200">
+                    {activeMutator.card.emoji} {activeMutator.card.title}（餘 {activeMutator.left} 關）
+                  </span>
+                )}
+                {luckyEvent && (
+                  <span className="rounded-full border border-yellow-400/50 bg-yellow-500/15 px-2.5 py-1 font-black text-yellow-200">
+                    {luckyEvent.badge}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  setRemixLevel(generateEndlessDrawLevel(screen.floor + Math.floor(Math.random() * 300) + 10));
+                  setRemixKey((k) => k + 1);
+                }}
+                className="rounded-xl border border-emerald-400/45 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1 font-black text-emerald-200 cursor-pointer"
+              >
+                🎲 重骰本層地形
+              </button>
+            </div>
+            <DrawGame
+              key={remixLevel ? `endless_draw_remix_${remixKey}` : `endless_draw_${screen.floor}`}
+              levelIndex={0}
+              customLevel={remixLevel ?? endlessDrawLevel}
+              endlessInfo={{
+                floor: screen.floor,
+                bestFloor: save.endlessDrawBest,
+                onNextEndless: () =>
+                  setScreen({ view: 'endless_draw', floor: screen.floor + 1 }),
+              }}
+              onBack={() => setScreen({ view: 'hub' })}
+              onLevelClear={(_id, _stars, coins) => handleEndlessClear(screen.floor, coins)}
+            />
+            {mutatorChoices && (
+              <EndlessMutatorModal
+                gameSlug="draw"
+                floor={screen.floor}
+                choices={mutatorChoices}
+                onPick={(card) => {
+                  if (card.coinMult || card.flatBonus) {
+                    setActiveMutator({ card, left: card.floorsDuration });
+                  }
+                  setMutatorChoices(null);
+                }}
+              />
+            )}
+          </div>
         )}
 
         {screen.view === 'challenge' && (

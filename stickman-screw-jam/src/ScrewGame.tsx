@@ -24,7 +24,13 @@ import {
   drawComicCallout,
   type ArcadeChapter,
 } from './arcadeArt';
-import { arcadeBgm, haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
+import {
+  addSharedWalletCoins,
+  arcadeBgm,
+  haptic,
+  playComboChime,
+  recordStreakLoss,
+} from './arcadeJuice';
 import { sound } from './audio';
 
 interface FallingPlateFx {
@@ -75,6 +81,8 @@ interface ScrewGameProps {
   onBack: () => void;
   onLevelClear: (levelId: number, stars: number, coins: number, platesDropped: number) => void;
   onNextLevel?: () => void;
+  onRemixLevel?: () => void;
+  activeMutatorBadge?: string | null;
   endlessInfo?: { floor: number; bestFloor: number; onNextEndless: () => void };
   challengeMode?: {
     stageIdx: number;
@@ -89,6 +97,8 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
   onBack,
   onLevelClear,
   onNextLevel,
+  onRemixLevel,
+  activeMutatorBadge,
   endlessInfo,
   challengeMode,
 }) => {
@@ -101,6 +111,9 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
   const [status, setStatus] = useState<'playing' | 'won'>('playing');
   const [earnedStars, setEarnedStars] = useState(3);
   const [earnedCoins, setEarnedCoins] = useState(0);
+  const [goldenBoltId, setGoldenBoltId] = useState<number | null>(null);
+  const goldenBoltRef = useRef<number | null>(null);
+  goldenBoltRef.current = goldenBoltId;
 
   const stateRef = useRef(simState);
   stateRef.current = simState;
@@ -146,6 +159,13 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
     setStatus('playing');
     statusRef.current = 'playing';
     const guide = lvl.id === 1 ? solveScrewLevel(lvl, fresh, 1500).firstMove : null;
+    const unlockedIds = lvl.initialScrews.filter((s) => !s.locked).map((s) => s.holeId);
+    const rolledGolden =
+      !challengeMode && unlockedIds.length > 0 && Math.random() < 0.55
+        ? unlockedIds[Math.floor(Math.random() * unlockedIds.length)]
+        : null;
+    setGoldenBoltId(rolledGolden);
+    goldenBoltRef.current = rolledGolden;
     fxRef.current = {
       falling: [],
       flyingScrews: [],
@@ -312,6 +332,25 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
     if (!res) return;
 
     const fromHole = allHoles.find((h) => h.id === sel);
+    if (goldenBoltRef.current === sel) {
+      goldenBoltRef.current = null;
+      setGoldenBoltId(null);
+      addSharedWalletCoins(60);
+      playComboChime(7);
+      haptic('chest');
+      confetti({ particleCount: 38, spread: 60, origin: { y: 0.5 } });
+      if (fromHole) {
+        spawnSparks(fromHole.x, fromHole.y, '#fde047', 24);
+        fxRef.current.callouts.push({
+          x: fromHole.x,
+          y: fromHole.y - 20,
+          text: '✨ 黃金紅利螺絲 +60💰!',
+          color: '#fef08a',
+          life: 0,
+          maxLife: 1.25,
+        });
+      }
+    }
     if (fromHole) {
       fxRef.current.flyingScrews.push({
         fromX: fromHole.x,
@@ -792,16 +831,30 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
               ctx.stroke();
             }
 
-            // 3D radial metallic screw head
+            // 3D radial metallic screw head (or shimmering Golden Bonus Bolt!)
+            const isGoldenBonus = goldenBoltRef.current === h.id && !sc.locked;
             const sg = ctx.createRadialGradient(-4, -5, 1.5, 2, 2, 14);
-            if (sc.locked) {
-              sg.addColorStop(0, '#fef08a');
-              sg.addColorStop(0.6, '#f59e0b');
-              sg.addColorStop(1, '#78350f');
+            if (sc.locked || isGoldenBonus) {
+              sg.addColorStop(0, '#fef9c3');
+              sg.addColorStop(0.55, '#facc15');
+              sg.addColorStop(1, '#92400e');
             } else {
               sg.addColorStop(0, '#ffffff');
               sg.addColorStop(0.55, '#cbd5e1');
               sg.addColorStop(1, '#475569');
+            }
+            if (isGoldenBonus) {
+              ctx.save();
+              ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.arc(0, 0, 17 + Math.sin(nowSec * 9) * 2.5, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.fillStyle = '#fef08a';
+              ctx.font = '900 10px "Noto Sans TC", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('✨+60', 0, -19);
+              ctx.restore();
             }
             ctx.fillStyle = sg;
             ctx.strokeStyle = '#0f172a';
@@ -1017,6 +1070,18 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
             <Lightbulb className="w-3.5 h-3.5" />
             提示
           </button>
+          {onRemixLevel && !challengeMode && (
+            <button
+              onClick={() => {
+                sound.playClick();
+                onRemixLevel();
+              }}
+              title="即時隨機生成一盤 BFS 驗證保證可解的新鋼構！"
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-amber-900/70 hover:bg-amber-800 text-amber-200 border border-amber-400/40 transition cursor-pointer"
+            >
+              🎲 換題
+            </button>
+          )}
           <button
             onClick={() => {
               sound.playClick();
@@ -1030,11 +1095,23 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
         </div>
       </div>
 
-      <div className="w-full flex items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
         <span className="text-slate-300">{level.subtitle}</span>
-        <span className="shrink-0 font-black text-amber-300">
-          {selectedHole !== null ? '🔩 點擊亮藍色空洞旋入螺絲' : '🔧 點擊任一顆銀色螺絲卸下'}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          {activeMutatorBadge && (
+            <span className="rounded-full bg-amber-500/20 border border-amber-400/50 px-2 py-0.5 text-[11px] font-black text-amber-200">
+              {activeMutatorBadge}
+            </span>
+          )}
+          {goldenBoltId !== null && (
+            <span className="rounded-full bg-yellow-500/20 border border-yellow-400/50 px-2 py-0.5 text-[11px] font-black text-yellow-200 animate-pulse">
+              ✨ 奇遇：拆下閃光金螺絲 +60💰
+            </span>
+          )}
+          <span className="font-black text-amber-300">
+            {selectedHole !== null ? '🔩 點擊亮藍色空洞旋入螺絲' : '🔧 點擊任一顆銀色螺絲卸下'}
+          </span>
+        </div>
       </div>
 
       <div className="relative w-full aspect-[760/510] rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_45px_rgba(245,158,11,0.3)] bg-slate-950">

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Volume2,
@@ -17,8 +17,16 @@ import {
 import {
   TOWER_LEVELS,
   TOWER_CHAPTERS,
+  TowerLevelDef,
   generateEndlessTowerLevel,
 } from './towerLevels';
+import { EndlessMutatorModal } from './EndlessMutatorModal';
+import {
+  EndlessMutatorCard,
+  pickThreeMutators,
+  rollStageLuckyEvent,
+  StageLuckyEvent,
+} from './arcadeJuice';
 import { TowerGame } from './TowerGame';
 import {
   SaveData,
@@ -62,6 +70,23 @@ export function App() {
 
   const [chalStageIdx, setChalStageIdx] = useState(0);
   const [chalTotalSec, setChalTotalSec] = useState(0);
+  const [remixLevel, setRemixLevel] = useState<TowerLevelDef | null>(null);
+  const [remixKey, setRemixKey] = useState(0);
+  const [luckyEvent, setLuckyEvent] = useState<StageLuckyEvent | null>(null);
+  const [mutatorChoices, setMutatorChoices] = useState<EndlessMutatorCard[] | null>(null);
+  const [activeMutator, setActiveMutator] = useState<{ card: EndlessMutatorCard; left: number } | null>(null);
+
+  useEffect(() => {
+    setRemixLevel(null);
+    if (screen.view === 'tower' || screen.view === 'endless_tower') {
+      setLuckyEvent(rollStageLuckyEvent(screen.view === 'endless_tower' ? 0.6 : 0.45));
+    } else {
+      setLuckyEvent(null);
+    }
+    if (screen.view === 'endless_tower' && screen.floor >= 2 && screen.floor % 2 === 0) {
+      setMutatorChoices(pickThreeMutators());
+    }
+  }, [screen]);
 
   const updateSave = useCallback((updater: (prev: SaveData) => SaveData) => {
     setSave((prev) => {
@@ -81,7 +106,10 @@ export function App() {
   const handleTowerClear = useCallback(
     (levelId: number, stars: number, coinsEarned: number, _sec: number, finalPower: number) => {
       const { multiplier } = recordStreakWin('tower');
-      const finalCoins = Math.round(coinsEarned * multiplier);
+      const luckyMult = luckyEvent?.coinMult ?? 1;
+      const luckyFlat =
+        luckyEvent && (luckyEvent.id !== 'star3_jackpot' || stars === 3) ? luckyEvent.bonusCoins : 0;
+      const finalCoins = Math.round(coinsEarned * multiplier * luckyMult) + luckyFlat;
       updateSave((prev) => {
         const prevStar = prev.towerStars[levelId] ?? 0;
         return {
@@ -95,19 +123,27 @@ export function App() {
         };
       });
     },
-    [updateSave]
+    [updateSave, luckyEvent]
   );
 
   const handleEndlessTowerClear = useCallback(
     (floor: number, coinsEarned: number, finalPower: number) => {
+      const mutMult = activeMutator?.card.coinMult ?? 1;
+      const mutFlat = activeMutator?.card.flatBonus ?? 0;
+      const luckyMult = luckyEvent?.coinMult ?? 1;
+      const luckyFlat = luckyEvent?.bonusCoins ?? 0;
+      const boosted = Math.round(coinsEarned * mutMult * luckyMult) + mutFlat + luckyFlat;
+      if (activeMutator) {
+        setActiveMutator((cur) => (cur && cur.left > 1 ? { ...cur, left: cur.left - 1 } : null));
+      }
       updateSave((prev) => ({
         ...prev,
-        coins: prev.coins + coinsEarned,
+        coins: prev.coins + boosted,
         highestPowerReached: Math.max(prev.highestPowerReached ?? 15, finalPower),
         endlessTowerBest: Math.max(prev.endlessTowerBest ?? 0, floor),
       }));
     },
-    [updateSave]
+    [updateSave, activeMutator, luckyEvent]
   );
 
   const startChallenge = () => {
@@ -564,28 +600,94 @@ export function App() {
         )}
 
         {screen.view === 'tower' && (
-          <TowerGame
-            levelIndex={screen.levelIdx}
-            onSelectLevel={(idx) => setScreen({ view: 'tower', levelIdx: idx })}
-            onBack={() => setScreen({ view: 'hub' })}
-            onLevelClear={handleTowerClear}
-          />
+          <div className="space-y-1">
+            <div className="max-w-4xl mx-auto px-3 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {luckyEvent && (
+                  <span className="rounded-full border border-yellow-400/50 bg-yellow-500/15 px-2.5 py-1 font-black text-yellow-200 animate-pulse">
+                    {luckyEvent.badge}：{luckyEvent.desc}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  const seedFloor = Math.floor(Math.random() * 500) + 1;
+                  setRemixLevel({
+                    ...generateEndlessTowerLevel(seedFloor),
+                    title: `🎲 隨機魔塔變體 #${seedFloor}`,
+                  });
+                  setRemixKey((k) => k + 1);
+                }}
+                className="rounded-xl border border-violet-400/45 bg-violet-500/15 hover:bg-violet-500/25 px-3 py-1 font-black text-violet-200 cursor-pointer"
+              >
+                🎲 隨機換魔塔（求解可解）
+              </button>
+            </div>
+            <TowerGame
+              key={remixLevel ? `tower_remix_${remixKey}` : `tower_${screen.levelIdx}`}
+              levelIndex={screen.levelIdx}
+              customLevel={remixLevel ?? undefined}
+              onSelectLevel={(idx) => setScreen({ view: 'tower', levelIdx: idx })}
+              onBack={() => setScreen({ view: 'hub' })}
+              onLevelClear={handleTowerClear}
+            />
+          </div>
         )}
 
         {screen.view === 'endless_tower' && endlessTowerLevel && (
-          <TowerGame
-            key={`endless_tower_${screen.floor}`}
-            customLevel={endlessTowerLevel}
-            endlessInfo={{
-              floor: screen.floor,
-              bestFloor: Math.max(save.endlessTowerBest ?? 0, screen.floor - 1),
-              onNextFloor: () => setScreen({ view: 'endless_tower', floor: screen.floor + 1 }),
-            }}
-            onBack={() => setScreen({ view: 'hub' })}
-            onLevelClear={(_id, _stars, coins, _sec, fp) =>
-              handleEndlessTowerClear(screen.floor, coins, fp)
-            }
-          />
+          <div className="space-y-1">
+            <div className="max-w-4xl mx-auto px-3 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {activeMutator && (
+                  <span className="rounded-full border border-amber-400/60 bg-amber-500/20 px-2.5 py-1 font-black text-amber-200">
+                    {activeMutator.card.emoji} {activeMutator.card.title}（餘 {activeMutator.left} 層）
+                  </span>
+                )}
+                {luckyEvent && (
+                  <span className="rounded-full border border-yellow-400/50 bg-yellow-500/15 px-2.5 py-1 font-black text-yellow-200">
+                    {luckyEvent.badge}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  setRemixLevel(generateEndlessTowerLevel(screen.floor + Math.floor(Math.random() * 300) + 10));
+                  setRemixKey((k) => k + 1);
+                }}
+                className="rounded-xl border border-violet-400/45 bg-violet-500/15 hover:bg-violet-500/25 px-3 py-1 font-black text-violet-200 cursor-pointer"
+              >
+                🎲 重骰本層魔塔
+              </button>
+            </div>
+            <TowerGame
+              key={remixLevel ? `endless_tower_remix_${remixKey}` : `endless_tower_${screen.floor}`}
+              customLevel={remixLevel ?? endlessTowerLevel}
+              endlessInfo={{
+                floor: screen.floor,
+                bestFloor: Math.max(save.endlessTowerBest ?? 0, screen.floor - 1),
+                onNextFloor: () => setScreen({ view: 'endless_tower', floor: screen.floor + 1 }),
+              }}
+              onBack={() => setScreen({ view: 'hub' })}
+              onLevelClear={(_id, _stars, coins, _sec, fp) =>
+                handleEndlessTowerClear(screen.floor, coins, fp)
+              }
+            />
+            {mutatorChoices && (
+              <EndlessMutatorModal
+                gameSlug="tower"
+                floor={screen.floor}
+                choices={mutatorChoices}
+                onPick={(card) => {
+                  if (card.coinMult || card.flatBonus) {
+                    setActiveMutator({ card, left: card.floorsDuration });
+                  }
+                  setMutatorChoices(null);
+                }}
+              />
+            )}
+          </div>
         )}
 
         {screen.view === 'challenge' && (

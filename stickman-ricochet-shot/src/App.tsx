@@ -17,14 +17,17 @@ import {
   RicochetSaveData,
 } from './storage';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { EndlessMutatorModal } from './EndlessMutatorModal';
 import {
   buildViralShareText,
   copyViralText,
   downloadGamePosterPng,
+  EndlessMutatorCard,
   getDailySeedInfo,
   getDailyStageIndices,
   getGlobalPercentile,
   loadStreak,
+  pickThreeMutators,
   recordStreakWin,
 } from './arcadeJuice';
 import { sound } from './audio';
@@ -46,6 +49,8 @@ export function App() {
   const [showGacha, setShowGacha] = useState(false);
   const [gachaMsg, setGachaMsg] = useState('');
   const [shareToast, setShareToast] = useState('');
+  const [mutatorChoices, setMutatorChoices] = useState<EndlessMutatorCard[] | null>(null);
+  const [activeMutator, setActiveMutator] = useState<{ card: EndlessMutatorCard; left: number } | null>(null);
   const dailyInfo = useMemo(() => getDailySeedInfo(), []);
 
   const isLocal =
@@ -70,7 +75,12 @@ export function App() {
 
   const handleLevelClear = (levelId: number, stars: number, coins: number) => {
     const { multiplier } = recordStreakWin('ricochet');
-    const boosted = Math.round(coins * multiplier);
+    const mutMult = activeMutator?.card.coinMult ?? 1;
+    const mutFlat = activeMutator?.card.flatBonus ?? 0;
+    const boosted = Math.round(coins * multiplier * mutMult) + mutFlat;
+    if (activeMutator) {
+      setActiveMutator((cur) => (cur && cur.left > 1 ? { ...cur, left: cur.left - 1 } : null));
+    }
     updateSave((prev) => {
       if (endlessFloor !== null) {
         return {
@@ -95,6 +105,16 @@ export function App() {
     setChallengeRun(null);
     setEndlessFloor(floor);
     setActiveLevel(generateEndlessRicochetLevel(floor));
+    if (floor >= 2 && floor % 2 === 0) {
+      setMutatorChoices(pickThreeMutators());
+    }
+  };
+
+  const handleRemixCurrent = () => {
+    if (!activeLevel) return;
+    const floorSeed = endlessFloor ?? Math.max(1, activeLevel.id);
+    const fresh = generateEndlessRicochetLevel(floorSeed, Date.now());
+    setActiveLevel({ ...fresh, id: activeLevel.id });
   };
 
   const handleStartChallenge = () => {
@@ -202,6 +222,10 @@ export function App() {
           }}
           onLevelClear={handleLevelClear}
           onNextLevel={nextLevel ? () => setActiveLevel(nextLevel) : undefined}
+          onRemixLevel={!challengeRun ? handleRemixCurrent : undefined}
+          activeMutatorBadge={
+            activeMutator ? `${activeMutator.card.emoji} ${activeMutator.card.title}（餘 ${activeMutator.left} 關）` : null
+          }
           challengeMode={
             challengeRun
               ? {
@@ -238,6 +262,19 @@ export function App() {
               : undefined
           }
         />
+        {mutatorChoices && endlessFloor !== null && (
+          <EndlessMutatorModal
+            gameSlug="ricochet"
+            floor={endlessFloor}
+            choices={mutatorChoices}
+            onPick={(card) => {
+              if (card.coinMult || card.flatBonus) {
+                setActiveMutator({ card, left: card.floorsDuration });
+              }
+              setMutatorChoices(null);
+            }}
+          />
+        )}
       </div>
     );
   }

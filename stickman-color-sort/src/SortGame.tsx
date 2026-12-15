@@ -22,7 +22,13 @@ import {
   drawComicCallout,
   type ArcadeChapter,
 } from './arcadeArt';
-import { arcadeBgm, haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
+import {
+  addSharedWalletCoins,
+  arcadeBgm,
+  haptic,
+  playComboChime,
+  recordStreakLoss,
+} from './arcadeJuice';
 import { sound } from './audio';
 
 const CANVAS_W = 760;
@@ -72,6 +78,8 @@ interface SortGameProps {
   onBack: () => void;
   onLevelClear: (levelId: number, stars: number, coins: number, moves: number, perfectTubes: number) => void;
   onNextLevel?: () => void;
+  onRemixLevel?: () => void;
+  activeMutatorBadge?: string | null;
   endlessInfo?: { floor: number; bestFloor: number; onNextEndless: () => void };
   challengeMode?: {
     stageNum: number;
@@ -121,6 +129,8 @@ export const SortGame: React.FC<SortGameProps> = ({
   onBack,
   onLevelClear,
   onNextLevel,
+  onRemixLevel,
+  activeMutatorBadge,
   endlessInfo,
   challengeMode,
 }) => {
@@ -133,6 +143,12 @@ export const SortGame: React.FC<SortGameProps> = ({
   const [status, setStatus] = useState<'playing' | 'won'>('playing');
   const [earnedStars, setEarnedStars] = useState(3);
   const [earnedCoins, setEarnedCoins] = useState(0);
+  const [luckyColor, setLuckyColor] = useState<PotionColor | null>(null);
+  const [luckyClaimed, setLuckyClaimed] = useState(false);
+  const luckyColorRef = useRef<PotionColor | null>(null);
+  luckyColorRef.current = luckyColor;
+  const luckyClaimedRef = useRef(false);
+  luckyClaimedRef.current = luckyClaimed;
 
   const stateRef = useRef(simState);
   stateRef.current = simState;
@@ -176,6 +192,15 @@ export const SortGame: React.FC<SortGameProps> = ({
     setStatus('playing');
     statusRef.current = 'playing';
     const guide = lvl.id === 1 ? solveSortState(fresh, 1200).firstMove : null;
+    const presentColors = Array.from(new Set(lvl.tubes.flat()));
+    const rolledLucky =
+      !challengeMode && presentColors.length > 0 && Math.random() < 0.55
+        ? presentColors[Math.floor(Math.random() * presentColors.length)]
+        : null;
+    setLuckyColor(rolledLucky);
+    setLuckyClaimed(false);
+    luckyColorRef.current = rolledLucky;
+    luckyClaimedRef.current = false;
     rtRef.current = {
       pour: null,
       sparks: [],
@@ -409,15 +434,27 @@ export const SortGame: React.FC<SortGameProps> = ({
             sound.playTubeComplete();
             playComboChime(rt.combo + 1);
             haptic('combo');
-            spawnSparks(dstR.x + dstR.w * 0.5, dstR.y + 12, pal.top, 24);
+            const isLuckyHit =
+              luckyColorRef.current !== null &&
+              !luckyClaimedRef.current &&
+              done.color === luckyColorRef.current;
+            if (isLuckyHit) {
+              luckyClaimedRef.current = true;
+              setLuckyClaimed(true);
+              addSharedWalletCoins(70);
+              confetti({ particleCount: 45, spread: 65, origin: { y: 0.55 } });
+            }
+            spawnSparks(dstR.x + dstR.w * 0.5, dstR.y + 12, pal.top, isLuckyHit ? 34 : 24);
             rt.callouts.push({
               x: dstR.x + dstR.w * 0.5,
               y: dstR.y - 12,
-              text: done.unlockedAny
-                ? '🔓 純化完成！木塞解封！'
-                : rt.combo >= 2
-                  ? `🌈 連鎖純化 ×${rt.combo}!!`
-                  : '✨ PURE!! 完美純化！',
+              text: isLuckyHit
+                ? '✨ 幸運魔藥純化 +70💰!'
+                : done.unlockedAny
+                  ? '🔓 純化完成！木塞解封！'
+                  : rt.combo >= 2
+                    ? `🌈 連鎖純化 ×${rt.combo}!!`
+                    : '✨ PURE!! 完美純化！',
               color: '#fde047',
               life: 0,
               maxLife: 1.25,
@@ -743,6 +780,23 @@ export const SortGame: React.FC<SortGameProps> = ({
               ctx.fillText('★', 0, -hh - 5);
             }
 
+            // Lucky Potion Golden Halo Marker on matching top revealed color!
+            if (
+              luckyColorRef.current &&
+              !luckyClaimedRef.current &&
+              !isComplete &&
+              tube.length > 0 &&
+              tube[tube.length - 1] === luckyColorRef.current &&
+              !st.hidden[r.idx][tube.length - 1]
+            ) {
+              ctx.save();
+              ctx.fillStyle = '#fde047';
+              ctx.font = '900 10px "Noto Sans TC", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('✨+70', 0, -hh - 14 - Math.sin(nowSec * 7) * 2.5);
+              ctx.restore();
+            }
+
             // Locked Cork Seal (Chapter 3!)
             if (isLocked) {
               ctx.fillStyle = '#92400e';
@@ -928,6 +982,18 @@ export const SortGame: React.FC<SortGameProps> = ({
             <Lightbulb className="w-3.5 h-3.5" />
             提示
           </button>
+          {onRemixLevel && !challengeMode && (
+            <button
+              onClick={() => {
+                sound.playClick();
+                onRemixLevel();
+              }}
+              title="即時重新洗牌一盤同難度保證可解的新題！"
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-fuchsia-900/70 hover:bg-fuchsia-800 text-fuchsia-200 border border-fuchsia-400/40 transition cursor-pointer"
+            >
+              🎲 換題
+            </button>
+          )}
           <button
             onClick={() => {
               sound.playClick();
@@ -942,15 +1008,27 @@ export const SortGame: React.FC<SortGameProps> = ({
       </div>
 
       {/* Subtitle Bar */}
-      <div className="w-full flex items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
         <span className="text-slate-300">{level.subtitle}</span>
-        <span className="shrink-0 font-black text-amber-300">
-          {selectedIdx !== null
-            ? validTargetsCount > 0
-              ? `✨ 可倒入 ${validTargetsCount} 支試管`
-              : '⚠️ 此色暫無空位可倒'
-            : `🧪 已純化 ${countCompletedTubes(simState.tubes)} 管`}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          {activeMutatorBadge && (
+            <span className="rounded-full bg-amber-500/20 border border-amber-400/50 px-2 py-0.5 text-[11px] font-black text-amber-200">
+              {activeMutatorBadge}
+            </span>
+          )}
+          {luckyColor && !luckyClaimed && (
+            <span className="rounded-full bg-yellow-500/20 border border-yellow-400/50 px-2 py-0.5 text-[11px] font-black text-yellow-200 animate-pulse">
+              ✨ 奇遇：純化【{POTION_PALETTES[luckyColor].name}】+70💰
+            </span>
+          )}
+          <span className="font-black text-amber-300">
+            {selectedIdx !== null
+              ? validTargetsCount > 0
+                ? `✨ 可倒入 ${validTargetsCount} 支試管`
+                : '⚠️ 此色暫無空位可倒'
+              : `🧪 已純化 ${countCompletedTubes(simState.tubes)} 管`}
+          </span>
+        </div>
       </div>
 
       {/* Main Canvas */}

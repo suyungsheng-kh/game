@@ -891,11 +891,16 @@ const DRAW_GOLDEN_ORDER = [
   22, 9, 23, 24, 25, 26, 27, 28, 29, 30,
 ];
 const _drawByOrigId = new Map(RAW_DRAW_LEVELS.map((l) => [l.id, l]));
-export const DRAW_LEVELS: DrawLevelDef[] = DRAW_GOLDEN_ORDER.map((origId, idx) => ({
-  ..._drawByOrigId.get(origId)!,
-  id: idx + 1,
-  chapter: (idx < 10 ? 1 : idx < 20 ? 2 : 3) as 1 | 2 | 3,
-}));
+export const DRAW_LEVELS: DrawLevelDef[] = DRAW_GOLDEN_ORDER.map((origId, idx) => {
+  const base = _drawByOrigId.get(origId)!;
+  return {
+    ...base,
+    id: idx + 1,
+    chapter: (idx < 10 ? 1 : idx < 20 ? 2 : 3) as 1 | 2 | 3,
+    // +15% creative ink budget so 2–3 different structural shapes all work (star3Ink stays sharp!)
+    maxInk: Math.round(base.maxInk * 1.15),
+  };
+});
 
 // =============================================================================
 // Procedural Endless Rescue Generator (Verified against headless physics!)
