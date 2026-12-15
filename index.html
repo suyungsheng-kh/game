@@ -877,7 +877,7 @@
             <div>
               <h1>火柴人經典神作・遊樂場</h1>
               <p class="hero-sub">
-                把社群廣告裡最讓人手癢的<strong>「拔插銷救人、移車出庫、數字攻塔、一筆畫救援、倍增跑酷、極限彈幕」</strong>六大經典玩法，打造成<strong>零假廣告、即點即玩、自動保存戰績</strong>的高質感網頁街機廳！
+                把社群廣告裡最讓人手癢的<strong>「拔插銷救人、移車出庫、極限彈幕、數字攻塔、一筆畫救援、倍增跑酷、彩虹試管、反彈狙擊、拔螺絲拆板」</strong>九大經典玩法，打造成<strong>零假廣告、即點即玩、270 關實測保證可解</strong>的高質感 3×3 網頁街機廳！
               </p>
             </div>
           </div>
@@ -892,8 +892,8 @@
 
           <div class="stats-grid">
             <div class="stat-tile">
-              <div class="stat-val gold" id="totalStarsStat">0 / 540</div>
-              <div class="stat-name">⭐ 六作總星數</div>
+              <div class="stat-val gold" id="totalStarsStat">0 / 810</div>
+              <div class="stat-name">⭐ 九作總星數</div>
             </div>
             <div class="stat-tile">
               <div class="stat-val pink" id="bestWaveStat">W1</div>
@@ -907,7 +907,7 @@
 
           <div class="career-bar-wrap">
             <div class="career-bar-meta">
-              <span>六部曲制霸進度（180 關戰役 ＋ 無限模式）</span>
+              <span>九部曲制霸進度（270 關戰役 ＋ 無限模式）</span>
               <span id="overallPctText">0%</span>
             </div>
             <div class="career-bar-bg">
@@ -946,7 +946,7 @@
       <section class="studio-panel" aria-label="火柴人跨作更衣室與統合名片扭蛋">
         <div class="studio-card">
           <div class="shelf-head">
-            <span>👕 火柴人更衣室（6 款遊戲即時同步換裝）</span>
+            <span>👕 火柴人更衣室（9 款遊戲即時同步換裝）</span>
             <span class="rank-chip" id="hubTotalCoinsChip">💰 總可用金幣：0</span>
           </div>
           <div class="dressing-body">
@@ -970,7 +970,7 @@
           </div>
           <div class="studio-actions">
             <button class="studio-btn" id="hubGachaPullBtn">🎰 抽一次名片扭蛋（60 💰）</button>
-            <button class="studio-btn subtle" id="exportSaveBtn" title="匯出全 6 作存檔與造型為單一 JSON 檔">💾 匯出存檔</button>
+            <button class="studio-btn subtle" id="exportSaveBtn" title="匯出全 9 作存檔與造型為單一 JSON 檔">💾 匯出存檔</button>
             <button class="studio-btn subtle" id="importSaveBtn" title="匯入先前備份的 JSON 存檔">📂 匯入存檔</button>
             <input type="file" id="importSaveInput" accept=".json" style="display:none" />
           </div>
@@ -980,17 +980,20 @@
       <!-- FILTER & ROULETTE TOOLBAR -->
       <section class="toolbar">
         <div class="filters">
-          <button class="filter-btn active" data-filter="all">全部機台 (6)</button>
-          <button class="filter-btn" data-filter="pin">📍 拔插銷救人</button>
+          <button class="filter-btn active" data-filter="all">全部機台 (9)</button>
+          <button class="filter-btn" data-filter="pin">📍 拔插銷</button>
           <button class="filter-btn" data-filter="parking">🏎️ 移車出庫</button>
           <button class="filter-btn" data-filter="barrage">💥 極限彈幕</button>
           <button class="filter-btn" data-filter="tower">🏰 數字攻塔</button>
-          <button class="filter-btn" data-filter="draw">✏️ 一筆畫救援</button>
+          <button class="filter-btn" data-filter="draw">✏️ 一筆畫</button>
           <button class="filter-btn" data-filter="runner">🏃 倍增跑酷</button>
+          <button class="filter-btn" data-filter="sort">🧪 彩虹試管</button>
+          <button class="filter-btn" data-filter="ricochet">🏹 反彈狙擊</button>
+          <button class="filter-btn" data-filter="screw">🔩 拔螺絲</button>
         </div>
 
         <div class="toolbar-right">
-          <span class="key-hint">快捷鍵 <kbd>1</kbd>-<kbd>6</kbd> 直接投幣啟動</span>
+          <span class="key-hint">快捷鍵 <kbd>1</kbd>-<kbd>9</kbd> 直接投幣啟動</span>
           <button class="random-btn" id="randomPlayBtn">🎲 命運輪盤抽一款開玩</button>
         </div>
       </section>
@@ -1206,6 +1209,111 @@
             </div>
           </div>
         </a>
+
+        <!-- CABINET 07: STICKMAN COLOR SORT -->
+        <a class="card neon" href="./stickman-color-sort/" data-cat="sort" data-idx="6">
+          <div class="preview-stage">
+            <canvas class="preview-canvas" id="canvasSort" width="420" height="192"></canvas>
+            <div class="stage-overlay-top">
+              <span class="cabinet-num">ARCADE #07 · 按鍵 7</span>
+              <span class="progress-pill" id="sortProgressBadge">30 關 + 無盡鍊金</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div>
+              <div class="title-row">
+                <h2>火柴人：彩虹試管分類</h2>
+              </div>
+              <div class="tags">
+                <span class="tag purple">30 關求解驗證</span>
+                <span class="tag amber">❓ 盲盒隱藏層</span>
+                <span class="tag emerald">🔒 軟木塞封印</span>
+              </div>
+              <p class="desc">
+                超療癒拋物線倒水音效！將八色發光魔藥精準純化分類，中後期加入神秘問號盲盒與軟木塞鎖管，內建即時求解器提示與 +1 救援空管！
+              </p>
+            </div>
+            <div class="card-footer">
+              <div class="meta-strip">
+                <span>⚡ 單局 30～90 秒</span>
+                <span>🖱️ 點擊試管倒液 / Z 悔棋</span>
+              </div>
+              <span class="play-btn btn-neon">
+                立即啟動彩虹試管 <span class="play-arrow">➔</span>
+              </span>
+            </div>
+          </div>
+        </a>
+
+        <!-- CABINET 08: STICKMAN RICOCHET SHOT -->
+        <a class="card violet" href="./stickman-ricochet-shot/" data-cat="ricochet" data-idx="7">
+          <div class="preview-stage">
+            <canvas class="preview-canvas" id="canvasRicochet" width="420" height="192"></canvas>
+            <div class="stage-overlay-top">
+              <span class="cabinet-num">ARCADE #08 · 按鍵 8</span>
+              <span class="progress-pill" id="ricochetProgressBadge">30 關 + 無盡靶場</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div>
+              <div class="title-row">
+                <h2>火柴人：神射反彈狙擊</h2>
+              </div>
+              <div class="tags">
+                <span class="tag amber">🔫 鋼牆 7 連反彈</span>
+                <span class="tag purple">💥 TNT 連鎖爆破</span>
+                <span class="tag">🌀 空間傳送門</span>
+              </div>
+              <p class="desc">
+                雷射瞄準預覽彈道一發入魂！利用天花板反彈、45 度鋼鏡折射、TNT 炸桶與空間傳送門隔牆暗殺紅軍反派，同時護住粉紅人質！
+              </p>
+            </div>
+            <div class="card-footer">
+              <div class="meta-strip">
+                <span>⚡ 單局 15～45 秒</span>
+                <span>🖱️ 滑鼠瞄準・左鍵開火</span>
+              </div>
+              <span class="play-btn btn-violet">
+                立即啟動反彈狙擊 <span class="play-arrow">➔</span>
+              </span>
+            </div>
+          </div>
+        </a>
+
+        <!-- CABINET 09: STICKMAN SCREW JAM -->
+        <a class="card amber" href="./stickman-screw-jam/" data-cat="screw" data-idx="8">
+          <div class="preview-stage">
+            <canvas class="preview-canvas" id="canvasScrew" width="420" height="192"></canvas>
+            <div class="stage-overlay-top">
+              <span class="cabinet-num">ARCADE #09 · 按鍵 9</span>
+              <span class="progress-pill" id="screwProgressBadge">30 關 + 無盡工坊</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div>
+              <div class="title-row">
+                <h2>火柴人：拔螺絲拆鐵板</h2>
+              </div>
+              <div class="tags">
+                <span class="tag amber">🔩 30 關 BFS 驗證</span>
+                <span class="tag emerald">⛔ 疊層遮孔拆解</span>
+                <span class="tag purple">🔒 黃金鎖栓</span>
+              </div>
+              <p class="desc">
+                最讓人停不下來的拆螺絲解壓神作！旋下銀色十字螺絲移至空洞，看多層彩色鋼板單栓擺盪、無栓「哐噹」墜落，解開黃金鎖栓拆空整座蒸汽工坊！
+              </p>
+            </div>
+            <div class="card-footer">
+              <div class="meta-strip">
+                <span>⚡ 單局 30～90 秒</span>
+                <span>🖱️ 點擊螺絲再點空洞 / Z 悔棋</span>
+              </div>
+              <span class="play-btn btn-amber">
+                立即啟動拔螺絲拆板 <span class="play-arrow">➔</span>
+              </span>
+            </div>
+          </div>
+        </a>
       </main>
     </div>
 
@@ -1226,17 +1334,26 @@
         let drawStars = 0;
         let runnerStars = 0;
         let barrageStars = 0;
+        let sortStars = 0;
+        let ricochetStars = 0;
+        let screwStars = 0;
         let pinCleared = 0;
         let parkCleared = 0;
         let towerCleared = 0;
         let drawCleared = 0;
         let runnerCleared = 0;
         let barrageCleared = 0;
+        let sortCleared = 0;
+        let ricochetCleared = 0;
+        let screwCleared = 0;
         let endlessPin = 0;
         let endlessPark = 0;
         let endlessTower = 0;
         let endlessDraw = 0;
         let endlessRunner = 0;
+        let endlessSort = 0;
+        let endlessRicochet = 0;
+        let endlessScrew = 0;
         let towerMaxPower = 0;
         let runnerPeakCrowd = 0;
         let bestWave = 1;
@@ -1327,17 +1444,58 @@
                 '★ ' + runnerStars + '/90' + (endlessRunner > 0 ? ' · 無盡 ' + endlessRunner + '關' : '');
             }
           }
+
+          const sortRaw = localStorage.getItem('stickman_color_sort_save_v1');
+          if (sortRaw) {
+            const sr = JSON.parse(sortRaw);
+            const vals = Object.values(sr.sortStars || {}).map((v) => Number(v || 0));
+            sortStars = vals.reduce((a, b) => a + b, 0);
+            sortCleared = vals.filter((v) => v > 0).length;
+            endlessSort = Number(sr.endlessSortBest || 0);
+            if (sortStars > 0 || endlessSort > 0) {
+              document.getElementById('sortProgressBadge').textContent =
+                '★ ' + sortStars + '/90' + (endlessSort > 0 ? ' · 無盡 ' + endlessSort + '層' : '');
+            }
+          }
+
+          const ricoRaw = localStorage.getItem('stickman_ricochet_shot_save_v1');
+          if (ricoRaw) {
+            const rc = JSON.parse(ricoRaw);
+            const vals = Object.values(rc.ricochetStars || {}).map((v) => Number(v || 0));
+            ricochetStars = vals.reduce((a, b) => a + b, 0);
+            ricochetCleared = vals.filter((v) => v > 0).length;
+            endlessRicochet = Number(rc.endlessRicochetBest || 0);
+            if (ricochetStars > 0 || endlessRicochet > 0) {
+              document.getElementById('ricochetProgressBadge').textContent =
+                '★ ' + ricochetStars + '/90' + (endlessRicochet > 0 ? ' · 無盡 ' + endlessRicochet + '關' : '');
+            }
+          }
+
+          const screwRaw = localStorage.getItem('stickman_screw_jam_save_v1');
+          if (screwRaw) {
+            const sc = JSON.parse(screwRaw);
+            const vals = Object.values(sc.screwStars || {}).map((v) => Number(v || 0));
+            screwStars = vals.reduce((a, b) => a + b, 0);
+            screwCleared = vals.filter((v) => v > 0).length;
+            endlessScrew = Number(sc.endlessScrewBest || 0);
+            if (screwStars > 0 || endlessScrew > 0) {
+              document.getElementById('screwProgressBadge').textContent =
+                '★ ' + screwStars + '/90' + (endlessScrew > 0 ? ' · 無盡 ' + endlessScrew + '層' : '');
+            }
+          }
         } catch (_) {}
 
-        const totalStars = pinStars + parkStars + towerStars + drawStars + runnerStars + barrageStars;
-        const endlessCombined = endlessPin + endlessPark + endlessTower + endlessDraw + endlessRunner;
-        document.getElementById('totalStarsStat').textContent = totalStars + ' / 540';
+        const totalStars =
+          pinStars + parkStars + towerStars + drawStars + runnerStars + barrageStars + sortStars + ricochetStars + screwStars;
+        const endlessCombined =
+          endlessPin + endlessPark + endlessTower + endlessDraw + endlessRunner + endlessSort + endlessRicochet + endlessScrew;
+        document.getElementById('totalStarsStat').textContent = totalStars + ' / 810';
         document.getElementById('bestWaveStat').textContent = playedBarrage ? 'Wave ' + bestWave : '待挑戰';
         document.getElementById('endlessBestStat').textContent =
           endlessCombined > 0 ? endlessCombined + ' 關' : '待挑戰';
 
-        // Completion percentage (stars up to 540 + barrage wave up to W6 = 100%)
-        const starScore = Math.min(1, totalStars / 540) * 90;
+        // Completion percentage (stars up to 810 + barrage wave up to W6 = 100%)
+        const starScore = Math.min(1, totalStars / 810) * 90;
         const waveScore = playedBarrage ? Math.min(1, bestWave / 6) * 10 : 0;
         const pct = Math.round(starScore + waveScore);
         document.getElementById('overallPctText').textContent = pct + '%';
@@ -1356,9 +1514,18 @@
           { icon: '⭐', name: '百星收藏家', tip: '全系列累計獲得 100 顆戰役星數', ok: totalStars >= 100 },
           {
             icon: '🌟',
-            name: '六冠全能王',
-            tip: '全部六款遊戲皆至少通關 3 關',
-            ok: pinCleared >= 3 && parkCleared >= 3 && towerCleared >= 3 && drawCleared >= 3 && runnerCleared >= 3 && barrageCleared >= 3,
+            name: '九冠全能王',
+            tip: '全部九款遊戲皆至少通關 2 關',
+            ok:
+              pinCleared >= 2 &&
+              parkCleared >= 2 &&
+              towerCleared >= 2 &&
+              drawCleared >= 2 &&
+              runnerCleared >= 2 &&
+              barrageCleared >= 2 &&
+              sortCleared >= 2 &&
+              ricochetCleared >= 2 &&
+              screwCleared >= 2,
           },
           { icon: '♾️', name: '無盡探險家', tip: '全系列無盡模式合計突破 10 關', ok: endlessCombined >= 10 },
           { icon: '🏰', name: '破萬弒神者', tip: '《數字攻塔》單局最高戰力突破 10,000', ok: towerMaxPower >= 10000 },
@@ -1418,6 +1585,21 @@
             desc: '啟動肉鴿模式專刷右側 +99 倍率牆，看看能把戰線推進到第幾波！',
             href: './neon-frontline-td/',
           },
+          {
+            title: '🧪 彩虹試管・神秘盲盒純化任務',
+            desc: '前往第 11 關「神秘「?」盲盒初登場」或無盡鍊金室，一鼓作氣純化全試管！',
+            href: './stickman-color-sort/',
+          },
+          {
+            title: '🏹 反彈狙擊・空間傳送門一發入魂',
+            desc: '挑戰第 21 關「空間傳送門初登場」或第 17 關三連 TNT 爆破秀！',
+            href: './stickman-ricochet-shot/',
+          },
+          {
+            title: '🔩 拔螺絲拆板・黃金鎖栓極速拆解',
+            desc: '進入第 21 關「黃金鎖栓初登場」或無盡蒸汽工坊，零失誤拆空鋼板！',
+            href: './stickman-screw-jam/',
+          },
         ];
         const today = new Date();
         const dayKey = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
@@ -1454,6 +1636,9 @@
           'stickman_draw_rescue_save_v1',
           'stickman_crowd_runner_save_v1',
           'stickman_barrage_save_v1',
+          'stickman_color_sort_save_v1',
+          'stickman_ricochet_shot_save_v1',
+          'stickman_screw_jam_save_v1',
         ];
         const SHARED_WALLET_KEY = 'stickman_arcade_shared_wallet_v1';
         const SKIN_KEY = 'stickman_arcade_skins_v1';
@@ -1517,7 +1702,7 @@
 
         function renderDressingRoom() {
           const coinsChip = document.getElementById('hubTotalCoinsChip');
-          if (coinsChip) coinsChip.textContent = '💰 跨六作總金幣：' + getTotalHubCoins();
+          if (coinsChip) coinsChip.textContent = '💰 跨九作總金幣：' + getTotalHubCoins();
           const st = loadHubSkins();
           const grid = document.getElementById('hubSkinGrid');
           if (!grid) return;
@@ -1748,7 +1933,7 @@
           a.download = 'stickman-arcade-save.json';
           a.click();
           URL.revokeObjectURL(a.href);
-          setStudioToast('💾 已匯出全系列 6 作統一存檔（stickman-arcade-save.json）！');
+          setStudioToast('💾 已匯出全系列 9 作統一存檔（stickman-arcade-save.json）！');
         });
         const impInput = document.getElementById('importSaveInput');
         document.getElementById('importSaveBtn')?.addEventListener('click', () => impInput?.click());
@@ -1827,6 +2012,9 @@
         if (e.key === '4' && cards[3]) window.location.href = cards[3].getAttribute('href');
         if (e.key === '5' && cards[4]) window.location.href = cards[4].getAttribute('href');
         if (e.key === '6' && cards[5]) window.location.href = cards[5].getAttribute('href');
+        if (e.key === '7' && cards[6]) window.location.href = cards[6].getAttribute('href');
+        if (e.key === '8' && cards[7]) window.location.href = cards[7].getAttribute('href');
+        if (e.key === '9' && cards[8]) window.location.href = cards[8].getAttribute('href');
       });
 
       // Juicy Roulette Spotlight Spin + Web Audio Tick!
@@ -2631,7 +2819,438 @@
         ctx.fillText('⚡ 64', squadX, 131);
       }
 
-      // Unified 60fps animation loop for all 6 card dioramas
+      // --- Diorama 7: Stickman Color Sort ---
+      const cSort = document.getElementById('canvasSort')?.getContext('2d');
+      function renderSortDiorama(ctx, t, hot) {
+        const W = 420, H = 192;
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#1e0d36');
+        bg.addColorStop(0.65, '#130b24');
+        bg.addColorStop(1, '#090d1b');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Starry gothic arched alchemy window in center back
+        ctx.save();
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = 'rgba(167, 139, 250, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(230, 56, 36, Math.PI, 0);
+        ctx.lineTo(266, 132);
+        ctx.lineTo(194, 132);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Twinkling stars inside window
+        for (let s = 0; s < 6; s++) {
+          const sx = 206 + (s * 17) % 48;
+          const sy = 36 + (s * 23) % 62;
+          const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 2.5 + s * 1.4));
+          ctx.fillStyle = 'rgba(254, 240, 138,' + tw.toFixed(2) + ')';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Hanging warm alchemy lanterns
+        for (const lx of [122, 348]) {
+          const glow = ctx.createRadialGradient(lx, 32, 2, lx, 32, 24);
+          glow.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
+          glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(lx, 32, 24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(lx, 32, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Dark alchemy wooden bench
+        ctx.fillStyle = '#29150b';
+        ctx.fillRect(0, H - 28, W, 28);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(0, H - 28, W, 3);
+
+        drawMiniStickman(ctx, 64, 148, 1.02, '#e879f9', '#fde047', t * (hot ? 2.0 : 1.1), false);
+
+        const tubeCols = [
+          ['#ef4444', '#ef4444', '#38bdf8', '#facc15'],
+          ['#38bdf8', '#38bdf8', '#ef4444'],
+          ['#facc15', '#facc15', '#facc15'],
+          ['#22c55e', '#22c55e', '#a855f7', '#a855f7'],
+        ];
+        const cycle = (t * (hot ? 0.85 : 0.48)) % 1;
+        const pouring = cycle > 0.14 && cycle < 0.72;
+        const pourFrac = pouring ? (cycle - 0.14) / 0.58 : cycle >= 0.72 ? 1 : 0;
+
+        for (let i = 0; i < tubeCols.length; i++) {
+          const tx = 136 + i * 64;
+          const lift = i === 0 ? -Math.sin(Math.min(1, cycle / 0.78) * Math.PI) * 20 : 0;
+          const tilt = i === 0 && pouring ? 0.34 * Math.sin(pourFrac * Math.PI) : 0;
+          const ty = 60 + lift;
+
+          ctx.save();
+          ctx.translate(tx + 16, ty + 49);
+          ctx.rotate(tilt);
+          ctx.translate(-(tx + 16), -(ty + 49));
+
+          // Liquid layers (tube 0 drains top gold, tube 2 rises top gold!)
+          const layers = tubeCols[i];
+          for (let l = 0; l < layers.length; l++) {
+            let h = 20;
+            if (i === 0 && l === 3) h = Math.max(0, 20 * (1 - pourFrac));
+            if (h <= 0.5) continue;
+            const yBot = ty + 93 - l * 21;
+            ctx.fillStyle = layers[l];
+            ctx.beginPath();
+            ctx.roundRect(tx + 3, yBot - h, 26, h, l === 0 ? [2, 2, 12, 12] : 2);
+            ctx.fill();
+            // Wave crest shimmer
+            ctx.fillStyle = 'rgba(255,255,255,0.28)';
+            ctx.fillRect(tx + 5, yBot - h + 1, 22, 2.5);
+          }
+          if (i === 2 && pourFrac > 0.02) {
+            const rh = 20 * pourFrac;
+            const yBot = ty + 93 - 3 * 21;
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.roundRect(tx + 3, yBot - rh, 26, rh, 2);
+            ctx.fill();
+          }
+
+          // Glass tube shell + 3D specular highlight
+          const sealed = i === 2 && cycle >= 0.72;
+          ctx.strokeStyle = sealed ? '#fde047' : 'rgba(226,232,240,0.82)';
+          ctx.lineWidth = sealed ? 3 : 2.2;
+          ctx.beginPath();
+          ctx.roundRect(tx, ty, 32, 98, [4, 4, 16, 16]);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.2)';
+          ctx.fillRect(tx + 5, ty + 8, 4, 74);
+
+          // Pop-in Golden Seal Cork & Sparkle Star!
+          if (sealed) {
+            ctx.fillStyle = '#b45309';
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.roundRect(tx + 5, ty - 7, 22, 10, 3);
+            ctx.fill();
+            ctx.stroke();
+            const pulse = 1 + Math.sin(t * 14) * 0.2;
+            ctx.fillStyle = '#fef08a';
+            ctx.font = '900 ' + Math.round(14 * pulse) + 'px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('✨', tx + 16, ty - 12);
+          }
+          ctx.restore();
+        }
+
+        // Parabolic glowing golden liquid stream + splash droplets!
+        if (pouring) {
+          ctx.save();
+          ctx.strokeStyle = '#fde047';
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 8;
+          ctx.lineWidth = 4.6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(166, 46);
+          ctx.quadraticCurveTo(222, 18, 280, 74);
+          ctx.stroke();
+          // Splash droplets around destination mouth
+          for (let d = 0; d < 4; d++) {
+            const dp = (t * 6 + d * 0.25) % 1;
+            const dx = 280 + Math.cos(-2.4 + d * 0.65) * dp * 16;
+            const dy = 74 + Math.sin(-2.4 + d * 0.65) * dp * 14 + dp * dp * 10;
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(dx, dy, 2.2 * (1 - dp * 0.5), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      // --- Diorama 8: Stickman Ricochet Shot ---
+      const cRico = document.getElementById('canvasRicochet')?.getContext('2d');
+      function renderRicochetDiorama(ctx, t, hot) {
+        const W = 420, H = 192;
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#0f172a');
+        bg.addColorStop(0.55, '#1e1b4b');
+        bg.addColorStop(1, '#090d1b');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Distant nocturnal neon harbor skyline silhouettes
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        for (const [bx, bw, bh] of [[18, 34, 62], [60, 26, 84], [102, 42, 54], [250, 32, 76], [292, 46, 92], [352, 36, 68]]) {
+          ctx.fillRect(bx, H - 24 - bh, bw, bh);
+        }
+        // Rooftop concrete floor
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, H - 24, W, 24);
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(0, H - 24, W, 2.5);
+
+        // Steel dividing bunker wall + ceiling rail
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2.4;
+        ctx.fillRect(198, 72, 16, 96);
+        ctx.strokeRect(198, 72, 16, 96);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(148, 12, 120, 10);
+
+        // Hanging steel crate on rope over right room!
+        const p = (t * (hot ? 1.05 : 0.62)) % 1;
+        const boom = p > 0.84;
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(332, 0);
+        ctx.lineTo(332, 44);
+        ctx.stroke();
+        ctx.fillStyle = '#475569';
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(316, 44, 32, 24, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Hero & Red Villain (tumbles on hit!) + TNT barrel
+        drawMiniStickman(ctx, 74, 150, 1.0, '#38bdf8', '#fde047', t, false);
+        ctx.save();
+        if (boom) {
+          const bp = (p - 0.84) / 0.16;
+          ctx.translate(332 + bp * 26, 150 - bp * 22);
+          ctx.rotate(bp * 2.4);
+          drawMiniStickman(ctx, 0, 0, 1.0, '#ef4444', '#7f1d1d', t * 3, false);
+        } else {
+          drawMiniStickman(ctx, 332, 150, 1.0, '#ef4444', '#7f1d1d', t * 1.3, false);
+        }
+        ctx.restore();
+
+        // TNT Crate
+        ctx.fillStyle = '#dc2626';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(278, 144, 24, 24, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(280, 152, 20, 7);
+
+        // Glowing dashed laser sight trajectory
+        ctx.save();
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.58)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 5]);
+        ctx.lineDashOffset = -t * 32;
+        ctx.beginPath();
+        ctx.moveTo(86, 140);
+        ctx.lineTo(206, 22);
+        ctx.lineTo(302, 152);
+        ctx.stroke();
+        ctx.restore();
+
+        // Travelling bullet + motion tail + ricochet spark burst + TNT blast ring!
+        const flyP = Math.min(1, p / 0.84);
+        const bx = flyP < 0.5 ? 86 + (206 - 86) * (flyP * 2) : 206 + (302 - 206) * ((flyP - 0.5) * 2);
+        const by = flyP < 0.5 ? 140 + (22 - 140) * (flyP * 2) : 22 + (152 - 22) * ((flyP - 0.5) * 2);
+        if (!boom) {
+          ctx.save();
+          ctx.strokeStyle = '#f59e0b';
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 10;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(flyP < 0.5 ? bx - 12 : bx - 8, flyP < 0.5 ? by + 12 : by - 10);
+          ctx.lineTo(bx, by);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        // Ricochet wall sparks at apex
+        if (flyP > 0.45 && flyP < 0.65) {
+          const sp = (flyP - 0.45) / 0.2;
+          for (let k = 0; k < 5; k++) {
+            const a = 0.5 + k * 0.55;
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(206 + Math.cos(a) * sp * 20, 22 + Math.sin(a) * sp * 18, 2.2 * (1 - sp), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        // Explosive TNT shockwave ring!
+        if (boom) {
+          const bp = (p - 0.84) / 0.16;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(251, 146, 60,' + (1 - bp).toFixed(2) + ')';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(298, 152, 12 + bp * 44, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(254, 240, 138,' + ((1 - bp) * 0.5).toFixed(2) + ')';
+          ctx.beginPath();
+          ctx.arc(298, 152, 8 + bp * 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // --- Diorama 9: Stickman Screw Jam ---
+      const cScrew = document.getElementById('canvasScrew')?.getContext('2d');
+      function renderScrewDiorama(ctx, t, hot) {
+        const W = 420, H = 192;
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#26140a');
+        bg.addColorStop(1, '#090d1b');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Steampunk pegboard panel with brass frame
+        ctx.fillStyle = 'rgba(24, 32, 48, 0.92)';
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.roundRect(114, 22, 266, 148, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        // Spinning steampunk brass gear in corner
+        ctx.save();
+        ctx.translate(358, 44);
+        ctx.rotate(t * 1.1);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 11, Math.sin(a) * 11);
+          ctx.lineTo(Math.cos(a) * 18, Math.sin(a) * 18);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        drawMiniStickman(ctx, 62, 150, 1.0, '#f59e0b', '#fde047', t * (hot ? 2.0 : 1.0), false);
+
+        // Pegboard sockets
+        const holes = [[162, 64], [244, 64], [326, 64], [162, 128], [244, 128], [326, 128]];
+        for (const [hx, hy] of holes) {
+          ctx.fillStyle = '#020617';
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(hx, hy, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Toothed Emerald Gear Plate on left!
+        ctx.save();
+        ctx.translate(162, 96);
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const r = i % 2 === 0 ? 28 : 22;
+          const a = (i * Math.PI) / 8;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fillStyle = '#059669';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.2;
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Horizontal Cyan L-Bracket Bar across top
+        ctx.fillStyle = '#0284c7';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(146, 52, 196, 24, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(314, 52, 28, 48, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Dramatic 1-Screw Gravity Swinging Gold Bar!
+        ctx.save();
+        ctx.translate(244, 64);
+        ctx.rotate(0.24 + Math.sin(t * (hot ? 6 : 3.4)) * 0.16);
+        ctx.fillStyle = '#d97706';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(-12, -12, 24, 82, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.fillRect(-7, -6, 4, 66);
+        ctx.restore();
+
+        // Static metallic screws + 1 Flying Spinning Screw arcing to bottom-right hole!
+        for (const [sx, sy] of [[162, 64], [244, 64]]) {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(sx - 4, sy); ctx.lineTo(sx + 4, sy);
+          ctx.moveTo(sx, sy - 4); ctx.lineTo(sx, sy + 4);
+          ctx.stroke();
+        }
+        // Flying spinning screw arc from [326,64] -> [326,128]
+        const fp = (t * (hot ? 0.95 : 0.55)) % 1;
+        const fx = 326 + Math.sin(fp * Math.PI) * 26;
+        const fy = 64 + (128 - 64) * fp;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(326, 64);
+        ctx.quadraticCurveTo(356, 96, fx, fy);
+        ctx.stroke();
+        ctx.translate(fx, fy);
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.rotate(fp * Math.PI * 6);
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-4, 0); ctx.lineTo(4, 0);
+        ctx.moveTo(0, -4); ctx.lineTo(0, 4);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Unified 60fps animation loop for all 9 card dioramas
       const startT = performance.now();
       function animatePortals(now) {
         const t = (now - startT) / 1000;
@@ -2641,6 +3260,9 @@
         if (cTow) renderTowerDiorama(cTow, t, hoveredIdx === 3);
         if (cDraw) renderDrawDiorama(cDraw, t, hoveredIdx === 4);
         if (cRun) renderRunnerDiorama(cRun, t, hoveredIdx === 5);
+        if (cSort) renderSortDiorama(cSort, t, hoveredIdx === 6);
+        if (cRico) renderRicochetDiorama(cRico, t, hoveredIdx === 7);
+        if (cScrew) renderScrewDiorama(cScrew, t, hoveredIdx === 8);
         requestAnimationFrame(animatePortals);
       }
       requestAnimationFrame(animatePortals);
