@@ -22,6 +22,7 @@ import {
   drawBrandStickman,
   drawChapterBackdrop,
   drawComicCallout,
+  drawStickmanSpeechBubble,
   type ArcadeChapter,
 } from './arcadeArt';
 import {
@@ -665,15 +666,25 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
           ctx.restore();
 
           // 2.5D Volumetric Stickman Mechanic on left workbench!
+          const anyDangling = level.plates.some(
+            (p) => !stateRef.current.droppedPlates[p.id] && getPlateAttachedScrews(p, stateRef.current).length === 1
+          );
           drawBrandStickman(ctx, {
             x: 80,
             y: WORLD_H - 56,
             scale: 1.38,
             facing: 1,
             role: 'hero',
-            mood: statusRef.current === 'won' || fx.cheerTimer > 0 ? 'cool' : 'calm',
+            mood: statusRef.current === 'won' || fx.cheerTimer > 0 ? 'cool' : anyDangling ? 'fierce' : 'calm',
             timeSec: nowSec,
           });
+          if (statusRef.current === 'won') {
+            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 126, '🏆 全拆空啦!!', 'cheer');
+          } else if (fx.cheerTimer > 0) {
+            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 126, '哐噹！超解壓!! ✨', 'cheer');
+          } else if (anyDangling) {
+            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 126, '搖晃中！快掉啦 🔩', 'idle');
+          }
           ctx.save();
           ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
           ctx.strokeStyle = '#f59e0b';

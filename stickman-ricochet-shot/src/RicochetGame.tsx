@@ -19,6 +19,7 @@ import {
   drawBrandStickman,
   drawChapterBackdrop,
   drawComicCallout,
+  drawStickmanSpeechBubble,
   type ArcadeChapter,
 } from './arcadeArt';
 import {
@@ -367,7 +368,7 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
         } else if (world.phase === 'lost') {
           sound.playFail();
           haptic('fail');
-          recordStreakLoss('ricochet');
+          recordStreakLoss('ricochet', world.failReason);
           setFailReason(world.failReason);
           challengeMode?.onChallengeFail();
         }
@@ -590,10 +591,11 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
           }
 
           // Laser Sightline Preview + Hint Angle Guide
+          let activeAimPts: { x: number; y: number }[] = [];
           if (world.phase === 'aiming') {
             const drawLaser = (ang: number, color: string, dashed: boolean) => {
               const pts = computeAimPreview(level, ang);
-              if (pts.length < 2) return;
+              if (pts.length < 2) return pts;
               ctx.save();
               ctx.strokeStyle = color;
               ctx.lineWidth = dashed ? 2.4 : 3.2;
@@ -606,6 +608,7 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
               for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
               ctx.stroke();
               ctx.restore();
+              return pts;
             };
 
             if (hintAngleRef.current !== null) {
@@ -614,12 +617,20 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
               // Stage 1 Zero-Text Animated Aim Guide!
               drawLaser(s1DemoAngleRef.current, 'rgba(52, 211, 153, 0.65)', true);
             }
-            drawLaser(aimAngleRef.current, 'rgba(250, 204, 21, 0.78)', true);
+            activeAimPts = drawLaser(aimAngleRef.current, 'rgba(250, 204, 21, 0.78)', true) ?? [];
           }
 
-          // Stickman Targets (Villains, Bosses, Hostages)
+          // Stickman Targets (Villains, Bosses, Hostages) with Living Reactive Drama!
+          const crateFalling = world.crates.some((c) => c.cut && !c.landed);
           for (const tg of world.targets) {
             if (!tg.alive) continue;
+            const underFallingCrate =
+              crateFalling &&
+              world.crates.some((c) => c.cut && !c.landed && Math.abs(c.x - tg.x) <= c.size + 26);
+            const hostageAimedAt =
+              tg.kind === 'hostage' &&
+              activeAimPts.some((pt) => Math.hypot(pt.x - tg.x, pt.y - (tg.y - 24)) <= 36);
+
             drawBrandStickman(ctx, {
               x: tg.x,
               y: tg.y,
@@ -627,10 +638,14 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
               facing: -1,
               role: tg.kind === 'hostage' ? 'hostage' : tg.kind === 'boss' ? 'boss' : 'demon',
               limbColor: tg.kind === 'hostage' ? '#f472b6' : '#ef4444',
-              mood: tg.kind === 'hostage' ? 'panic' : 'fierce',
+              mood: tg.kind === 'hostage' || underFallingCrate ? 'panic' : 'fierce',
               timeSec: nowSec,
             });
-            if (tg.kind === 'hostage') {
+            if (hostageAimedAt) {
+              drawStickmanSpeechBubble(ctx, tg.x, tg.y - 52, '喂！槍口偏一點啦 💦', 'panic');
+            } else if (underFallingCrate) {
+              drawStickmanSpeechBubble(ctx, tg.x, tg.y - 52, '不要砸我啊啊!! 😱', 'panic');
+            } else if (tg.kind === 'hostage') {
               ctx.fillStyle = '#fff1f2';
               ctx.strokeStyle = '#e11d48';
               ctx.lineWidth = 2;

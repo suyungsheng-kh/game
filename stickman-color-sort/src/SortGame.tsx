@@ -20,6 +20,7 @@ import {
   drawBrandStickman,
   drawChapterBackdrop,
   drawComicCallout,
+  drawStickmanSpeechBubble,
   type ArcadeChapter,
 } from './arcadeArt';
 import {
@@ -568,6 +569,14 @@ export const SortGame: React.FC<SortGameProps> = ({
             timeSec: nowSec,
             squashY: rt.cheerTimer > 0 ? 1 + Math.sin(nowSec * 16) * 0.08 : 1,
           });
+          // Living Reactive Chemist Speech Bubble!
+          if (statusRef.current === 'won') {
+            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 122, '🏆 完美調合！', 'cheer');
+          } else if (rt.cheerTimer > 0) {
+            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 122, '✨ 完美純化!!', 'cheer');
+          } else if (rt.pour) {
+            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 122, '這杯特調真香 🧪', 'idle');
+          }
           // Chemist mini potion flask held near desk
           ctx.save();
           ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';

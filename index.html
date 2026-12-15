@@ -1052,6 +1052,8 @@
                 <a class="quick-pill quick-route" href="./stickman-crowd-runner/">🏃 倍增跑酷</a>
                 <a class="quick-pill quick-route" href="./stickman-ricochet-shot/">🏹 反彈狙擊</a>
                 <a class="quick-pill quick-route" href="./stickman-screw-jam/">🔩 拔螺絲</a>
+                <button type="button" class="quick-pill" id="hubSoundPackBtn" style="cursor:pointer;" title="全 9 款遊戲同步切換音效包">🎮 經典街機音</button>
+                <span class="quick-pill" id="hubGagCountPill" title="在各遊戲中觸發假廣告式搞笑翻車即可收集圖鑑＋領 +15💰 安慰獎！">🤡 翻車圖鑑 0/18</span>
                 <a class="quick-pill" href="#wardrobeSection">👕 更衣室 & 每日題</a>
               </div>
             </div>
@@ -2477,6 +2479,45 @@
       document.getElementById('heroInstantPlayBtn')?.addEventListener('click', () => {
         document.getElementById('randomPlayBtn')?.click();
       });
+
+      // Cross-9-Game Sound Pack Quick Switcher & Gag Fail Museum Counter in Hub!
+      (function initHubFunPills() {
+        const PACKS = [
+          { id: 'arcade', label: '🎮 經典街機音', freq: 659.25 },
+          { id: 'cartoon', label: '🦆 爆笑卡通音', freq: 523.25 },
+          { id: 'piano', label: '🎹 療癒鋼琴音', freq: 783.99 },
+        ];
+        const PACK_KEY = 'stickman_arcade_sound_pack_v1';
+        const btn = document.getElementById('hubSoundPackBtn');
+        const gagEl = document.getElementById('hubGagCountPill');
+
+        try {
+          const gags = JSON.parse(localStorage.getItem('stickman_arcade_gags_v1') || '[]');
+          if (gagEl && Array.isArray(gags)) {
+            gagEl.textContent = '🤡 翻車圖鑑 ' + gags.length + '/18';
+          }
+        } catch (_) {}
+
+        let curId = 'arcade';
+        try {
+          const saved = localStorage.getItem(PACK_KEY);
+          if (saved === 'arcade' || saved === 'cartoon' || saved === 'piano') curId = saved;
+        } catch (_) {}
+        const syncBtn = () => {
+          const p = PACKS.find((x) => x.id === curId) || PACKS[0];
+          if (btn) btn.textContent = p.label;
+        };
+        syncBtn();
+
+        btn?.addEventListener('click', () => {
+          const idx = PACKS.findIndex((x) => x.id === curId);
+          const next = PACKS[(idx + 1) % PACKS.length];
+          curId = next.id;
+          try { localStorage.setItem(PACK_KEY, curId); } catch (_) {}
+          syncBtn();
+          playTick(next.freq, next.id === 'piano' ? 0.25 : 0.14);
+        });
+      })();
       let hoveredIdx = -1;
 
       cards.forEach((c, idx) => {

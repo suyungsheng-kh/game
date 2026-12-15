@@ -8,6 +8,7 @@ import {
   copyViralText,
   downloadGamePosterPng,
   equipSkin,
+  GAG_FAIL_CATALOG,
   getCombinedCoins,
   getIncomingVsTarget,
   getSharedWalletCoins,
@@ -15,10 +16,15 @@ import {
   haptic,
   loadClaimedChests,
   loadSkinState,
+  loadSoundPack,
   loadStreak,
+  loadUnlockedGags,
   MILESTONE_CHESTS,
+  setSoundPack,
   SkinId,
   SkinSaveState,
+  SOUND_PACKS,
+  SoundPackId,
   STICKMAN_SKINS,
   unlockAndEquipSkin,
 } from './arcadeJuice';
@@ -43,6 +49,9 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
   const [sharedCoins, setSharedCoins] = useState(() => getSharedWalletCoins());
   const [skinState, setSkinState] = useState<SkinSaveState>(() => loadSkinState());
   const [showWardrobe, setShowWardrobe] = useState(false);
+  const [showGagMuseum, setShowGagMuseum] = useState(false);
+  const [soundPack, setSoundPackState] = useState<SoundPackId>(() => loadSoundPack());
+  const [unlockedGags, setUnlockedGags] = useState<string[]>(() => loadUnlockedGags());
   const [claimedChests, setClaimedChests] = useState<number[]>(() => loadClaimedChests(gameSlug));
   const [toast, setToast] = useState<string | null>(null);
   const [vsTarget, setVsTarget] = useState<string | null>(() => getIncomingVsTarget());
@@ -62,6 +71,17 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
     haptic('tap');
     setBgmMuted(arcadeBgm.toggleMute());
   };
+
+  const handleCycleSoundPack = () => {
+    haptic('tap');
+    const idx = SOUND_PACKS.findIndex((p) => p.id === soundPack);
+    const next = SOUND_PACKS[(idx + 1) % SOUND_PACKS.length];
+    setSoundPack(next.id);
+    setSoundPackState(next.id);
+    flashToast(`${next.emoji} 已切換音效包：【${next.name}】— ${next.desc}（全 9 作同步生效）`);
+  };
+
+  const activePackDef = SOUND_PACKS.find((p) => p.id === soundPack) ?? SOUND_PACKS[0];
 
   const handleClaimChest = (chestStars: number) => {
     if (totalStars < chestStars || claimedChests.includes(chestStars)) return;
@@ -204,6 +224,30 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
               ({skinState.unlocked.length}/{STICKMAN_SKINS.length})
             </span>
           </button>
+
+          {/* 3-Pack Toy Sound Switcher */}
+          <button
+            onClick={handleCycleSoundPack}
+            title="一鍵切換：經典街機 / 爆笑卡通 / 療癒鋼琴音效包"
+            className="inline-flex items-center gap-1 rounded-full border border-cyan-400/50 bg-cyan-500/15 px-2.5 py-1 font-black text-cyan-200 hover:bg-cyan-500/25 transition cursor-pointer"
+          >
+            <span>{activePackDef.emoji}</span>
+            <span>{activePackDef.name}</span>
+          </button>
+
+          {/* 18-Entry Gag Fail Museum Button */}
+          <button
+            onClick={() => {
+              haptic('tap');
+              setUnlockedGags(loadUnlockedGags());
+              setShowGagMuseum(true);
+            }}
+            title="查看全 9 作搞笑翻車收藏圖鑑（每次翻車還有 +15💰 安慰獎！）"
+            className="inline-flex items-center gap-1 rounded-full border border-rose-400/45 bg-rose-500/15 px-2.5 py-1 font-black text-rose-200 hover:bg-rose-500/25 transition cursor-pointer"
+          >
+            <span>🤡</span>
+            <span>翻車圖鑑 {unlockedGags.length}/{GAG_FAIL_CATALOG.length}</span>
+          </button>
         </div>
 
         {/* Viral Share + Independent BGM Toggle + Volume Slider */}
@@ -302,6 +346,55 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
       {toast && (
         <div className="rounded-xl border border-amber-400/55 bg-amber-500/20 px-3 py-2 text-center text-xs font-black text-amber-100 shadow-lg">
           {toast}
+        </div>
+      )}
+
+      {/* 18-Entry Gag Fail Museum Modal */}
+      {showGagMuseum && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-md">
+          <div className="flex max-h-[88dvh] w-full max-w-2xl flex-col rounded-2xl border border-rose-400/45 bg-slate-900 p-4 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2.5">
+              <div>
+                <h3 className="text-base font-black text-white">
+                  🤡 全系列搞笑翻車圖鑑（已收集 {unlockedGags.length} / {GAG_FAIL_CATALOG.length}）
+                </h3>
+                <p className="text-xs text-slate-400">
+                  假廣告式奇葩翻車會觸發觀眾吐槽彈幕，並送你 <span className="font-black text-amber-300">+15 💰 安慰獎</span>！連輸都超好玩！
+                </p>
+              </div>
+              <button
+                onClick={() => setShowGagMuseum(false)}
+                className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+              >
+                ✕ 關閉
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 overflow-y-auto pr-1">
+              {GAG_FAIL_CATALOG.map((g) => {
+                const owned = unlockedGags.includes(g.id);
+                return (
+                  <div
+                    key={g.id}
+                    className={`rounded-xl border p-2.5 transition ${
+                      owned
+                        ? 'border-rose-400/50 bg-rose-950/35'
+                        : 'border-slate-800 bg-slate-950/70 opacity-60'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-xl">{owned ? g.emoji : '❓'}</span>
+                      <span className="text-xs font-black text-white">
+                        {owned ? g.title : '？？？尚未翻車'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-slate-300">
+                      {owned ? `「${g.roast}」` : `前往對應遊戲觸發奇葩翻車即可解鎖！`}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 

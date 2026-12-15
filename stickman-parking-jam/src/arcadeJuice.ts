@@ -250,12 +250,15 @@ export function recordStreakWin(gameSlug: string): { info: StreakInfo; multiplie
   } catch {
     // ignore
   }
-  // Reward cross-game shared arcade vault bonus on every clear!
-  addSharedWalletCoins(15 + Math.min(25, nextStreak * 5));
-  return { info, multiplier: getStreakMultiplier(nextStreak) };
+  const feverMult = getFeverCoinMultiplier();
+  // Reward cross-game shared arcade vault bonus on every clear (boosted +50% during FEVER TIME!)
+  addSharedWalletCoins(Math.round((15 + Math.min(25, nextStreak * 5)) * feverMult));
+  registerFeverHit(nextStreak >= 2 ? `🔥 ${nextStreak} 連勝!` : undefined);
+  showStickmanDramaQuip(pickVictoryQuip(nextStreak), 'cheer');
+  return { info, multiplier: getStreakMultiplier(nextStreak) * feverMult };
 }
 
-export function recordStreakLoss(gameSlug: string): StreakInfo {
+export function recordStreakLoss(gameSlug: string, reasonHint?: string): StreakInfo {
   const cur = loadStreak(gameSlug);
   const info: StreakInfo = { streak: 0, bestStreak: cur.bestStreak };
   try {
@@ -263,6 +266,7 @@ export function recordStreakLoss(gameSlug: string): StreakInfo {
   } catch {
     // ignore
   }
+  triggerGagFail(gameSlug, reasonHint);
   return info;
 }
 
@@ -381,14 +385,61 @@ function getAudioCtx(): AudioContext | null {
 }
 
 const PENTATONIC_HZ = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
+const PIANO_MELODY_HZ = [523.25, 659.25, 783.99, 1046.5, 880.0, 783.99, 659.25, 587.33, 659.25, 783.99, 880.0, 1174.66];
+let pianoStepCursor = 0;
 
-/** Play a sparkling rising-pitch harmonic combo chime (comboIndex 0..8+) */
+/** Play a sparkling rising-pitch harmonic combo chime (adapts to Arcade / Cartoon / Piano sound pack & feeds FEVER TIME!) */
 export function playComboChime(comboIndex: number): void {
   const ctx = getAudioCtx();
+  registerFeverHit();
   if (!ctx) return;
+  const pack = loadSoundPack();
   const now = ctx.currentTime;
   const freq = PENTATONIC_HZ[Math.min(PENTATONIC_HZ.length - 1, Math.max(0, comboIndex))];
-  // Fundamental bell + octave shimmer harmonic for rich Steam-grade tactile chime
+
+  if (pack === 'cartoon') {
+    // Bouncy spring Boing + cartoon bubble Pop!
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq * 0.55, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.45, now + 0.08);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + 0.16);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.24);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.11, now + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.28);
+    return;
+  }
+
+  if (pack === 'piano') {
+    // Soothing Music-Box / Electric Piano pentatonic melody chord!
+    const note = PIANO_MELODY_HZ[pianoStepCursor++ % PIANO_MELODY_HZ.length];
+    for (const [ratio, amp, decay] of [
+      [1, 0.09, 0.52],
+      [1.5, 0.036, 0.42],
+      [2, 0.025, 0.3],
+    ] as const) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(note * ratio, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(amp, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, now + decay);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + decay + 0.03);
+    }
+    return;
+  }
+
+  // Default 'arcade': Fundamental bell + octave shimmer harmonic
   for (const [mult, amp, type] of [
     [1, 0.09, 'triangle'],
     [2, 0.032, 'sine'],
@@ -1071,4 +1122,369 @@ export function applyMutatorImmediateEffect(gameSlug: string, card: EndlessMutat
     instantCoins: 0,
     toast: `${card.emoji} 已裝備無盡詞綴【${card.title}】(${card.tag})！`,
   };
+}
+
+// =============================================================================
+// #3 Three Synthesized Toy Sound Packs (Arcade / Cartoon / Healing Piano)
+// =============================================================================
+
+export type SoundPackId = 'arcade' | 'cartoon' | 'piano';
+
+export interface SoundPackDef {
+  id: SoundPackId;
+  emoji: string;
+  name: string;
+  desc: string;
+}
+
+export const SOUND_PACKS: SoundPackDef[] = [
+  { id: 'arcade', emoji: '🎮', name: '經典街機', desc: '清脆復古街機升調鈴音' },
+  { id: 'cartoon', emoji: '🦆', name: '爆笑卡通', desc: '彈簧 Boing、滑哨與搞笑呱呱聲' },
+  { id: 'piano', emoji: '🎹', name: '療癒鋼琴', desc: '每次操作自動串出音樂盒鋼琴旋律' },
+];
+
+const SOUND_PACK_KEY = 'stickman_arcade_sound_pack_v1';
+
+export function loadSoundPack(): SoundPackId {
+  try {
+    const v = localStorage.getItem(SOUND_PACK_KEY);
+    if (v === 'arcade' || v === 'cartoon' || v === 'piano') return v;
+  } catch {
+    // ignore
+  }
+  return 'arcade';
+}
+
+export function setSoundPack(pack: SoundPackId): SoundPackId {
+  try {
+    localStorage.setItem(SOUND_PACK_KEY, pack);
+  } catch {
+    // ignore
+  }
+  playPackSfx('cheer');
+  return pack;
+}
+
+export function playPackSfx(kind: 'boing' | 'fail' | 'fever' | 'cheer'): void {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const pack = loadSoundPack();
+  const now = ctx.currentTime;
+
+  if (kind === 'fail') {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    if (pack === 'cartoon') {
+      // Hilarious downward slide whistle + rubber bonk!
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(175, now + 0.34);
+      g.gain.setValueAtTime(0.09, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+    } else if (pack === 'piano') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(329.63, now);
+      osc.frequency.setValueAtTime(293.66, now + 0.12);
+      g.gain.setValueAtTime(0.08, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    } else {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(120, now + 0.28);
+      g.gain.setValueAtTime(0.06, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    }
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.4);
+    return;
+  }
+
+  if (kind === 'fever') {
+    const notes = pack === 'piano' ? [523.25, 659.25, 783.99, 1046.5, 1318.51] : [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = pack === 'cartoon' ? 'sine' : 'triangle';
+      const t0 = now + idx * 0.055;
+      osc.frequency.setValueAtTime(f, t0);
+      if (pack === 'cartoon') osc.frequency.exponentialRampToValueAtTime(f * 1.25, t0 + 0.14);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.095, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.26);
+    });
+    return;
+  }
+
+  // 'boing' or 'cheer'
+  playComboChime(kind === 'cheer' ? 4 : 2);
+}
+
+// =============================================================================
+// #2 Live Viewer Roast Danmaku + 18-Entry Gag Fail Museum (0/18)
+// =============================================================================
+
+export interface GagFailDef {
+  id: string;
+  gameSlug: string;
+  emoji: string;
+  title: string;
+  roast: string;
+}
+
+export const GAG_FAIL_CATALOG: GagFailDef[] = [
+  { id: 'pin_lava', gameSlug: 'pin', emoji: '🔥', title: '岩漿泡湯浴', roast: '笑死把火柴人拿去泡岩漿溫泉 😂' },
+  { id: 'pin_goblin', gameSlug: 'pin', emoji: '👹', title: '哥布林下午茶', roast: '哥布林：感謝外送免費火柴人 🍖' },
+  { id: 'park_ped', gameSlug: 'parking', emoji: '📱', title: '撞飛低頭族', roast: '路人：我只是滑個手機怎麼飛起來了 📱' },
+  { id: 'park_cone', gameSlug: 'parking', emoji: '🚧', title: '三角錐殺手', roast: '駕照是不是雞腿換的啊 🚗💨' },
+  { id: 'bar_wave', gameSlug: 'barrage', emoji: '💥', title: '彈幕海淹沒', roast: '沒刷 +99 紫晶牆的下場 😂' },
+  { id: 'bar_wall', gameSlug: 'barrage', emoji: '🧱', title: '只顧打 +1 牆', roast: '右邊 +99 這麼大竟然不刷！？' },
+  { id: 'tow_math', gameSlug: 'tower', emoji: '🧮', title: '體育老師教數學', roast: '12 < 15 都衝過去，廣告工讀生是你！' },
+  { id: 'tow_curse', gameSlug: 'tower', emoji: '💀', title: '沒拿聖盾硬扛咒', roast: '除以 2 詛咒直接把戰力腰斬啦 💀' },
+  { id: 'draw_bee', gameSlug: 'draw', emoji: '🐝', title: '蜂窩頭慘案', roast: '蜜蜂：謝謝你的漏風愛心小窩 🐝' },
+  { id: 'draw_rock', gameSlug: 'draw', emoji: '🪨', title: '紙片人壓扁', roast: '這條線根本扛不住滾石啊 🪨😂' },
+  { id: 'run_red', gameSlug: 'runner', emoji: '🚪', title: '紅門真香工讀生', roast: '明明有 ×2 藍門怎麼跑進 -15 紅門啦 😂' },
+  { id: 'run_saw', gameSlug: 'runner', emoji: '⚙️', title: '電鋸理髮師', roast: '千人軍團一秒被剃成平頭 ⚙️' },
+  { id: 'sort_jam', gameSlug: 'sort', emoji: '🧪', title: '暗黑料理調酒師', roast: '這杯八色混搭魔藥誰敢喝啦 🧪' },
+  { id: 'sort_cork', gameSlug: 'sort', emoji: '🔒', title: '軟木塞卡死', roast: '按 Z 悔棋不用錢啦 🤣' },
+  { id: 'rico_hostage', gameSlug: 'ricochet', emoji: '🆘', title: '人質：我謝謝你喔', roast: '反派還沒死先把人質帶走了 🆘😂' },
+  { id: 'rico_ammo', gameSlug: 'ricochet', emoji: '🔫', title: '描邊大師空包彈', roast: '人體描邊藝術家認證 🎯' },
+  { id: 'screw_jam', gameSlug: 'screw', emoji: '🔩', title: '螺絲全鎖死', roast: '恭喜成功把自己鎖在工坊裡 🔩' },
+  { id: 'screw_lock', gameSlug: 'screw', emoji: '🔧', title: '硬拔金鎖手抽筋', roast: '金鎖要先拆別塊板才能開啦 🔧😂' },
+];
+
+const GAG_STORAGE_KEY = 'stickman_arcade_gags_v1';
+
+export function loadUnlockedGags(): string[] {
+  try {
+    const raw = localStorage.getItem(GAG_STORAGE_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return arr.map(String);
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+const VIEWER_DANMAKU_POOL = [
+  '這操作是假廣告工讀生吧 😂',
+  '笑死竟然真的翻車了 🤣',
+  '我阿嬤都比你會玩啦 👵',
+  '主播冷靜！按 R 一秒雪恥！',
+  '人質／火柴人：我謝謝你喔 💦',
+  '沒關係反正這裡零廣告，再來！',
+  '這波翻車操作我給 100 分 🤡',
+  '觀眾席全員笑翻 wwwww',
+];
+
+export function triggerGagFail(gameSlug: string, reasonHint?: string): GagFailDef | null {
+  playPackSfx('fail');
+  const candidates = GAG_FAIL_CATALOG.filter((g) => g.gameSlug === gameSlug);
+  const unlocked = loadUnlockedGags();
+  let pick =
+    (reasonHint && reasonHint.includes('人質')
+      ? candidates.find((c) => c.id === 'rico_hostage')
+      : undefined) ||
+    candidates.find((c) => !unlocked.includes(c.id)) ||
+    candidates[Math.floor(Math.random() * Math.max(1, candidates.length))] ||
+    GAG_FAIL_CATALOG[0];
+
+  let isNew = false;
+  if (pick && !unlocked.includes(pick.id)) {
+    isNew = true;
+    unlocked.push(pick.id);
+    try {
+      localStorage.setItem(GAG_STORAGE_KEY, JSON.stringify(unlocked));
+    } catch {
+      // ignore
+    }
+  }
+  // Consolation coin reward so failing feels hilarious & rewarding!
+  addSharedWalletCoins(15);
+
+  const lines = [
+    pick.roast,
+    VIEWER_DANMAKU_POOL[Math.floor(Math.random() * VIEWER_DANMAKU_POOL.length)],
+    VIEWER_DANMAKU_POOL[(Math.floor(Math.random() * VIEWER_DANMAKU_POOL.length) + 3) % VIEWER_DANMAKU_POOL.length],
+    '🎁 翻車安慰獎 +15 💰 已入帳！',
+  ];
+  spawnViewerDanmaku(lines);
+  if (isNew) {
+    showStickmanDramaQuip(`🤡 解鎖翻車圖鑑【${pick.emoji} ${pick.title}】+15💰！`, 'gag');
+  } else {
+    showStickmanDramaQuip(pick.roast, 'gag');
+  }
+  return pick;
+}
+
+// =============================================================================
+// #5 Pure-Joy FEVER TIME + #1 Living Stickman Drama + Global DOM Fun Overlay
+// =============================================================================
+
+let feverComboCount = 0;
+let feverLastHitMs = 0;
+let feverUntilMs = 0;
+let feverEndTimer: number | null = null;
+let overlayRoot: HTMLDivElement | null = null;
+let feverBannerEl: HTMLDivElement | null = null;
+let quipEl: HTMLDivElement | null = null;
+let quipTimer: number | null = null;
+let idleWatcherBound = false;
+let idleTimer: number | null = null;
+
+const VICTORY_QUIPS = [
+  '輕鬆拿下！這比假廣告簡單多了 😎',
+  '完美操作！下一個挑戰在哪？🔥',
+  '手速快到連自己都怕 ⚡',
+  '這就是實機玩家的實力！👑',
+  '太絲滑了，根本藝術品 ✨',
+];
+
+const IDLE_QUIPS = [
+  '還在算嗎？我快站到睡著了 💤',
+  '偷偷告訴你：這關其實有好幾種解法喔 👀',
+  '卡關了可以點上方「💡 提示」或「🎲 換題」喔！',
+  '火柴人伸懶腰中……快出招吧！🤸',
+];
+
+function pickVictoryQuip(streak: number): string {
+  if (streak >= 3) return `🔥 ${streak} 連勝制霸中！誰來阻止我！！`;
+  return VICTORY_QUIPS[Math.floor(Math.random() * VICTORY_QUIPS.length)];
+}
+
+export function isFeverActive(): boolean {
+  return Date.now() < feverUntilMs;
+}
+
+export function getFeverCoinMultiplier(): number {
+  return isFeverActive() ? 1.5 : 1.0;
+}
+
+function ensureFunOverlay(): HTMLDivElement | null {
+  if (typeof document === 'undefined') return null;
+  if (overlayRoot && document.body.contains(overlayRoot)) return overlayRoot;
+
+  if (!document.getElementById('stickman-fun-styles')) {
+    const style = document.createElement('style');
+    style.id = 'stickman-fun-styles';
+    style.textContent = `
+      @keyframes smDanmakuFly {
+        0% { transform: translateX(102vw); opacity: 0.95; }
+        100% { transform: translateX(-115%); opacity: 0.92; }
+      }
+      @keyframes smFeverBorder {
+        0% { box-shadow: inset 0 0 38px rgba(250, 204, 21, 0.72), inset 0 0 12px rgba(244, 63, 94, 0.85); }
+        50% { box-shadow: inset 0 0 46px rgba(217, 70, 239, 0.78), inset 0 0 16px rgba(56, 189, 248, 0.9); }
+        100% { box-shadow: inset 0 0 38px rgba(250, 204, 21, 0.72), inset 0 0 12px rgba(244, 63, 94, 0.85); }
+      }
+      @keyframes smQuipPop {
+        0% { transform: translateY(14px) scale(0.92); opacity: 0; }
+        100% { transform: translateY(0) scale(1); opacity: 1; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  overlayRoot = document.createElement('div');
+  overlayRoot.id = 'stickman-fun-overlay';
+  overlayRoot.style.cssText =
+    'position:fixed;inset:0;pointer-events:none;z-index:9998;overflow:hidden;font-family:"Noto Sans TC",system-ui,sans-serif;';
+  document.body.appendChild(overlayRoot);
+
+  feverBannerEl = document.createElement('div');
+  feverBannerEl.style.cssText =
+    'position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;padding:6px 18px;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#ec4899,#38bdf8);color:#020617;font-weight:900;font-size:13px;letter-spacing:0.06em;box-shadow:0 0 26px rgba(250,204,21,0.7);border:2px solid #fef08a;';
+  overlayRoot.appendChild(feverBannerEl);
+
+  quipEl = document.createElement('div');
+  quipEl.style.cssText =
+    'position:fixed;left:16px;bottom:16px;display:none;max-width:300px;padding:9px 14px;border-radius:18px 18px 18px 4px;background:rgba(15,23,42,0.92);color:#fef08a;border:2px solid #fbbf24;font-size:12px;font-weight:900;box-shadow:0 10px 26px rgba(0,0,0,0.45);';
+  overlayRoot.appendChild(quipEl);
+
+  if (!idleWatcherBound && typeof window !== 'undefined') {
+    idleWatcherBound = true;
+    const resetIdle = () => {
+      if (idleTimer !== null) window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => {
+        if (document.visibilityState === 'visible') {
+          showStickmanDramaQuip(IDLE_QUIPS[Math.floor(Math.random() * IDLE_QUIPS.length)], 'idle');
+        }
+      }, 11000);
+    };
+    window.addEventListener('pointerdown', resetIdle, { passive: true });
+    window.addEventListener('keydown', resetIdle, { passive: true });
+    resetIdle();
+  }
+
+  return overlayRoot;
+}
+
+export function spawnViewerDanmaku(lines: string[]): void {
+  const root = ensureFunOverlay();
+  if (!root) return;
+  const palette = ['#fef08a', '#ffffff', '#7dd3fc', '#fda4af', '#a7f3d0'];
+  lines.forEach((line, idx) => {
+    const el = document.createElement('div');
+    const topPct = 14 + ((idx * 11 + Math.floor(Math.random() * 8)) % 48);
+    const dur = 4.2 + Math.random() * 1.6;
+    el.textContent = `💬 ${line}`;
+    el.style.cssText = `position:fixed;top:${topPct}%;left:0;white-space:nowrap;font-size:16px;font-weight:900;color:${palette[idx % palette.length]};text-shadow:0 2px 6px rgba(0,0,0,0.92),0 0 2px #020617;animation:smDanmakuFly ${dur.toFixed(2)}s linear ${(idx * 0.28).toFixed(2)}s forwards;`;
+    root.appendChild(el);
+    window.setTimeout(() => el.remove(), Math.ceil((dur + idx * 0.28 + 0.3) * 1000));
+  });
+}
+
+export function showStickmanDramaQuip(text: string, tone: 'idle' | 'cheer' | 'gag' = 'cheer'): void {
+  ensureFunOverlay();
+  if (!quipEl) return;
+  const prefix = tone === 'gag' ? '🤡 火柴人吐槽：' : tone === 'idle' ? '🥱 火柴人：' : '😎 火柴人：';
+  quipEl.textContent = `${prefix}${text}`;
+  quipEl.style.borderColor = tone === 'gag' ? '#fb7185' : tone === 'idle' ? '#38bdf8' : '#fbbf24';
+  quipEl.style.color = tone === 'gag' ? '#fecdd3' : tone === 'idle' ? '#bae6fd' : '#fef08a';
+  quipEl.style.display = 'block';
+  quipEl.style.animation = 'smQuipPop 0.24s ease-out';
+  if (quipTimer !== null) window.clearTimeout(quipTimer);
+  quipTimer = window.setTimeout(() => {
+    if (quipEl) quipEl.style.display = 'none';
+  }, 3400);
+}
+
+export function registerFeverHit(customLabel?: string): void {
+  const now = Date.now();
+  if (now - feverLastHitMs <= 5200) {
+    feverComboCount += 1;
+  } else {
+    feverComboCount = 1;
+  }
+  feverLastHitMs = now;
+
+  if (feverComboCount >= 3 && !isFeverActive()) {
+    feverUntilMs = now + 8000;
+    feverComboCount = 0;
+    addSharedWalletCoins(15);
+    arcadeBgm.setIntense(true);
+    playPackSfx('fever');
+    const root = ensureFunOverlay();
+    if (root && feverBannerEl) {
+      root.style.animation = 'smFeverBorder 0.7s ease-in-out infinite';
+      feverBannerEl.textContent = customLabel
+        ? `🔥 FEVER TIME!! ${customLabel} · 全操作金幣 +50% +15💰`
+        : '🔥 FEVER TIME!! 連擊狂熱啟動 · 金幣 +50% (+15💰)';
+      feverBannerEl.style.display = 'block';
+      spawnViewerDanmaku(['🔥 FEVER TIME!! 主播開無雙啦！', '這節奏太神了吧 UNSTOPPABLE!! ⚡']);
+    }
+    if (feverEndTimer !== null) window.clearTimeout(feverEndTimer);
+    feverEndTimer = window.setTimeout(() => {
+      arcadeBgm.setIntense(false);
+      if (overlayRoot) overlayRoot.style.animation = '';
+      if (feverBannerEl) feverBannerEl.style.display = 'none';
+    }, 8000);
+  }
 }

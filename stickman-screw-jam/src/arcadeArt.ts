@@ -1143,3 +1143,50 @@ export function drawComicCallout(
   ctx.fillText(text, 0, 0);
   ctx.restore();
 }
+
+/** Reactive Comic Speech Bubble floating above any 2.5D Stickman! */
+export function drawStickmanSpeechBubble(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  text: string,
+  tone: 'panic' | 'cheer' | 'idle' = 'cheer'
+): void {
+  ctx.save();
+  ctx.font = '900 11px "Noto Sans TC", system-ui, sans-serif';
+  const tw = Math.max(54, ctx.measureText(text).width + 18);
+  const bh = 24;
+  const bx = Math.max(10, Math.min(750 - tw, x - tw * 0.5));
+  const by = Math.max(10, y - bh - 8);
+  const bg = tone === 'panic' ? '#fff1f2' : tone === 'idle' ? '#f0f9ff' : '#fefce8';
+  const border = tone === 'panic' ? '#f43f5e' : tone === 'idle' ? '#0284c7' : '#d97706';
+
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
+  ctx.beginPath();
+  ctx.roundRect(bx + 2, by + 3, tw, bh, 10);
+  ctx.fill();
+
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, tw, bh, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  // Speech pointer tail
+  const tailX = Math.max(bx + 12, Math.min(bx + tw - 12, x));
+  ctx.beginPath();
+  ctx.moveTo(tailX - 5, by + bh - 1);
+  ctx.lineTo(tailX, by + bh + 6);
+  ctx.lineTo(tailX + 5, by + bh - 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#0f172a';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, bx + tw * 0.5, by + bh * 0.5 + 0.5);
+  ctx.restore();
+}
