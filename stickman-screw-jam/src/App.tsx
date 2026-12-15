@@ -17,12 +17,21 @@ import {
   ScrewSaveData,
 } from './storage';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
-import { recordStreakWin } from './arcadeJuice';
+import {
+  buildViralShareText,
+  copyViralText,
+  downloadGamePosterPng,
+  getDailySeedInfo,
+  getDailyStageIndices,
+  getGlobalPercentile,
+  loadStreak,
+  recordStreakWin,
+} from './arcadeJuice';
 import { sound } from './audio';
 
-const SPEEDRUN_STAGE_INDICES = [0, 4, 10, 15, 20];
-
 export function App() {
+  const dailyInfo = useMemo(() => getDailySeedInfo(), []);
+  const dailyStageIndices = useMemo(() => getDailyStageIndices('screw', SCREW_LEVELS.length, 5), []);
   const [save, setSave] = useState<ScrewSaveData>(() => loadScrewSave());
   const [activeLevel, setActiveLevel] = useState<ScrewLevelDef | null>(null);
   const [endlessFloor, setEndlessFloor] = useState<number | null>(null);
@@ -30,6 +39,7 @@ export function App() {
   const [challengeStartMs, setChallengeStartMs] = useState<number>(0);
   const [challengeElapsed, setChallengeElapsed] = useState<number>(0);
   const [challengeBanner, setChallengeBanner] = useState<string>('');
+  const [lastSpeedrunSec, setLastSpeedrunSec] = useState<number | null>(null);
   const [muted, setMuted] = useState(false);
   const [showGacha, setShowGacha] = useState(false);
   const [gachaMsg, setGachaMsg] = useState('');
@@ -97,21 +107,23 @@ export function App() {
     sound.playClick();
     setEndlessFloor(null);
     setChallengeBanner('');
+    setLastSpeedrunSec(null);
     setChallengeIdx(0);
     setChallengeStartMs(performance.now());
     setChallengeElapsed(0);
-    setActiveLevel(SCREW_LEVELS[SPEEDRUN_STAGE_INDICES[0]]);
+    setActiveLevel(SCREW_LEVELS[dailyStageIndices[0]]);
   };
 
   const handleNextChallengeStage = () => {
     if (challengeIdx === null) return;
     const nextIdx = challengeIdx + 1;
-    if (nextIdx < SPEEDRUN_STAGE_INDICES.length) {
+    if (nextIdx < dailyStageIndices.length) {
       setChallengeIdx(nextIdx);
-      setActiveLevel(SCREW_LEVELS[SPEEDRUN_STAGE_INDICES[nextIdx]]);
+      setActiveLevel(SCREW_LEVELS[dailyStageIndices[nextIdx]]);
       return;
     }
     const finalSec = Number(((performance.now() - challengeStartMs) / 1000).toFixed(1));
+    const { pct, grade } = getGlobalPercentile(totalStars, finalSec);
     confetti({ particleCount: 110, spread: 90, origin: { y: 0.55 } });
     updateSave((prev) => ({
       ...prev,
@@ -119,7 +131,10 @@ export function App() {
       bestSpeedrunSec:
         prev.bestSpeedrunSec === null ? finalSec : Math.min(prev.bestSpeedrunSec, finalSec),
     }));
-    setChallengeBanner(`🏆 5 關極速拆栓完賽！耗時 ${finalSec.toFixed(1)} 秒，獲得 +250 💰 額外獎金！`);
+    setLastSpeedrunSec(finalSec);
+    setChallengeBanner(
+      `🏆 ${dailyInfo.label} 每日同題 5 關極速拆栓完賽！耗時 ${finalSec.toFixed(1)} 秒（${grade} · 擊敗全球 ${pct}% 玩家），+250 💰！`
+    );
     setChallengeIdx(null);
     setActiveLevel(null);
   };
@@ -175,7 +190,7 @@ export function App() {
             challengeIdx !== null
               ? {
                   stageIdx: challengeIdx,
-                  totalStages: SPEEDRUN_STAGE_INDICES.length,
+                  totalStages: dailyStageIndices.length,
                   elapsedSec: challengeElapsed,
                   onNextChallenge: handleNextChallengeStage,
                 }
@@ -255,8 +270,40 @@ export function App() {
         />
 
         {challengeBanner && (
-          <div className="rounded-2xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-sm font-black text-amber-200 text-center shadow-lg">
-            {challengeBanner}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-4 py-2.5 text-sm font-black text-amber-200 shadow-lg">
+            <span>{challengeBanner}</span>
+            {lastSpeedrunSec !== null && (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={async () => {
+                    const txt = buildViralShareText({
+                      gameSlug: 'screw',
+                      totalStars,
+                      speedrunSec: lastSpeedrunSec,
+                      dailyLabel: dailyInfo.label,
+                    });
+                    const ok = await copyViralText(txt);
+                    if (ok) setChallengeBanner('✅ 已複製極速拆栓戰績＋好友戰帖網址！直接貼給好友開嗆！');
+                  }}
+                  className="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 text-xs font-black cursor-pointer hover:brightness-110"
+                >
+                  📋 複製戰帖
+                </button>
+                <button
+                  onClick={() =>
+                    downloadGamePosterPng({
+                      gameSlug: 'screw',
+                      totalStars,
+                      streak: loadStreak('screw').streak,
+                      speedrunSec: lastSpeedrunSec,
+                    })
+                  }
+                  className="px-3 py-1 rounded-lg bg-sky-500/25 border border-sky-400/50 text-sky-200 text-xs font-black cursor-pointer hover:bg-sky-500/35"
+                >
+                  🖼️ 下載海報
+                </button>
+              </div>
+            )}
           </div>
         )}
 

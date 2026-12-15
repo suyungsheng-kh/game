@@ -17,7 +17,16 @@ import {
   SortSaveData,
 } from './storage';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
-import { recordStreakWin } from './arcadeJuice';
+import {
+  buildViralShareText,
+  copyViralText,
+  downloadGamePosterPng,
+  getDailySeedInfo,
+  getDailyStageIndices,
+  getGlobalPercentile,
+  loadStreak,
+  recordStreakWin,
+} from './arcadeJuice';
 import { sound } from './audio';
 
 export function App() {
@@ -36,6 +45,8 @@ export function App() {
   }, [challengeRun?.startMs, challengeRun?.finishedSec]);
   const [showGacha, setShowGacha] = useState(false);
   const [gachaMsg, setGachaMsg] = useState('');
+  const [shareToast, setShareToast] = useState('');
+  const dailyInfo = useMemo(() => getDailySeedInfo(), []);
 
   const isLocal =
     typeof window !== 'undefined' &&
@@ -91,7 +102,8 @@ export function App() {
   const handleStartChallenge = () => {
     sound.playClick();
     setEndlessFloor(null);
-    const stages = [SORT_LEVELS[0], SORT_LEVELS[2], SORT_LEVELS[5], SORT_LEVELS[11], SORT_LEVELS[20]];
+    setShareToast('');
+    const stages = getDailyStageIndices('sort', SORT_LEVELS.length, 5).map((i) => SORT_LEVELS[i]);
     setChallengeRun({ stages, idx: 0, startMs: performance.now(), elapsedSec: 0, finishedSec: null });
     setActiveLevel(stages[0]);
   };
@@ -121,13 +133,50 @@ export function App() {
   const [ti, bi, ei] = save.activeNameplate.split('-').map(Number);
 
   if (challengeRun && challengeRun.finishedSec !== null) {
+    const finSec = challengeRun.finishedSec;
+    const { pct, grade } = getGlobalPercentile(totalStars, finSec);
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
         <div className="max-w-md w-full rounded-3xl border-2 border-amber-400/60 bg-slate-900 p-6 text-center space-y-4 shadow-2xl">
-          <div className="text-xs font-black text-amber-300 tracking-widest">SPEEDRUN CHALLENGE CLEAR!!</div>
-          <h2 className="text-2xl font-black text-white">🏆 5 關極速鍊金賽完賽！</h2>
-          <div className="text-4xl font-black text-fuchsia-300">{challengeRun.finishedSec.toFixed(1)} 秒</div>
+          <div className="text-xs font-black text-amber-300 tracking-widest">📅 {dailyInfo.label} DAILY SPEEDRUN CLEAR!!</div>
+          <h2 className="text-2xl font-black text-white">🏆 每日同題 5 關極速鍊金賽完賽！</h2>
+          <div className="text-4xl font-black text-fuchsia-300">{finSec.toFixed(1)} 秒</div>
+          <div className="inline-block rounded-full border border-sky-400/50 bg-sky-500/15 px-3 py-1 text-xs font-black text-sky-200">
+            {grade} · 擊敗全球 {pct}% 玩家
+          </div>
           <p className="text-sm font-bold text-amber-300">💰 獲得完賽大賞 +250 金幣！</p>
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            <button
+              onClick={async () => {
+                const txt = buildViralShareText({
+                  gameSlug: 'sort',
+                  totalStars,
+                  speedrunSec: finSec,
+                  dailyLabel: dailyInfo.label,
+                });
+                const ok = await copyViralText(txt);
+                setShareToast(ok ? '✅ 已複製極速戰績＋好友下戰帖連結！快去 LINE／Threads 嗆聲！' : '📋 複製失敗');
+              }}
+              className="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer hover:brightness-110"
+            >
+              📋 複製戰績下戰帖
+            </button>
+            <button
+              onClick={() => {
+                downloadGamePosterPng({
+                  gameSlug: 'sort',
+                  totalStars,
+                  streak: loadStreak('sort').streak,
+                  speedrunSec: finSec,
+                });
+                setShareToast('🖼️ 已下載 1080×1080 極速海報 PNG！');
+              }}
+              className="px-4 py-2 rounded-xl bg-sky-500/20 border border-sky-400/50 text-sky-200 font-black text-xs cursor-pointer hover:bg-sky-500/30"
+            >
+              🖼️ 下載極速海報
+            </button>
+          </div>
+          {shareToast && <p className="text-xs font-black text-emerald-300">{shareToast}</p>}
           <div className="flex justify-center gap-3 pt-2">
             <button onClick={handleStartChallenge} className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-400 to-amber-400 text-slate-950 font-black text-sm cursor-pointer">
               再拚更快紀錄

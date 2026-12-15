@@ -1,0 +1,21 @@
+{
+  "name": "火柴人經典神作遊樂場｜Stickman Arcade Hall",
+  "short_name": "火柴人遊樂場",
+  "description": "零假廣告、免下載免安裝！9 款社群經典火柴人網頁神作（拔插銷、移車出庫、極限彈幕、數字攻塔、一筆畫、倍增跑酷、彩虹試管、反彈狙擊、拔螺絲），共 270 關實測保證可解！",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#030611",
+  "theme_color": "#030611",
+  "lang": "zh-TW",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "./neon-frontline-td/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -4,7 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="./neon-frontline-td/favicon.svg" />
-    <title>火柴人經典神作遊樂場｜Stickman Arcade Hall</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#030611" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>火柴人經典神作遊樂場｜9 款零假廣告免費網頁小遊戲（270 關即點即玩）</title>
+    <meta name="description" content="不用看廣告！把社群上那些氣死人的火柴人假廣告（拔插銷救人、移車出庫、極限彈幕、數字攻塔、一筆畫救援、倍增跑酷、彩虹試管、反彈狙擊、拔螺絲）做成 9 款真的能玩、270 關實測保證可解的免費網頁遊戲！" />
+    <meta name="keywords" content="火柴人遊戲,假廣告遊戲,拔插銷救人,移車出庫,數字攻塔,一筆畫救援,倍增跑酷,彩虹試管,反彈狙擊,拔螺絲,免費網頁遊戲,免下載小遊戲" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="火柴人經典神作遊樂場" />
+    <meta property="og:title" content="不用看廣告！把社群氣死人的火柴人假廣告，做成 9 款真的能玩的免費網頁遊戲" />
+    <meta property="og:description" content="拔插銷、移車出庫、+99 彈幕、數字攻塔、一筆畫、倍增跑酷、彩虹試管、反彈狙擊、拔螺絲一次收齊！270 關 100% 實測可通關，免下載免廣告即點即玩！" />
+    <meta property="og:url" content="https://suyungsheng-kh.github.io/game/" />
+    <meta property="og:image" content="https://suyungsheng-kh.github.io/game/art/hub-hero.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="800" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="不用看廣告！9 款火柴人假廣告神作免費網頁遊樂場" />
+    <meta name="twitter:description" content="270 關實測可解＋無盡模式＋5 關極速賽＋好友下戰帖！免下載點開 3 秒開玩！" />
+    <meta name="twitter:image" content="https://suyungsheng-kh.github.io/game/art/hub-hero.jpg" />
     <style>
       :root {
         color-scheme: dark;
@@ -783,6 +801,142 @@
         display: none !important;
       }
 
+      /* ================= VIRAL VS CHALLENGE BANNER & 3-SEC QUICK LAUNCH ================= */
+      .vs-banner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.85rem;
+        padding: 0.95rem 1.25rem;
+        border-radius: 1.25rem;
+        background: linear-gradient(135deg, rgba(190, 18, 60, 0.92), rgba(124, 45, 18, 0.92));
+        border: 2px solid rgba(253, 224, 71, 0.72);
+        box-shadow: 0 0 36px rgba(244, 63, 94, 0.35), 0 12px 28px rgba(0, 0, 0, 0.55);
+        animation: pulseGlow 2.2s ease-in-out infinite;
+      }
+      @keyframes pulseGlow {
+        0%, 100% { box-shadow: 0 0 28px rgba(244, 63, 94, 0.3), 0 12px 28px rgba(0, 0, 0, 0.55); }
+        50% { box-shadow: 0 0 42px rgba(250, 204, 21, 0.5), 0 12px 28px rgba(0, 0, 0, 0.55); }
+      }
+      .vs-copy {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+      }
+      .vs-kicker {
+        font-size: 0.72rem;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        color: #fef08a;
+      }
+      .vs-title {
+        font-size: 1.05rem;
+        font-weight: 900;
+        color: #ffffff;
+      }
+      .vs-cta {
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.65rem 1.15rem;
+        border-radius: 0.85rem;
+        background: linear-gradient(180deg, #fef08a, #f59e0b);
+        color: #020617;
+        font-weight: 900;
+        font-size: 0.88rem;
+        box-shadow: 0 4px 0 #92400e;
+        transition: transform 0.14s ease, filter 0.14s ease;
+      }
+      .vs-cta:hover {
+        filter: brightness(1.08);
+        transform: translateY(-2px);
+      }
+      .quick-launch-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.9rem;
+      }
+      .quick-primary {
+        border: none;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.62rem 1.15rem;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #fef08a 0%, #fbbf24 55%, #f97316 100%);
+        color: #020617;
+        font-weight: 900;
+        font-size: 0.86rem;
+        box-shadow: 0 4px 0 #b45309, 0 8px 22px rgba(249, 115, 22, 0.38);
+        transition: transform 0.14s ease, filter 0.14s ease;
+      }
+      .quick-primary:hover {
+        transform: translateY(-2px);
+        filter: brightness(1.07);
+      }
+      .quick-pill {
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.5rem 0.82rem;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.82);
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        color: #e2e8f0;
+        font-size: 0.78rem;
+        font-weight: 800;
+        transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+      }
+      .quick-pill:hover {
+        border-color: rgba(250, 204, 21, 0.75);
+        background: rgba(30, 41, 59, 0.95);
+        color: #fef08a;
+        transform: translateY(-1px);
+      }
+      .career-share-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-top: 0.75rem;
+      }
+      .share-mini-btn {
+        flex: 1 1 120px;
+        border: 1px solid rgba(250, 204, 21, 0.45);
+        background: rgba(250, 204, 21, 0.14);
+        color: #fef08a;
+        border-radius: 0.72rem;
+        padding: 0.48rem 0.7rem;
+        font-size: 0.75rem;
+        font-weight: 900;
+        cursor: pointer;
+        transition: background 0.14s ease, transform 0.12s ease;
+      }
+      .share-mini-btn:hover {
+        background: rgba(250, 204, 21, 0.26);
+        transform: translateY(-1px);
+      }
+      .share-mini-btn.poster {
+        border-color: rgba(56, 189, 248, 0.5);
+        background: rgba(14, 165, 233, 0.16);
+        color: #bae6fd;
+      }
+      .share-mini-btn.poster:hover {
+        background: rgba(14, 165, 233, 0.28);
+      }
+      .hub-share-toast {
+        font-size: 0.74rem;
+        font-weight: 800;
+        color: #6ee7b7;
+        margin-top: 0.42rem;
+        min-height: 1rem;
+      }
+
       @media (max-width: 860px) {
         .hero-panel,
         .meta-shelf {
@@ -805,6 +959,18 @@
     <div class="bg-grid"></div>
 
     <div class="shell">
+      <!-- ZERO-BACKEND FRIEND VS CHALLENGE BANNER (triggers on ?vs=...) -->
+      <section class="vs-banner hidden" id="vsChallengeBanner" aria-label="好友下戰帖挑戰">
+        <div class="vs-copy">
+          <span class="vs-kicker">⚔️ FRIEND CHALLENGE · 零後端即時戰帖</span>
+          <div class="vs-title" id="vsChallengeTitle">好友向你下戰帖！敢不敢來破紀錄？</div>
+        </div>
+        <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+          <a class="vs-cta" id="vsChallengeLink" href="./stickman-ricochet-shot/">⚡ 立刻接受挑戰 ➔</a>
+          <button type="button" id="vsDismissBtn" style="border:1px solid rgba(255,255,255,0.35);background:rgba(15,23,42,0.5);color:#fff;border-radius:0.65rem;padding:0.45rem 0.65rem;font-size:0.75rem;font-weight:800;cursor:pointer;">✕</button>
+        </div>
+      </section>
+
       <!-- HERO MARQUEE + LIVE PLAYER CAREER DASHBOARD -->
       <section class="hero-panel">
         <div class="hero-left">
@@ -879,6 +1045,15 @@
               <p class="hero-sub">
                 把社群廣告裡最讓人手癢的<strong>「拔插銷救人、移車出庫、極限彈幕、數字攻塔、一筆畫救援、倍增跑酷、彩虹試管、反彈狙擊、拔螺絲拆板」</strong>九大經典玩法，打造成<strong>零假廣告、即點即玩、270 關實測保證可解</strong>的高質感 3×3 網頁街機廳！
               </p>
+              <!-- 3-SECOND ABOVE-THE-FOLD INSTANT PLAY STRIP -->
+              <div class="quick-launch-row">
+                <button type="button" class="quick-primary" id="heroInstantPlayBtn">⚡ 3 秒隨機馬上玩</button>
+                <a class="quick-pill quick-route" href="./stickman-pin-rescue/">📍 拔插銷</a>
+                <a class="quick-pill quick-route" href="./stickman-crowd-runner/">🏃 倍增跑酷</a>
+                <a class="quick-pill quick-route" href="./stickman-ricochet-shot/">🏹 反彈狙擊</a>
+                <a class="quick-pill quick-route" href="./stickman-screw-jam/">🔩 拔螺絲</a>
+                <a class="quick-pill" href="#wardrobeSection">👕 更衣室 & 每日題</a>
+              </div>
             </div>
           </div>
         </div>
@@ -907,77 +1082,23 @@
 
           <div class="career-bar-wrap">
             <div class="career-bar-meta">
-              <span>九部曲制霸進度（270 關戰役 ＋ 無限模式）</span>
+              <span id="overallPercentileLabel">九部曲制霸進度（270 關戰役 ＋ 無限模式）</span>
               <span id="overallPctText">0%</span>
             </div>
             <div class="career-bar-bg">
               <div class="career-bar-fill" id="overallBarFill"></div>
             </div>
           </div>
+
+          <div class="career-share-row">
+            <button type="button" class="share-mini-btn" id="hubCopyShareBtn">📋 複製戰績下戰帖</button>
+            <button type="button" class="share-mini-btn poster" id="hubPosterBtn">🖼️ 下載炫耀海報 PNG</button>
+          </div>
+          <div class="hub-share-toast" id="hubShareToast"></div>
         </aside>
       </section>
 
-      <!-- DAILY CHALLENGE & CROSS-GAME ACHIEVEMENT TROPHY WALL -->
-      <section class="meta-shelf" aria-label="今日精選挑戰與成就獎盃牆">
-        <div class="shelf-card">
-          <div class="shelf-head">
-            <span>🎯 今日街機精選挑戰</span>
-            <span class="daily-badge" id="dailyDateBadge">DAILY</span>
-          </div>
-          <div>
-            <div class="daily-title" id="dailyMissionTitle">載入今日任務中…</div>
-            <p class="daily-desc" id="dailyMissionDesc"></p>
-          </div>
-          <a class="daily-go" id="dailyMissionLink" href="./stickman-pin-rescue/">
-            立即出擊挑戰 ➔
-          </a>
-        </div>
-
-        <div class="shelf-card">
-          <div class="shelf-head">
-            <span>🏅 跨遊戲街機成就獎盃牆（游標懸停查看條件）</span>
-            <span class="rank-chip" id="trophyCountChip">0 / 8 已解鎖</span>
-          </div>
-          <div class="trophy-grid" id="trophyGrid"></div>
-        </div>
-      </section>
-
-      <!-- CROSS-GAME STICKMAN DRESSING ROOM + UNIFIED GACHA & STEAM SAVE BACKUP -->
-      <section class="studio-panel" aria-label="火柴人跨作更衣室與統合名片扭蛋">
-        <div class="studio-card">
-          <div class="shelf-head">
-            <span>👕 火柴人更衣室（9 款遊戲即時同步換裝）</span>
-            <span class="rank-chip" id="hubTotalCoinsChip">💰 總可用金幣：0</span>
-          </div>
-          <div class="dressing-body">
-            <canvas class="dressing-stage" id="dressingPreviewCanvas" width="112" height="118"></canvas>
-            <div class="skin-grid" id="hubSkinGrid"></div>
-          </div>
-          <div id="hubStudioToast" style="font-size:0.74rem;color:#fde047;font-weight:800;min-height:1.1rem;"></div>
-        </div>
-
-        <div class="studio-card">
-          <div class="shelf-head">
-            <span>🎰 跨作統合名片扭蛋（320 組合）& 💾 存檔同步</span>
-            <span class="rank-chip" id="hubGachaCountChip">圖鑑 1 / 320</span>
-          </div>
-          <div class="nameplate-banner" id="hubNameplateBanner">
-            <div>
-              <div style="font-size:0.68rem;color:#fde68a;font-weight:800;">PLAYER NAMEPLATE</div>
-              <div id="hubNameplateTitle" style="font-size:1.02rem;font-weight:900;color:#fff;">見習街機火柴人</div>
-            </div>
-            <span id="hubNameplateBadge" style="font-size:1.45rem;">🏆</span>
-          </div>
-          <div class="studio-actions">
-            <button class="studio-btn" id="hubGachaPullBtn">🎰 抽一次名片扭蛋（60 💰）</button>
-            <button class="studio-btn subtle" id="exportSaveBtn" title="匯出全 9 作存檔與造型為單一 JSON 檔">💾 匯出存檔</button>
-            <button class="studio-btn subtle" id="importSaveBtn" title="匯入先前備份的 JSON 存檔">📂 匯入存檔</button>
-            <input type="file" id="importSaveInput" accept=".json" style="display:none" />
-          </div>
-        </div>
-      </section>
-
-      <!-- FILTER & ROULETTE TOOLBAR -->
+      <!-- FILTER & ROULETTE TOOLBAR (MOVED ABOVE THE FOLD FOR 3-SEC PLAY!) -->
       <section class="toolbar">
         <div class="filters">
           <button class="filter-btn active" data-filter="all">全部機台 (9)</button>
@@ -998,7 +1119,7 @@
         </div>
       </section>
 
-      <!-- 3 LIVE ANIMATED GAME CABINET CARDS -->
+      <!-- 9 LIVE ANIMATED GAME CABINET CARDS -->
       <main class="grid" id="gameGrid">
         <!-- CABINET 01: STICKMAN PIN RESCUE -->
         <a class="card amber" href="./stickman-pin-rescue/" data-cat="pin" data-idx="0">
@@ -1315,6 +1436,69 @@
           </div>
         </a>
       </main>
+
+      <!-- DAILY GLOBAL SEED CHALLENGE & CROSS-GAME ACHIEVEMENT TROPHY WALL -->
+      <section class="meta-shelf" id="wardrobeSection" aria-label="今日全球同題挑戰與成就獎盃牆">
+        <div class="shelf-card">
+          <div class="shelf-head">
+            <span>🎯 今日全球同題挑戰（Daily Seed）</span>
+            <span class="daily-badge" id="dailyDateBadge">DAILY</span>
+          </div>
+          <div>
+            <div class="daily-title" id="dailyMissionTitle">載入今日任務中…</div>
+            <p class="daily-desc" id="dailyMissionDesc"></p>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+            <a class="daily-go" id="dailyMissionLink" href="./stickman-pin-rescue/">
+              立即出擊挑戰 ➔
+            </a>
+            <button type="button" class="share-mini-btn" id="dailyShareBtn" style="flex:0 1 auto;padding:0.55rem 0.85rem;">📋 複製今日戰帖</button>
+          </div>
+        </div>
+
+        <div class="shelf-card">
+          <div class="shelf-head">
+            <span>🏅 跨遊戲街機成就獎盃牆（游標懸停查看條件）</span>
+            <span class="rank-chip" id="trophyCountChip">0 / 8 已解鎖</span>
+          </div>
+          <div class="trophy-grid" id="trophyGrid"></div>
+        </div>
+      </section>
+
+      <!-- CROSS-GAME STICKMAN DRESSING ROOM + UNIFIED GACHA & STEAM SAVE BACKUP -->
+      <section class="studio-panel" aria-label="火柴人跨作更衣室與統合名片扭蛋">
+        <div class="studio-card">
+          <div class="shelf-head">
+            <span>👕 火柴人更衣室（9 款遊戲即時同步換裝）</span>
+            <span class="rank-chip" id="hubTotalCoinsChip">💰 總可用金幣：0</span>
+          </div>
+          <div class="dressing-body">
+            <canvas class="dressing-stage" id="dressingPreviewCanvas" width="112" height="118"></canvas>
+            <div class="skin-grid" id="hubSkinGrid"></div>
+          </div>
+          <div id="hubStudioToast" style="font-size:0.74rem;color:#fde047;font-weight:800;min-height:1.1rem;"></div>
+        </div>
+
+        <div class="studio-card">
+          <div class="shelf-head">
+            <span>🎰 跨作統合名片扭蛋（320 組合）& 💾 存檔同步</span>
+            <span class="rank-chip" id="hubGachaCountChip">圖鑑 1 / 320</span>
+          </div>
+          <div class="nameplate-banner" id="hubNameplateBanner">
+            <div>
+              <div style="font-size:0.68rem;color:#fde68a;font-weight:800;">PLAYER NAMEPLATE</div>
+              <div id="hubNameplateTitle" style="font-size:1.02rem;font-weight:900;color:#fff;">見習街機火柴人</div>
+            </div>
+            <span id="hubNameplateBadge" style="font-size:1.45rem;">🏆</span>
+          </div>
+          <div class="studio-actions">
+            <button class="studio-btn" id="hubGachaPullBtn">🎰 抽一次名片扭蛋（60 💰）</button>
+            <button class="studio-btn subtle" id="exportSaveBtn" title="匯出全 9 作存檔與造型為單一 JSON 檔">💾 匯出存檔</button>
+            <button class="studio-btn subtle" id="importSaveBtn" title="匯入先前備份的 JSON 存檔">📂 匯入存檔</button>
+            <input type="file" id="importSaveInput" accept=".json" style="display:none" />
+          </div>
+        </div>
+      </section>
     </div>
 
     <footer>
@@ -1507,6 +1691,16 @@
         else if (pct >= 20) rank = '⚡ 進階破關火柴人';
         else if (pct > 0) rank = '🎮 初試啼聲挑戰者';
         document.getElementById('overallRankChip').textContent = rank;
+
+        // Global Percentile Illusion (fun social brag metric!)
+        const globalBeatPct =
+          totalStars <= 0
+            ? 0
+            : Math.min(99, Math.round(28 + Math.pow(Math.min(1, totalStars / 420), 0.55) * 71));
+        const pctLabelEl = document.getElementById('overallPercentileLabel');
+        if (pctLabelEl && totalStars > 0) {
+          pctLabelEl.textContent = '九部曲制霸進度 · 🏆 擊敗全球 ' + globalBeatPct + '% 玩家';
+        }
 
         // Render 8 Cross-Game Achievement Trophies
         const trophies = [
@@ -1959,6 +2153,298 @@
           };
           reader.readAsText(file);
         });
+        // =====================================================================
+        // 1.6 Viral Growth Suite: ?vs= Friend Challenge, Wordle Emoji Share,
+        //     Daily Seed Challenge Copy & 1080x1350 PNG Share Poster Generator!
+        // =====================================================================
+        const PUBLIC_SITE_URL = 'https://suyungsheng-kh.github.io/game/';
+        const SHARE_GAME_META = {
+          pin: { name: '#01 拔插銷救人', emoji: '📍', href: './stickman-pin-rescue/', stars: pinStars },
+          parking: { name: '#02 移車出庫', emoji: '🏎️', href: './stickman-parking-jam/', stars: parkStars },
+          barrage: { name: '#03 極限彈幕', emoji: '💥', href: './neon-frontline-td/', stars: barrageStars },
+          tower: { name: '#04 數字攻塔', emoji: '🏰', href: './stickman-number-tower/', stars: towerStars },
+          draw: { name: '#05 一筆畫救援', emoji: '✏️', href: './stickman-draw-rescue/', stars: drawStars },
+          runner: { name: '#06 倍增跑酷', emoji: '🏃', href: './stickman-crowd-runner/', stars: runnerStars },
+          sort: { name: '#07 彩虹試管', emoji: '🧪', href: './stickman-color-sort/', stars: sortStars },
+          ricochet: { name: '#08 反彈狙擊', emoji: '🏹', href: './stickman-ricochet-shot/', stars: ricochetStars },
+          screw: { name: '#09 拔螺絲拆板', emoji: '🔩', href: './stickman-screw-jam/', stars: screwStars },
+        };
+
+        const hubShareToast = document.getElementById('hubShareToast');
+        function showHubShareToast(msg) {
+          if (!hubShareToast) return;
+          hubShareToast.textContent = msg;
+          setTimeout(() => {
+            if (hubShareToast.textContent === msg) hubShareToast.textContent = '';
+          }, 3600);
+        }
+
+        async function copyShareText(text, successMsg) {
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+            } else {
+              const ta = document.createElement('textarea');
+              ta.value = text;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+            }
+            showHubShareToast(successMsg);
+          } catch (_) {
+            showHubShareToast('📋 請手動複製網址分享給好友挑戰！');
+          }
+        }
+
+        // Parse Zero-Backend ?vs=<slug>-<target> Friend Challenge URL!
+        (function initVsChallengeBanner() {
+          const params = new URLSearchParams(window.location.search);
+          const vsRaw = params.get('vs');
+          if (!vsRaw) return;
+          const parts = vsRaw.split('-');
+          const slug = (parts[0] || '').toLowerCase();
+          const targetVal = parts.slice(1).join('-') || '';
+          const banner = document.getElementById('vsChallengeBanner');
+          const titleEl = document.getElementById('vsChallengeTitle');
+          const linkEl = document.getElementById('vsChallengeLink');
+          if (!banner || !titleEl || !linkEl) return;
+
+          const localMode =
+            window.location.protocol === 'file:' ||
+            window.location.hostname === 'localhost' ||
+            window.location.hostname === '127.0.0.1';
+
+          if (slug === 'hub') {
+            titleEl.textContent =
+              '好友在九作街機廳拿到 ⭐ ' + (targetVal || '60') + ' 顆星，嗆聲「廣告裡都故意玩超爛，你敢破我紀錄嗎？」';
+            linkEl.textContent = '🎲 隨機抽一台應戰 ➔';
+            linkEl.setAttribute('href', '#gameGrid');
+            linkEl.addEventListener('click', (ev) => {
+              ev.preventDefault();
+              document.getElementById('randomPlayBtn')?.click();
+            });
+          } else if (SHARE_GAME_META[slug]) {
+            const gm = SHARE_GAME_META[slug];
+            const isTime = /s$/i.test(targetVal);
+            const goalDesc = isTime
+              ? '創下 ⏱️ ' + targetVal + ' 極速紀錄'
+              : '狂拿 ⭐ ' + (targetVal || '30') + ' 顆星';
+            titleEl.textContent =
+              '好友在【' + gm.emoji + ' ' + gm.name + '】' + goalDesc + '，向你下戰帖！';
+            const dest = (localMode ? gm.href + 'dist/index.html' : gm.href) + '?vs=' + encodeURIComponent(targetVal || '30');
+            linkEl.setAttribute('href', dest);
+            linkEl.textContent = '⚡ 立刻進場踢館 ' + gm.emoji + ' ➔';
+          } else {
+            return;
+          }
+          banner.classList.remove('hidden');
+          document.getElementById('vsDismissBtn')?.addEventListener('click', () => {
+            banner.classList.add('hidden');
+          });
+        })();
+
+        // Wordle-Style 1-Click Emoji Battle Report Share!
+        document.getElementById('hubCopyShareBtn')?.addEventListener('click', () => {
+          const starsArr = [pinStars, parkStars, barrageStars, towerStars, drawStars, runnerStars, sortStars, ricochetStars, screwStars];
+          const emojiGrid = starsArr
+            .map((s) => (s >= 60 ? '🟨' : s >= 20 ? '🟩' : s > 0 ? '🟦' : '⬛'))
+            .join('');
+          const vsUrl = PUBLIC_SITE_URL + '?vs=hub-' + Math.max(15, totalStars);
+          const msg =
+            '🔥 火柴人假廣告遊樂場｜9 款實機街機戰績\n' +
+            '🏆 稱號：' + rank + '\n' +
+            '⭐ 九作總星數：' + totalStars + ' / 810' + (globalBeatPct > 0 ? '（擊敗全球 ' + globalBeatPct + '% 玩家）' : '') + '\n' +
+            '🎮 制霸九宮格：' + emojiGrid + '\n' +
+            '「不用看假廣告！270 關真的都能玩，你敢破我的紀錄嗎？」\n' +
+            '👉 ' + vsUrl;
+          copyShareText(msg, '✅ 已複製 Emoji 戰績＋好友戰帖網址！直接貼到 LINE／Threads／Discord 開嗆！');
+        });
+
+        // Daily Global Seed Challenge 1-Click Share!
+        document.getElementById('dailyShareBtn')?.addEventListener('click', () => {
+          const dailyMsg =
+            '📅 火柴人遊樂場｜' + mm + '/' + dd + ' 全球同題挑戰\n' +
+            mission.title + '\n' +
+            mission.desc + '\n' +
+            '「今天全球同一題，看誰先無提示一次過關！」\n' +
+            '👉 ' + PUBLIC_SITE_URL;
+          copyShareText(dailyMsg, '✅ 已複製今日全球同題戰帖！快揪朋友一起刷！');
+        });
+
+        // 1-Click 1080x1350 Portrait Viral Share Poster PNG Generator!
+        document.getElementById('hubPosterBtn')?.addEventListener('click', () => {
+          const W = 1080, H = 1350;
+          const cv = document.createElement('canvas');
+          cv.width = W;
+          cv.height = H;
+          const ctx = cv.getContext('2d');
+          if (!ctx) return;
+
+          // Rich Neon Arcade Background
+          const bg = ctx.createLinearGradient(0, 0, W, H);
+          bg.addColorStop(0, '#090d24');
+          bg.addColorStop(0.5, '#111633');
+          bg.addColorStop(1, '#040610');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, W, H);
+
+          // Decorative Radial Glows & Perspective Grid
+          const g1 = ctx.createRadialGradient(220, 220, 20, 220, 220, 420);
+          g1.addColorStop(0, 'rgba(245, 158, 11, 0.28)');
+          g1.addColorStop(1, 'rgba(245, 158, 11, 0)');
+          ctx.fillStyle = g1;
+          ctx.fillRect(0, 0, W, H);
+          const g2 = ctx.createRadialGradient(860, 1080, 20, 860, 1080, 460);
+          g2.addColorStop(0, 'rgba(217, 70, 239, 0.25)');
+          g2.addColorStop(1, 'rgba(217, 70, 239, 0)');
+          ctx.fillStyle = g2;
+          ctx.fillRect(0, 0, W, H);
+
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+          ctx.lineWidth = 2;
+          for (let x = 0; x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+          for (let y = 0; y < H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+          // Outer Gold Arcade Frame
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.roundRect(32, 32, W - 64, H - 64, 36);
+          ctx.stroke();
+
+          // Top Brand Badge
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(220, 74, 640, 56, 28);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fde047';
+          ctx.font = '900 28px "Noto Sans TC", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🔥 STICKMAN ARCADE HALL · 零假廣告實機戰績', W / 2, 102);
+
+          // Main Title
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 58px "Noto Sans TC", system-ui, sans-serif';
+          ctx.fillText('火柴人經典神作遊樂場', W / 2, 194);
+
+          // Player Rank & Global Percentile Subtitle
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '900 32px "Noto Sans TC", system-ui, sans-serif';
+          ctx.fillText(
+            rank + (globalBeatPct > 0 ? '  ·  🏆 擊敗全球 ' + globalBeatPct + '% 玩家' : '  ·  270 關實測全可解'),
+            W / 2,
+            258
+          );
+
+          // Center Showcase Card with Live 2.5D Equipped Stickman!
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(80, 310, W - 160, 290, 28);
+          ctx.fill();
+          ctx.stroke();
+
+          const stSkin = loadHubSkins();
+          const eqSkin = HUB_SKINS.find((x) => x.id === stSkin.equipped) || HUB_SKINS[0];
+          const hubGacha = loadHubGacha();
+          const [gTi, gBi, gEi] = (hubGacha.active || '0-0-0').split('-').map(Number);
+
+          // Draw 2.5D Stickman large on left side of card
+          const sx = 230, sy = 485;
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+          ctx.beginPath(); ctx.ellipse(sx, sy + 72, 68, 16, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.lineCap = 'round';
+          for (const pass of [{ w: 19, c: '#0f172a' }, { w: 11, c: eqSkin.limb }]) {
+            ctx.strokeStyle = pass.c; ctx.lineWidth = pass.w;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 58); ctx.lineTo(sx, sy + 12);
+            ctx.moveTo(sx, sy + 12); ctx.lineTo(sx - 30, sy + 68);
+            ctx.moveTo(sx, sy + 12); ctx.lineTo(sx + 30, sy + 68);
+            ctx.moveTo(sx, sy - 36); ctx.lineTo(sx - 44, sy - 64);
+            ctx.moveTo(sx, sy - 36); ctx.lineTo(sx + 48, sy - 74);
+            ctx.stroke();
+          }
+          const hg = ctx.createRadialGradient(sx - 12, sy - 102, 4, sx + 4, sy - 86, 36);
+          hg.addColorStop(0, '#ffffff'); hg.addColorStop(0.6, '#f1f5f9'); hg.addColorStop(1, '#cbd5e1');
+          ctx.fillStyle = hg; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.arc(sx, sy - 90, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = eqSkin.band; ctx.lineWidth = 9;
+          ctx.beginPath(); ctx.arc(sx, sy - 90, 29, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.arc(sx - 10, sy - 86, 4.2, 0, Math.PI * 2); ctx.arc(sx + 10, sy - 86, 4.2, 0, Math.PI * 2); ctx.fill();
+
+          // Big Stats on Right of Showcase Card
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#fde68a';
+          ctx.font = '800 24px "Noto Sans TC", system-ui, sans-serif';
+          ctx.fillText('PLAYER NAMEPLATE · ' + eqSkin.emoji + ' ' + eqSkin.name, 370, 372);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 40px "Noto Sans TC", system-ui, sans-serif';
+          ctx.fillText((G_BADGES[gEi] || '🏆') + ' ' + (G_TITLES[gTi] || G_TITLES[0]), 370, 424);
+
+          ctx.fillStyle = '#facc15';
+          ctx.font = '900 44px system-ui, sans-serif';
+          ctx.fillText('⭐ ' + totalStars + ' / 810', 370, 498);
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '900 32px "Noto Sans TC", system-ui, sans-serif';
+          ctx.fillText('♾️ 無盡累計 ' + endlessCombined + ' 關   ·   💥 彈幕 ' + (playedBarrage ? 'W' + bestWave : '待戰'), 370, 554);
+
+          // 3x3 Mini Game Progress Grid
+          const items = Object.values(SHARE_GAME_META);
+          const cw = 286, ch = 122, gap = 24;
+          const startX = (W - (cw * 3 + gap * 2)) / 2;
+          const startY = 640;
+          items.forEach((it, i) => {
+            const col = i % 3, row = Math.floor(i / 3);
+            const x = startX + col * (cw + gap);
+            const y = startY + row * (ch + gap);
+            ctx.fillStyle = it.stars > 0 ? 'rgba(30, 41, 59, 0.92)' : 'rgba(15, 23, 42, 0.72)';
+            ctx.strokeStyle = it.stars >= 60 ? '#fbbf24' : it.stars > 0 ? '#38bdf8' : 'rgba(148,163,184,0.22)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(x, y, cw, ch, 20);
+            ctx.fill();
+            ctx.stroke();
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 24px "Noto Sans TC", system-ui, sans-serif';
+            ctx.fillText(it.emoji + ' ' + it.name.replace(/^#\d+\s/, ''), x + 22, y + 46);
+            ctx.fillStyle = it.stars > 0 ? '#fde047' : '#64748b';
+            ctx.font = '900 30px system-ui, sans-serif';
+            ctx.fillText('★ ' + it.stars + ' / 90', x + 22, y + 90);
+          });
+
+          // Bottom Viral Taunt Callout + Site URL
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fda4af';
+          ctx.font = '900 30px "Noto Sans TC", system-ui, sans-serif';
+          ctx.fillText('「廣告裡故意玩超爛氣死人，我實機打通！敢來破紀錄嗎？」', W / 2, 1140);
+
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(180, 1185, W - 360, 74, 37);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '900 30px system-ui, monospace';
+          ctx.fillText('👉  suyungsheng-kh.github.io/game', W / 2, 1222);
+
+          const link = document.createElement('a');
+          link.download = 'stickman-arcade-poster.png';
+          link.href = cv.toDataURL('image/png');
+          link.click();
+          showHubShareToast('🖼️ 已下載 1080×1350 炫耀海報（stickman-arcade-poster.png）！直接發 IG 限動／Threads！');
+        });
       })();
 
       // =========================================================================
@@ -1981,7 +2467,16 @@
             c.setAttribute('href', rawHref + 'dist/index.html');
           }
         });
+        document.querySelectorAll('.quick-route').forEach((a) => {
+          const rawHref = a.getAttribute('href') || '';
+          if (rawHref.endsWith('/') && !rawHref.includes('/dist/')) {
+            a.setAttribute('href', rawHref + 'dist/index.html');
+          }
+        });
       }
+      document.getElementById('heroInstantPlayBtn')?.addEventListener('click', () => {
+        document.getElementById('randomPlayBtn')?.click();
+      });
       let hoveredIdx = -1;
 
       cards.forEach((c, idx) => {

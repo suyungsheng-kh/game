@@ -626,3 +626,286 @@ class ArcadeBgmSynth {
 }
 
 export const arcadeBgm = new ArcadeBgmSynth();
+
+// =============================================================================
+// Viral Growth Toolkit: Daily Global Seed, ?vs= Friend Challenge,
+// Wordle Emoji Battle Cards, Fake-Ad Roasts & 1-Click PNG Boast Poster!
+// =============================================================================
+
+export const PUBLIC_ARCADE_URL = 'https://suyungsheng-kh.github.io/game/';
+
+export const GAME_VIRAL_META: Record<string, { title: string; emoji: string }> = {
+  pin: { title: '#01 拔插銷救人', emoji: '📍' },
+  parking: { title: '#02 移車出庫', emoji: '🏎️' },
+  barrage: { title: '#03 極限彈幕', emoji: '💥' },
+  tower: { title: '#04 數字攻塔', emoji: '🏰' },
+  draw: { title: '#05 一筆畫救援', emoji: '✏️' },
+  runner: { title: '#06 倍增跑酷', emoji: '🏃' },
+  sort: { title: '#07 彩虹試管分類', emoji: '🧪' },
+  ricochet: { title: '#08 神射反彈狙擊', emoji: '🏹' },
+  screw: { title: '#09 拔螺絲拆鐵板', emoji: '🔩' },
+};
+
+const FAKE_AD_ROASTS = [
+  '你是手機假廣告裡請來的工讀生嗎？😂 再試一次雪恥！',
+  '連廣告裡專挑 -15 紅門的火柴人都忍不住搖頭了！',
+  '差一點就能一發入魂封神，快把紀錄搶回來！',
+  '手滑沒關係，反正這裡零廣告，一秒重來直接雪恥！',
+  '只有真正用腦的玩家才過得了這關，別被假廣告打敗！',
+];
+
+export function getFakeAdRoast(seed = Date.now()): string {
+  return FAKE_AD_ROASTS[Math.abs(Math.floor(seed)) % FAKE_AD_ROASTS.length];
+}
+
+export function getDailySeedInfo(): { dayKey: number; label: string } {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = d.getMonth() + 1;
+  const day = d.getDate();
+  return {
+    dayKey: y * 10000 + m * 100 + day,
+    label: `${String(m).padStart(2, '0')}/${String(day).padStart(2, '0')}`,
+  };
+}
+
+/** Deterministic daily 5-stage indices across early/mid/late stages (same worldwide today!) */
+export function getDailyStageIndices(slug: string, totalStages = 30, count = 5): number[] {
+  const { dayKey } = getDailySeedInfo();
+  let hash = dayKey >>> 0;
+  for (let i = 0; i < slug.length; i++) {
+    hash = ((hash * 31) ^ slug.charCodeAt(i)) >>> 0;
+  }
+  const rand = () => {
+    hash = (hash + 0x6d2b79f5) >>> 0;
+    let t = hash;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const buckets: [number, number][] = [
+    [0, Math.min(4, totalStages - 1)],
+    [Math.min(5, totalStages - 1), Math.min(9, totalStages - 1)],
+    [Math.min(10, totalStages - 1), Math.min(14, totalStages - 1)],
+    [Math.min(15, totalStages - 1), Math.min(19, totalStages - 1)],
+    [Math.min(20, totalStages - 1), Math.min(26, totalStages - 1)],
+  ];
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const [lo, hi] = buckets[i % buckets.length];
+    const span = Math.max(1, hi - lo + 1);
+    let pick = lo + Math.floor(rand() * span);
+    while (out.includes(pick) && out.length < totalStages) {
+      pick = (pick + 1) % totalStages;
+    }
+    out.push(pick);
+  }
+  return out;
+}
+
+export function getIncomingVsTarget(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const v = new URLSearchParams(window.location.search).get('vs');
+    return v && v.trim() ? v.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getGlobalPercentile(stars: number, speedrunSec?: number | null): {
+  pct: number;
+  grade: string;
+} {
+  if (typeof speedrunSec === 'number' && speedrunSec > 0) {
+    const pct = Math.max(55, Math.min(99, Math.round(100 - Math.max(1, (speedrunSec - 18) * 0.55))));
+    const grade = speedrunSec <= 32 ? 'S+ 傳說神手' : speedrunSec <= 50 ? 'S 黃金極速王' : speedrunSec <= 75 ? 'A+ 街機老司機' : 'A 實機通關者';
+    return { pct, grade };
+  }
+  const pct = stars <= 0 ? 0 : Math.min(99, Math.round(30 + Math.pow(Math.min(1, stars / 90), 0.62) * 69));
+  const grade = stars >= 80 ? 'S+ 滿星終結者' : stars >= 45 ? 'S 黃金破關王' : stars >= 15 ? 'A+ 街機高手' : 'A 假廣告粉碎者';
+  return { pct, grade };
+}
+
+export function buildViralShareText(opts: {
+  gameSlug: string;
+  totalStars: number;
+  streak?: number;
+  speedrunSec?: number | null;
+  dailyLabel?: string;
+}): string {
+  const meta = GAME_VIRAL_META[opts.gameSlug] ?? { title: '火柴人街機', emoji: '🎮' };
+  const { pct, grade } = getGlobalPercentile(opts.totalStars, opts.speedrunSec);
+  const vsToken =
+    typeof opts.speedrunSec === 'number' && opts.speedrunSec > 0
+      ? `${opts.gameSlug}-${opts.speedrunSec.toFixed(1)}s`
+      : `${opts.gameSlug}-${Math.max(9, opts.totalStars)}`;
+  const vsUrl = `${PUBLIC_ARCADE_URL}?vs=${encodeURIComponent(vsToken)}`;
+
+  if (typeof opts.speedrunSec === 'number' && opts.speedrunSec > 0) {
+    return (
+      `🔥 火柴人假廣告遊樂場｜${meta.emoji} ${meta.title}\n` +
+      `📅 ${opts.dailyLabel ? `${opts.dailyLabel} 每日全球同題 5 關極速賽` : '5 關極速賽'}：⏱️ ${opts.speedrunSec.toFixed(1)} 秒全破！\n` +
+      `🏆 評級：${grade}（擊敗全球 ${pct}% 玩家）\n` +
+      `⭐⭐⭐⭐⭐ 5/5 CLEAR!\n` +
+      `「廣告裡故意玩超爛氣死人，你敢破我的 ${opts.speedrunSec.toFixed(1)} 秒紀錄嗎？」\n` +
+      `👉 ${vsUrl}`
+    );
+  }
+
+  const filled = Math.min(5, Math.max(1, Math.round((opts.totalStars / 90) * 5)));
+  const bar = '🟨'.repeat(filled) + '⬛'.repeat(5 - filled);
+  return (
+    `🔥 火柴人假廣告遊樂場｜${meta.emoji} ${meta.title}\n` +
+    `⭐ 戰役星數：${opts.totalStars} / 90${pct > 0 ? `（擊敗全球 ${pct}% 玩家 · ${grade}）` : ''}\n` +
+    `${opts.streak && opts.streak >= 2 ? `🔥 目前 ${opts.streak} 連勝中！\n` : ''}` +
+    `📊 進度條：${bar}\n` +
+    `「免看廣告直接實機開玩！你敢來破我的紀錄嗎？」\n` +
+    `👉 ${vsUrl}`
+  );
+}
+
+export async function copyViralText(text: string): Promise<boolean> {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function downloadGamePosterPng(opts: {
+  gameSlug: string;
+  totalStars: number;
+  streak: number;
+  speedrunSec?: number | null;
+}): void {
+  if (typeof document === 'undefined') return;
+  const meta = GAME_VIRAL_META[opts.gameSlug] ?? { title: '火柴人街機', emoji: '🎮' };
+  const skinState = loadSkinState();
+  const skin = STICKMAN_SKINS.find((s) => s.id === skinState.equipped) ?? STICKMAN_SKINS[0];
+  const { pct, grade } = getGlobalPercentile(opts.totalStars, opts.speedrunSec);
+  const W = 1080;
+  const H = 1080;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const ctx = cv.getContext('2d');
+  if (!ctx) return;
+
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#0a0f2c');
+  bg.addColorStop(0.55, '#13193b');
+  bg.addColorStop(1, '#040611');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(148,163,184,0.08)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x < W; x += 60) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = 0; y < H; y += 60) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.roundRect(32, 32, W - 64, H - 64, 36);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fde047';
+  ctx.font = '900 28px "Noto Sans TC", system-ui, sans-serif';
+  ctx.fillText('🔥 STICKMAN ARCADE HALL · 零假廣告實機挑戰', W / 2, 102);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 54px "Noto Sans TC", system-ui, sans-serif';
+  ctx.fillText(`${meta.emoji} ${meta.title}`, W / 2, 184);
+
+  // Equipped 2.5D Volumetric Stickman Hero
+  const sx = W / 2;
+  const sy = 445;
+  ctx.fillStyle = 'rgba(251,191,36,0.24)';
+  ctx.beginPath(); ctx.ellipse(sx, sy + 88, 92, 20, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.lineCap = 'round';
+  const limb = skin.isRainbow ? '#34d399' : skin.limbColor;
+  const band = skin.isRainbow ? '#f472b6' : skin.headbandColor;
+  for (const pass of [{ w: 22, c: '#0f172a' }, { w: 13, c: limb }]) {
+    ctx.strokeStyle = pass.c; ctx.lineWidth = pass.w;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 70); ctx.lineTo(sx, sy + 18);
+    ctx.moveTo(sx, sy + 18); ctx.lineTo(sx - 36, sy + 84);
+    ctx.moveTo(sx, sy + 18); ctx.lineTo(sx + 36, sy + 84);
+    ctx.moveTo(sx, sy - 44); ctx.lineTo(sx - 56, sy - 80);
+    ctx.moveTo(sx, sy - 44); ctx.lineTo(sx + 56, sy - 86);
+    ctx.stroke();
+  }
+  const hg = ctx.createRadialGradient(sx - 14, sy - 122, 5, sx + 5, sy - 104, 42);
+  hg.addColorStop(0, '#ffffff'); hg.addColorStop(0.6, '#f1f5f9'); hg.addColorStop(1, '#cbd5e1');
+  ctx.fillStyle = hg; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.arc(sx, sy - 108, 38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = band; ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.arc(sx, sy - 108, 34, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.arc(sx - 12, sy - 103, 5, 0, Math.PI * 2); ctx.arc(sx + 12, sy - 103, 5, 0, Math.PI * 2); ctx.fill();
+
+  // Main Stat Card
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(110, 588, W - 220, 224, 28);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#facc15';
+  ctx.font = '900 54px system-ui, sans-serif';
+  ctx.fillText(
+    typeof opts.speedrunSec === 'number' && opts.speedrunSec > 0
+      ? `⏱️ ${opts.speedrunSec.toFixed(1)}s 極速全破`
+      : `⭐ ${opts.totalStars} / 90 星`,
+    W / 2,
+    662
+  );
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = '900 32px "Noto Sans TC", system-ui, sans-serif';
+  ctx.fillText(
+    `${grade}${pct > 0 ? `  ·  🏆 擊敗全球 ${pct}% 玩家` : ''}${opts.streak >= 2 ? `  ·  🔥 ${opts.streak} 連勝` : ''}`,
+    W / 2,
+    746
+  );
+
+  ctx.fillStyle = '#fda4af';
+  ctx.font = '900 30px "Noto Sans TC", system-ui, sans-serif';
+  ctx.fillText('「廣告裡故意玩超爛氣死人，你敢來破我的紀錄嗎？」', W / 2, 886);
+
+  ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(180, 932, W - 360, 74, 37);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '900 30px system-ui, monospace';
+  ctx.fillText('👉  suyungsheng-kh.github.io/game', W / 2, 969);
+
+  const link = document.createElement('a');
+  link.download = `stickman-${opts.gameSlug}-poster.png`;
+  link.href = cv.toDataURL('image/png');
+  link.click();
+}

@@ -34,6 +34,9 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/index.html
+          if [ -f "manifest.webmanifest" ]; then
+            cp manifest.webmanifest _site/manifest.webmanifest
+          fi
           if [ -d "art" ]; then
             cp -r art _site/art
           fi

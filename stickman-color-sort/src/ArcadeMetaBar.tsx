@@ -3,9 +3,13 @@ import confetti from 'canvas-confetti';
 import {
   addSharedWalletCoins,
   arcadeBgm,
+  buildViralShareText,
   claimMilestoneChest,
+  copyViralText,
+  downloadGamePosterPng,
   equipSkin,
   getCombinedCoins,
+  getIncomingVsTarget,
   getSharedWalletCoins,
   getStreakMultiplier,
   haptic,
@@ -41,6 +45,7 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
   const [showWardrobe, setShowWardrobe] = useState(false);
   const [claimedChests, setClaimedChests] = useState<number[]>(() => loadClaimedChests(gameSlug));
   const [toast, setToast] = useState<string | null>(null);
+  const [vsTarget, setVsTarget] = useState<string | null>(() => getIncomingVsTarget());
 
   const combinedCoins = getCombinedCoins(coins);
 
@@ -78,7 +83,7 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
     if (skinState.unlocked.includes(skinId)) {
       const next = equipSkin(skinId);
       setSkinState({ ...next });
-      flashToast(`✨ 已換裝【${STICKMAN_SKINS.find((s) => s.id === skinId)?.name}】（全 6 款遊戲同步生效）`);
+      flashToast(`✨ 已換裝【${STICKMAN_SKINS.find((s) => s.id === skinId)?.name}】（全 9 款遊戲同步生效）`);
       return;
     }
     if (combinedCoins < price) {
@@ -97,11 +102,73 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
     flashToast(`🎉 解鎖並裝備全系列造型【${STICKMAN_SKINS.find((s) => s.id === skinId)?.name}】！`);
   };
 
+  const handleCopyBattleCard = async () => {
+    haptic('good');
+    const txt = buildViralShareText({
+      gameSlug,
+      totalStars,
+      streak: streakInfo.streak,
+    });
+    const ok = await copyViralText(txt);
+    flashToast(
+      ok
+        ? '📋 已複製 Wordle 式 Emoji 戰績＋好友下戰帖網址！直接貼到 LINE／Threads 開嗆！'
+        : '📋 複製失敗，請直接分享瀏覽器網址！'
+    );
+  };
+
+  const handleDownloadPoster = () => {
+    haptic('good');
+    downloadGamePosterPng({
+      gameSlug,
+      totalStars,
+      streak: streakInfo.streak,
+    });
+    flashToast('🖼️ 已下載 1080×1080 本作成績炫耀海報 PNG！直接發限動／Threads！');
+  };
+
+  const vsNum = vsTarget ? parseFloat(vsTarget.replace(/[^0-9.]/g, '')) : NaN;
+  const vsIsTime = Boolean(vsTarget && /s$/i.test(vsTarget));
+  const vsBeaten = Boolean(vsTarget && !vsIsTime && !Number.isNaN(vsNum) && totalStars > vsNum);
+
   const progressPct = Math.min(100, Math.round((totalStars / 90) * 100));
 
   return (
     <div className="w-full space-y-2.5">
-      {/* Compact Arcade Retention Control Strip: BGM + Win Streak Flame + Skin Wardrobe */}
+      {/* Incoming Zero-Backend ?vs= Friend Challenge Banner */}
+      {vsTarget && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 px-3.5 py-2 text-xs font-black shadow-lg ${
+            vsBeaten
+              ? 'border-emerald-400 bg-emerald-950/75 text-emerald-100'
+              : 'border-amber-300/80 bg-gradient-to-r from-rose-900/90 to-amber-900/85 text-amber-100'
+          }`}
+        >
+          <span>
+            {vsBeaten
+              ? `🎉 踢館成功！你的 ★ ${totalStars} 已打爆好友的 ${vsTarget} 紀錄！快按右側回傳打臉戰帖！`
+              : vsIsTime
+                ? `⚔️ 好友下戰帖：在 ⏱️ ${vsTarget} 內打通本作 5 關極速賽！敢不敢刷新他的紀錄？`
+                : `⚔️ 好友下戰帖：他在本作拿到 ⭐ ${vsTarget} 顆星！打贏後一鍵回傳戰帖！`}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={handleCopyBattleCard}
+              className="rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-black text-slate-950 hover:brightness-110 cursor-pointer"
+            >
+              📋 回傳戰帖
+            </button>
+            <button
+              onClick={() => setVsTarget(null)}
+              className="rounded-lg border border-white/25 px-2 py-1 text-[11px] text-white/80 hover:text-white cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Compact Arcade Retention Control Strip: BGM + Win Streak Flame + Skin Wardrobe + Viral Share */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-700/70 bg-slate-900/85 px-3 py-2 text-xs shadow-lg">
         <div className="flex flex-wrap items-center gap-2">
           {/* Win Streak Flame Pill */}
@@ -139,8 +206,24 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
           </button>
         </div>
 
-        {/* Independent BGM Toggle + Volume Slider */}
-        <div className="flex items-center gap-2">
+        {/* Viral Share + Independent BGM Toggle + Volume Slider */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            onClick={handleCopyBattleCard}
+            className="inline-flex items-center gap-1 rounded-full border border-amber-400/55 bg-amber-500/15 px-2.5 py-1 font-black text-amber-200 hover:bg-amber-500/25 transition cursor-pointer"
+            title="一鍵複製 Emoji 戰績與好友下戰帖連結"
+          >
+            <span>📋</span>
+            <span>分享戰帖</span>
+          </button>
+          <button
+            onClick={handleDownloadPoster}
+            className="inline-flex items-center gap-1 rounded-full border border-sky-400/50 bg-sky-500/15 px-2.5 py-1 font-black text-sky-200 hover:bg-sky-500/25 transition cursor-pointer"
+            title="下載 1080×1080 本作成績炫耀海報 PNG"
+          >
+            <span>🖼️</span>
+            <span className="hidden sm:inline">炫耀海報</span>
+          </button>
           <button
             onClick={handleToggleBgm}
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-extrabold transition cursor-pointer ${
@@ -228,7 +311,7 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
           <div className="flex max-h-[88dvh] w-full max-w-xl flex-col rounded-2xl border border-fuchsia-400/45 bg-slate-900 p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2.5">
               <div>
-                <h3 className="text-base font-black text-white">🎭 全系列火柴人造型衣櫃（6 款遊戲同步換裝）</h3>
+                <h3 className="text-base font-black text-white">🎭 全系列火柴人造型衣櫃（9 款遊戲同步換裝）</h3>
                 <p className="text-xs text-slate-400">
                   可用金幣：<span className="font-black text-amber-300">{combinedCoins} 💰</span>（本作 {coins} ＋ 跨作金庫 {sharedCoins}）· 或開星數寶箱免費領！
                 </p>
