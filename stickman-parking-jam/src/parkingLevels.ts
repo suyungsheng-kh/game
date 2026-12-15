@@ -248,7 +248,7 @@ export function findNextWinningMove(
 }
 
 export const PARKING_CHAPTERS = [
-  { id: 1 as const, title: '第 1 章：社區停車場', range: [1, 8] as const, badge: '基礎疏導・借位' },
+  { id: 1 as const, title: '第 1 章：社區停車場', range: [1, 8] as const, badge: '基礎疏導 × 路人／三角錐／地鎖搶先看' },
   { id: 2 as const, title: '第 2 章：施工與低頭族', range: [9, 16] as const, badge: '三角錐・雙行人' },
   { id: 3 as const, title: '第 3 章：地獄車神考驗', range: [17, 30] as const, badge: '12車封鎖・三行人' },
 ];
@@ -4292,3 +4292,18 @@ for (const lvl of PARKING_LEVELS) {
     Object.assign(lvl, rule);
   }
 }
+
+// Golden First 5 Fast-Paced Reorder: front-load Pedestrians, VIP Priority, Construction Cones & Key-Lock into S02-S05!
+const PARKING_GOLDEN_ORDER = [
+  1, 5, 6, 4, 7, 2, 3, 8,
+  9, 10, 11, 12, 13, 14, 15, 16,
+  17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+];
+const _parkingByOrigId = new Map(PARKING_LEVELS.map((l) => [l.id, l]));
+const _reorderedParking = PARKING_GOLDEN_ORDER.map((origId, idx) => {
+  const lvl = _parkingByOrigId.get(origId)!;
+  lvl.id = idx + 1;
+  lvl.chapter = idx < 8 ? 1 : idx < 16 ? 2 : 3;
+  return lvl;
+});
+PARKING_LEVELS.splice(0, PARKING_LEVELS.length, ..._reorderedParking);

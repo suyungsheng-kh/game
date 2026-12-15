@@ -2,7 +2,7 @@
 // 且「先打弱怪再加後乘」「先拿增益再打怪」「每步取最大戰力」三種口訣都無法通關。
 import type { TowerLevelDef } from './towerEngine';
 
-export const TOWER_LEVELS: TowerLevelDef[] = [
+const RAW_TOWER_LEVELS: TowerLevelDef[] = [
   {
     "id": 1,
     "chapter": 1,
@@ -2797,3 +2797,16 @@ export const TOWER_LEVELS: TowerLevelDef[] = [
     ]
   }
 ];
+
+// Golden First 5 Fast-Paced Reorder: front-load Cross-Tower Barrel (S03), Red Key (S04), and Holy Shield vs Curse (S05)!
+const TOWER_GOLDEN_ORDER = [
+  1, 2, 13, 5, 11, 3, 4, 6, 7, 10,
+  12, 14, 15, 8, 16, 17, 9, 18, 19, 20,
+  21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+];
+const _towerByOrigId = new Map(RAW_TOWER_LEVELS.map((l) => [l.id, l]));
+export const TOWER_LEVELS: TowerLevelDef[] = TOWER_GOLDEN_ORDER.map((origId, idx) => ({
+  ..._towerByOrigId.get(origId)!,
+  id: idx + 1,
+  chapter: (idx < 10 ? 1 : idx < 20 ? 2 : 3) as 1 | 2 | 3,
+}));

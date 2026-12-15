@@ -51,7 +51,7 @@ export interface ScrewSimState {
 }
 
 export const SCREW_CHAPTERS = [
-  { id: 1 as const, title: '第 1 章：工坊拆栓初體驗', range: [1, 10] as const, badge: '經典雙栓 × 連鎖墜板' },
+  { id: 1 as const, title: '第 1 章：工坊拆栓初體驗', range: [1, 10] as const, badge: '齒輪角鐵 × 遮孔／金鎖搶先看' },
   { id: 2 as const, title: '第 2 章：疊層遮孔拆解術', range: [11, 20] as const, badge: '先拆上板露新孔' },
   { id: 3 as const, title: '第 3 章：黃金鎖栓大師工坊', range: [21, 30] as const, badge: '鎖栓解封 × 精密鋼構' },
 ];
@@ -339,34 +339,39 @@ export const SCREW_LEVELS: ScrewLevelDef[] = [
     plateGroups: [{ holes: [0, 1], theme: 'wood' }, { holes: [1, 4], theme: 'cyan' }],
   }),
   buildWorkshopStage({
-    id: 2, chapter: 1, title: '十字交錯鋼條', subtitle: '兩條鋼板共用中央螺絲！先拔共用栓就能省步驟！',
+    id: 2, chapter: 1, title: '十字齒輪鋼條', subtitle: '兩條鋼板共用中央螺絲！先拔共用栓就能省步驟！',
     cols: 3, rows: 3,
-    plateGroups: [{ holes: [1, 4, 7], theme: 'steel' }, { holes: [3, 4, 5], theme: 'crimson' }],
+    plateGroups: [{ holes: [1, 4, 7], theme: 'steel' }, { holes: [3, 4, 5], theme: 'crimson', shape: 'gear' }],
   }),
   buildWorkshopStage({
-    id: 3, chapter: 1, title: '三板鐵橋拆解', subtitle: '三塊鋼板並排鎖在工坊板上，善用上下空孔依序卸下！',
-    cols: 4, rows: 2,
-    plateGroups: [{ holes: [0, 1], theme: 'wood' }, { holes: [1, 2], theme: 'emerald' }, { holes: [2, 6], theme: 'gold' }],
+    id: 3, chapter: 1, title: '⛔ 遮孔蓋板搶先看！', subtitle: '斜線孔被上方紅色角鐵蓋住了！先拆掉紅板立刻露出新孔位！',
+    cols: 4, rows: 3,
+    plateGroups: [
+      { holes: [0, 1], blocks: [5], theme: 'crimson', shape: 'l_bracket' },
+      { holes: [4, 8], theme: 'cyan' },
+      { holes: [2, 6], theme: 'gold', shape: 'gear' },
+    ],
   }),
   buildWorkshopStage({
-    id: 4, chapter: 1, title: '方框四邊鐵架', subtitle: '四根支架鎖成正方形！從兩根相連的角栓下手最快！',
+    id: 4, chapter: 1, title: '方框齒輪鐵架', subtitle: '四根支架與齒輪鎖成正方形！從相連的角栓下手最快！',
     cols: 3, rows: 3,
     plateGroups: [
-      { holes: [0, 1], theme: 'cyan' },
+      { holes: [0, 1], theme: 'cyan', shape: 'l_bracket' },
       { holes: [1, 2], theme: 'wood' },
-      { holes: [0, 3], theme: 'crimson' },
+      { holes: [0, 3], theme: 'crimson', shape: 'gear' },
       { holes: [2, 5], theme: 'emerald' },
     ],
   }),
   buildWorkshopStage({
-    id: 5, chapter: 1, title: '雙層斜拉樑', subtitle: '斜向鋼樑與水平木板交疊，只留 1 根螺絲時板子會自然下擺！',
+    id: 5, chapter: 1, title: '🔒 黃金鎖栓初體驗！', subtitle: '帶 🔒 的金螺絲拔不動！先拆掉任一塊木板，立刻火花四射解鎖它！',
     cols: 4, rows: 3,
     plateGroups: [
-      { holes: [0, 5], theme: 'gold' },
-      { holes: [1, 2], theme: 'steel' },
-      { holes: [4, 8], theme: 'crimson' },
-      { holes: [6, 10], theme: 'cyan' },
+      { holes: [0, 1], theme: 'cyan', shape: 'l_bracket' },
+      { holes: [2, 3], theme: 'gold', shape: 'gear' },
+      { holes: [4, 5], theme: 'crimson' },
+      { holes: [6, 7], theme: 'wood' },
     ],
+    lockedScrewIndices: [2],
   }),
   buildWorkshopStage({
     id: 6, chapter: 1, title: '工坊五板拼圖', subtitle: '五塊彩色鋼板互相鎖死！先挑只要移 1～2 顆栓就能掉的板子！',
@@ -550,15 +555,16 @@ export const SCREW_LEVELS: ScrewLevelDef[] = [
 
   // ================= CHAPTER 3: GOLDEN PADLOCK BOLTS & FINALE (21-30) =================
   buildWorkshopStage({
-    id: 21, chapter: 3, title: '黃金鎖栓初登場', subtitle: '帶 🔒 的黃金螺絲暫時拔不動！先拆掉任意一塊鋼板就能立刻解鎖！',
+    id: 21, chapter: 3, title: '黃金鎖栓雙板試煉', subtitle: '正式進入黃金鎖栓章節！先拆掉無鎖側板，連續解封兩顆金螺絲！',
     cols: 4, rows: 3,
     plateGroups: [
-      { holes: [0, 1], theme: 'cyan' },
-      { holes: [2, 3], theme: 'gold' },
+      { holes: [0, 1], theme: 'cyan', shape: 'l_bracket' },
+      { holes: [2, 3], theme: 'gold', shape: 'gear' },
       { holes: [4, 5], theme: 'crimson' },
       { holes: [6, 7], theme: 'wood' },
+      { holes: [5, 9], theme: 'emerald' },
     ],
-    lockedScrewIndices: [2],
+    lockedScrewIndices: [2, 6],
   }),
   buildWorkshopStage({
     id: 22, chapter: 3, title: '雙鎖栓鋼板解封', subtitle: '兩顆黃金鎖栓卡住下層板！先挑沒上鎖的上層木板開刀！',

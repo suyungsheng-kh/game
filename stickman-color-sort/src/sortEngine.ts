@@ -53,7 +53,7 @@ export interface SortSimState {
 }
 
 export const SORT_CHAPTERS = [
-  { id: 1 as const, title: '第 1 章：彩虹鍊金初體驗', range: [1, 10] as const, badge: '3～6 色經典分類' },
+  { id: 1 as const, title: '第 1 章：彩虹鍊金初體驗', range: [1, 10] as const, badge: '經典分色 × 盲盒／封印搶先看' },
   { id: 2 as const, title: '第 2 章：神秘「?」盲盒試管', range: [11, 20] as const, badge: '未知下層揭曉' },
   { id: 3 as const, title: '第 3 章：軟木塞封印大師試煉', range: [21, 30] as const, badge: '鎖管解封 × 高色階' },
 ];
@@ -356,12 +356,12 @@ interface StageSpec {
 }
 
 const STAGE_SPECS: StageSpec[] = [
-  // Ch 1: Classic Rainbow Alchemy (1..10)
+  // Ch 1: Golden First 5 Fast-Paced Showcase + Classic Alchemy (1..10)
   { id: 1, chapter: 1, title: '三色試管入門課', subtitle: '點擊試管倒入同色藥水！把相同顏色全部集中到同一支試管！', colors: 3, empties: 2, mystery: 0, locks: 0 },
   { id: 2, chapter: 1, title: '四色元素初調配', subtitle: '善用兩支空試管當作暫存區，一口氣把頂層同色連倒！', colors: 4, empties: 2, mystery: 0, locks: 0 },
-  { id: 3, chapter: 1, title: '炎漿與冰川交錯', subtitle: '先決定哪一個顏色要先湊齊 4 格，別把空管隨便塞滿！', colors: 4, empties: 2, mystery: 0, locks: 0 },
+  { id: 3, chapter: 1, title: '神秘「?」盲盒搶先看！', subtitle: '下層藥水藏在問號黑霧中！倒開上層瞬間揭曉神祕顏色！', colors: 4, empties: 2, mystery: 0.48, locks: 0 },
   { id: 4, chapter: 1, title: '五彩鍊金實驗桌', subtitle: '五種魔藥登場！優先清空只有 1 格雜色的試管騰出新空位！', colors: 5, empties: 2, mystery: 0, locks: 0 },
-  { id: 5, chapter: 1, title: '雙層夾心難題', subtitle: '底層被蓋住的顏色要提早規劃解救路線，隨時可按 Z 悔棋！', colors: 5, empties: 2, mystery: 0, locks: 0 },
+  { id: 5, chapter: 1, title: '軟木塞封印初體驗！', subtitle: '空管被木塞封住了！先純化任意一色「啵！」一聲彈開木塞！', colors: 4, empties: 2, mystery: 0, locks: 1 },
   { id: 6, chapter: 1, title: '暗影紫藥水覺醒', subtitle: '六色高密度混裝，集中火力先封印一支純色試管！', colors: 6, empties: 2, mystery: 0, locks: 0 },
   { id: 7, chapter: 1, title: '劇毒與黃金的分流', subtitle: '思考兩步後會露出的下層顏色，連鎖清空超舒壓！', colors: 6, empties: 2, mystery: 0, locks: 0 },
   { id: 8, chapter: 1, title: '七色彩虹實驗室', subtitle: '七種元素全員集合！保持至少一支空管隨時周轉！', colors: 7, empties: 2, mystery: 0, locks: 0 },

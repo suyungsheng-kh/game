@@ -704,7 +704,20 @@ function calibrateLevel(raw: RawStage): RunnerLevelDef {
   };
 }
 
-export const RUNNER_LEVELS: RunnerLevelDef[] = RAW_STAGES.map(calibrateLevel);
+// Golden First 5 Fast-Paced Reorder: S02 Saw Dodge, S03 Shootable Red Gate, S04 Broken Bridge, S05 Weapon Barrel + Shootable Gates!
+const RUNNER_GOLDEN_ORDER = [
+  1, 3, 11, 6, 12, 2, 4, 5, 8, 10,
+  13, 14, 7, 15, 9, 16, 17, 18, 19, 20,
+  21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+];
+const _runnerByOrigId = new Map(RAW_STAGES.map((s) => [s.id, s]));
+export const RUNNER_LEVELS: RunnerLevelDef[] = RUNNER_GOLDEN_ORDER.map((origId, idx) =>
+  calibrateLevel({
+    ..._runnerByOrigId.get(origId)!,
+    id: idx + 1,
+    chapter: (idx < 10 ? 1 : idx < 20 ? 2 : 3) as 1 | 2 | 3,
+  })
+);
 
 // =============================================================================
 // Procedural Endless Crowd Runner Generator (Auto-calibrated!)

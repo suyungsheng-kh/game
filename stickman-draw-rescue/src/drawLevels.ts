@@ -27,7 +27,7 @@ function ring(cx: number, cy: number, rx: number, ry: number, steps = 18): [numb
   return pts;
 }
 
-export const DRAW_LEVELS: DrawLevelDef[] = [
+const RAW_DRAW_LEVELS: DrawLevelDef[] = [
   // ===========================================================================
   // 第 1 章：蜂巢與岩漿初遇篇 (Stages 1 - 10)
   // ===========================================================================
@@ -883,6 +883,19 @@ export const DRAW_LEVELS: DrawLevelDef[] = [
     ],
   },
 ];
+
+// Golden First 5 Fast-Paced Reorder: S02 Lava Island, S03 Hanging Peg, S04 Rolling Boulder, S05 Timed Bomb!
+const DRAW_GOLDEN_ORDER = [
+  1, 4, 6, 11, 21, 2, 3, 5, 7, 10,
+  12, 13, 14, 15, 8, 16, 17, 18, 19, 20,
+  22, 9, 23, 24, 25, 26, 27, 28, 29, 30,
+];
+const _drawByOrigId = new Map(RAW_DRAW_LEVELS.map((l) => [l.id, l]));
+export const DRAW_LEVELS: DrawLevelDef[] = DRAW_GOLDEN_ORDER.map((origId, idx) => ({
+  ..._drawByOrigId.get(origId)!,
+  id: idx + 1,
+  chapter: (idx < 10 ? 1 : idx < 20 ? 2 : 3) as 1 | 2 | 3,
+}));
 
 // =============================================================================
 // Procedural Endless Rescue Generator (Verified against headless physics!)

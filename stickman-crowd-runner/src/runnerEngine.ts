@@ -87,7 +87,7 @@ export interface RunnerLevelDef {
 }
 
 export const RUNNER_CHAPTERS = [
-  { id: 1 as const, title: '第 1 章：算術閘門初體驗', range: [1, 10] as const, badge: '藍紅抉擇・電鋸・紅軍對撞' },
+  { id: 1 as const, title: '第 1 章：算術閘門初體驗', range: [1, 10] as const, badge: '倍增電鋸 × 洗門／斷橋／火力桶搶先看' },
   { id: 2 as const, title: '第 2 章：射擊洗門與機關橋', range: [11, 20] as const, badge: '洗白紅門・拆桶升火・斷橋' },
   { id: 3 as const, title: '第 3 章：千人軍團大決戰', range: [21, 30] as const, badge: '移動滑門・高速鋸陣・巨魔決戰' },
 ];

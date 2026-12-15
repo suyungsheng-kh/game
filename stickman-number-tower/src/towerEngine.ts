@@ -57,7 +57,7 @@ export interface TowerSimState {
 }
 
 export const TOWER_CHAPTERS = [
-  { id: 1 as const, title: '第 1 章：見習勇者爬塔篇', range: [1, 10] as const, badge: '由下往上・先加後乘・鑰匙' },
+  { id: 1 as const, title: '第 1 章：見習勇者爬塔篇', range: [1, 10] as const, badge: '先加後乘 × 火藥桶／聖盾搶先看' },
   { id: 2 as const, title: '第 2 章：聖盾與火藥桶篇', range: [11, 20] as const, badge: '聖盾破咒・十字火藥' },
   { id: 3 as const, title: '第 3 章：魔王城極限算術篇', range: [21, 30] as const, badge: '四塔迷陣・極限算術' },
 ];

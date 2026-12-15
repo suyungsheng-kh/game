@@ -106,7 +106,7 @@ export interface RicochetSimWorld {
 }
 
 export const RICOCHET_CHAPTERS = [
-  { id: 1 as const, title: '第 1 章：鋼牆反彈特務課', range: [1, 10] as const, badge: '銀行反彈 × 一彈多殺' },
+  { id: 1 as const, title: '第 1 章：鋼牆反彈特務課', range: [1, 10] as const, badge: '斜鏡 × TNT × 吊箱 × 傳送門搶先看' },
   { id: 2 as const, title: '第 2 章：TNT 爆破行動', range: [11, 20] as const, badge: '連鎖炸桶 × 人質護衛' },
   { id: 3 as const, title: '第 3 章：空間傳送門狙擊', range: [21, 30] as const, badge: '跨牆瞬移 × 魔王終戰' },
 ];
@@ -507,45 +507,43 @@ export const RICOCHET_LEVELS: RicochetLevelDef[] = [
     targets: [{ id: 'e1', x: 590, y: 440, kind: 'enemy' }],
   },
   {
-    id: 2, chapter: 1, title: '一箭雙鵰直線秀', subtitle: '子彈可以穿透敵人！找好角度一發穿爆兩名紅軍！',
-    hero: { x: 95, y: 430 }, ammo: 3, star3Ammo: 1,
-    walls: [block(330, 260, 28, 234)],
-    targets: [{ id: 'e1', x: 530, y: 430, kind: 'enemy' }, { id: 'e2', x: 640, y: 430, kind: 'enemy' }],
-  },
-  {
-    id: 3, chapter: 1, title: '45 度斜鏡折射', subtitle: '利用高空 45 度傾斜鋼板，將水平子彈垂直折向下方！',
+    id: 2, chapter: 1, title: '45 度斜鏡折射', subtitle: '利用高空 45 度傾斜鋼板，將水平子彈垂直折向下方秒殺！',
     hero: { x: 100, y: 185 }, ammo: 3, star3Ammo: 1,
     walls: [block(46, 225, 360, 26), mirror(560, 90, 660, 190)],
     targets: [{ id: 'e1', x: 605, y: 435, kind: 'enemy' }],
   },
   {
-    id: 4, chapter: 1, title: '上下夾擊雙樓層', subtitle: '敵人分佔上下兩層！利用右牆反彈一次掃平兩樓！',
-    hero: { x: 105, y: 430 }, ammo: 3, star3Ammo: 1,
-    walls: [block(16, 255, 520, 24)],
-    targets: [{ id: 'e1', x: 380, y: 245, kind: 'enemy' }, { id: 'e2', x: 520, y: 430, kind: 'enemy' }],
+    id: 3, chapter: 1, title: '💥 TNT 炸桶搶先爆破！', subtitle: '反彈引爆紅色 TNT 炸藥桶！衝擊波一口氣炸飛兩名紅軍！',
+    hero: { x: 96, y: 435 }, ammo: 3, star3Ammo: 1,
+    walls: [block(320, 270, 26, 224)],
+    tnts: [{ id: 't1', x: 560, y: 410, r: 20 }],
+    targets: [{ id: 'e1', x: 505, y: 435, kind: 'enemy' }, { id: 'e2', x: 615, y: 435, kind: 'enemy' }],
   },
   {
-    id: 5, chapter: 1, title: '人質面前不手軟', subtitle: '粉紅人質擋在前方！向上打天花板繞過人質背後擊殺反派！',
-    hero: { x: 95, y: 435 }, ammo: 3, star3Ammo: 1,
-    walls: [block(280, 320, 26, 174)],
-    targets: [{ id: 'h1', x: 225, y: 435, kind: 'hostage' }, { id: 'e1', x: 590, y: 435, kind: 'enemy' }],
-  },
-  {
-    id: 6, chapter: 1, title: 'U 型掩體吊箱壓殺', subtitle: '敵人躲在 U 型深槽內！射斷上方吊繩讓重鐵箱直接砸扁他，或靠鋼牆反彈！',
+    id: 4, chapter: 1, title: '📦 U 型掩體吊箱壓殺', subtitle: '敵人躲在 U 型深槽內！射斷上方吊繩讓重鐵箱直接砸扁他！',
     hero: { x: 100, y: 435 }, ammo: 4, star3Ammo: 1,
     walls: [block(420, 220, 26, 274), block(655, 220, 26, 274)],
     crates: [{ id: 'c1', x: 545, anchorY: 16, y: 120, size: 22 }],
     targets: [{ id: 'e1', x: 545, y: 435, kind: 'enemy' }],
   },
   {
-    id: 7, chapter: 1, title: '三連排穿串烤肉', subtitle: '三名敵人站在高台與地面，利用反彈一次清空！',
-    hero: { x: 100, y: 435 }, ammo: 4, star3Ammo: 2,
-    walls: [block(280, 250, 28, 244), block(430, 290, 220, 22)],
-    targets: [
-      { id: 'e1', x: 510, y: 280, kind: 'enemy' },
-      { id: 'e2', x: 590, y: 280, kind: 'enemy' },
-      { id: 'e3', x: 545, y: 435, kind: 'enemy' },
-    ],
+    id: 5, chapter: 1, title: '🌀 空間傳送門搶先看！', subtitle: '整面高牆封死怎麼辦？射進青色傳送門，子彈瞬間跨牆暗殺！',
+    hero: { x: 96, y: 435 }, ammo: 3, star3Ammo: 1,
+    walls: [block(410, 16, 28, 478)],
+    portals: [{ ax: 270, ay: 150, bx: 500, by: 410, r: 24 }],
+    targets: [{ id: 'e1', x: 620, y: 435, kind: 'enemy' }],
+  },
+  {
+    id: 6, chapter: 1, title: '人質面前不手軟', subtitle: '粉紅人質擋在前方！向上打天花板繞過人質背後擊殺反派！',
+    hero: { x: 95, y: 435 }, ammo: 3, star3Ammo: 1,
+    walls: [block(280, 320, 26, 174)],
+    targets: [{ id: 'h1', x: 225, y: 435, kind: 'hostage' }, { id: 'e1', x: 590, y: 435, kind: 'enemy' }],
+  },
+  {
+    id: 7, chapter: 1, title: '上下夾擊雙樓層', subtitle: '敵人分佔上下兩層！利用右牆反彈一次穿殺兩樓！',
+    hero: { x: 105, y: 430 }, ammo: 3, star3Ammo: 1,
+    walls: [block(16, 255, 520, 24)],
+    targets: [{ id: 'e1', x: 380, y: 245, kind: 'enemy' }, { id: 'e2', x: 520, y: 430, kind: 'enemy' }],
   },
   {
     id: 8, chapter: 1, title: '雙斜鏡光速折返', subtitle: '兩面 45 度反光鋼鏡把子彈折進死角！',
@@ -577,11 +575,15 @@ export const RICOCHET_LEVELS: RicochetLevelDef[] = [
 
   // ================= CHAPTER 2: TNT CHAIN EXPLOSIONS (11-20) =================
   {
-    id: 11, chapter: 2, title: 'TNT 炸桶初體驗', subtitle: '射爆紅色 TNT 炸藥桶，衝擊波一次炸飛周圍全部敵人！',
+    id: 11, chapter: 2, title: '高牆 TNT 三殺清場', subtitle: '正式進入爆破章節！高牆後躲著三名紅軍，反彈引爆中央炸藥桶一次全滅！',
     hero: { x: 96, y: 435 }, ammo: 3, star3Ammo: 1,
-    walls: [block(320, 270, 26, 224)],
-    tnts: [{ id: 't1', x: 560, y: 410, r: 20 }],
-    targets: [{ id: 'e1', x: 505, y: 435, kind: 'enemy' }, { id: 'e2', x: 615, y: 435, kind: 'enemy' }],
+    walls: [block(305, 210, 26, 284)],
+    tnts: [{ id: 't1', x: 560, y: 405, r: 20 }],
+    targets: [
+      { id: 'e1', x: 495, y: 435, kind: 'enemy' },
+      { id: 'e2', x: 560, y: 355, kind: 'enemy' },
+      { id: 'e3', x: 625, y: 435, kind: 'enemy' },
+    ],
   },
   {
     id: 12, chapter: 2, title: '連鎖爆破骨牌', subtitle: '兩顆 TNT 擺在附近！反彈引爆第一顆觸發連環大爆炸！',
@@ -689,11 +691,14 @@ export const RICOCHET_LEVELS: RicochetLevelDef[] = [
 
   // ================= CHAPTER 3: TELEPORT PORTALS & FINALE (21-30) =================
   {
-    id: 21, chapter: 3, title: '空間傳送門初登場', subtitle: '完全封死的密室怎麼打？直接射進青色傳送門，子彈瞬間穿牆而出！',
+    id: 21, chapter: 3, title: '密室傳送門一發雙穿', subtitle: '正式進入傳送門章節！射入青門瞬間穿出，一發貫穿密室兩名守衛！',
     hero: { x: 96, y: 435 }, ammo: 3, star3Ammo: 1,
-    walls: [block(410, 16, 28, 478)],
-    portals: [{ ax: 270, ay: 150, bx: 500, by: 410, r: 24 }],
-    targets: [{ id: 'e1', x: 620, y: 435, kind: 'enemy' }],
+    walls: [block(400, 16, 28, 478)],
+    portals: [{ ax: 260, ay: 145, bx: 485, by: 410, r: 24 }],
+    targets: [
+      { id: 'e1', x: 575, y: 435, kind: 'enemy' },
+      { id: 'e2', x: 660, y: 435, kind: 'enemy' },
+    ],
   },
   {
     id: 22, chapter: 3, title: '傳送門連鎖炸桶', subtitle: '讓子彈穿過傳送門直衝密室中央 TNT，一次炸光兩名守衛！',

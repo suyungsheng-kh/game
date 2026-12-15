@@ -112,7 +112,7 @@ export interface DrawLevelDef {
 }
 
 export const DRAW_CHAPTERS = [
-  { id: 1 as const, title: '第 1 章：蜂巢與岩漿初遇篇', range: [1, 10] as const, badge: '蜂群・岩漿橋・錨點吊掛' },
+  { id: 1 as const, title: '第 1 章：蜂巢與岩漿初遇篇', range: [1, 10] as const, badge: '蜂群・吊掛 × 滾石／炸彈搶先看' },
   { id: 2 as const, title: '第 2 章：滾石、尖刺與強風篇', range: [11, 20] as const, badge: '落石導流・強風錨定・雙人質' },
   { id: 3 as const, title: '第 3 章：地獄蜂巢總攻擊篇', range: [21, 30] as const, badge: '三蜂巢・爆彈・終極一筆畫' },
 ];
