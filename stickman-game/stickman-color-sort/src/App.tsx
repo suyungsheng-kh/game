@@ -17,6 +17,7 @@ import {
   SortSaveData,
 } from './storage';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { shouldStartOnTitleSplash, SteamTitleSplash } from './SteamTitleSplash';
 import { EndlessMutatorModal } from './EndlessMutatorModal';
 import {
   buildViralShareText,
@@ -33,6 +34,7 @@ import {
 import { sound } from './audio';
 
 export function App() {
+  const [showTitleSplash, setShowTitleSplash] = useState<boolean>(() => shouldStartOnTitleSplash());
   const [save, setSave] = useState<SortSaveData>(() => loadSortSave());
   const [activeLevel, setActiveLevel] = useState<SortLevelDef | null>(null);
   const [endlessFloor, setEndlessFloor] = useState<number | null>(null);
@@ -283,6 +285,32 @@ export function App() {
           />
         )}
       </div>
+    );
+  }
+
+  if (showTitleSplash) {
+    const clearedCount = Object.values(save.sortStars).filter((v) => v > 0).length;
+    const nextIdxRaw = SORT_LEVELS.findIndex((l) => !save.sortStars[l.id]);
+    const nextIdx = nextIdxRaw === -1 ? 0 : nextIdxRaw;
+    return (
+      <SteamTitleSplash
+        episodeNo="07"
+        title="彩虹試管分類"
+        subtitle="Stickman: Color Sort"
+        tagline="揭開神祕盲盒「？」、破除軟木塞封印，把鍊金室裡混雜的魔藥分色還原成純淨結晶。"
+        pace="30–90 秒"
+        scaleLabel="30 關＋無盡"
+        accentHex="#4ade80"
+        edgeHex="#166534"
+        totalStars={totalStars}
+        clearedCount={clearedCount}
+        nextStageNumber={nextIdx + 1}
+        onQuickPlay={() => {
+          setShowTitleSplash(false);
+          setActiveLevel(SORT_LEVELS[nextIdx]);
+        }}
+        onOpenHub={() => setShowTitleSplash(false)}
+      />
     );
   }
 

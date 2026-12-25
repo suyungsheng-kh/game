@@ -39,6 +39,7 @@ import {
 } from './storage';
 import { sound } from './audio';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { shouldStartOnTitleSplash, SteamTitleSplash } from './SteamTitleSplash';
 import { recordStreakWin } from './arcadeJuice';
 
 type ScreenState =
@@ -60,6 +61,7 @@ function computeDriverTitle(score: number, cleared: number): string {
 }
 
 export function App() {
+  const [showTitleSplash, setShowTitleSplash] = useState<boolean>(() => shouldStartOnTitleSplash());
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const [screen, setScreen] = useState<ScreenState>({ view: 'hub' });
   const [muted, setMuted] = useState<boolean>(() => sound.isMuted());
@@ -282,6 +284,32 @@ export function App() {
       : '../../#stickman-game';
   const siblingHref = (slug: string) =>
     inLocalDist ? `../../${slug}/dist/index.html` : isFileProtocol ? `../${slug}/index.html` : `../${slug}/`;
+
+  if (showTitleSplash && screen.view === 'hub') {
+    const clearedCount = Object.values(save.parkingStars).filter((v) => v > 0).length;
+    const nextIdxRaw = PARKING_LEVELS.findIndex((l) => !save.parkingStars[l.id]);
+    const nextIdx = nextIdxRaw === -1 ? 0 : nextIdxRaw;
+    return (
+      <SteamTitleSplash
+        episodeNo="02"
+        title="移車出庫"
+        subtitle="Stickman: Parking Jam"
+        tagline="在塞死的高峰車陣裡借位騰空，閃避低頭族路人與地鎖，用最精準的步數殺出重圍。"
+        pace="1–3 分鐘"
+        scaleLabel="30 關＋無盡"
+        accentHex="#fb7185"
+        edgeHex="#881337"
+        totalStars={totalStars}
+        clearedCount={clearedCount}
+        nextStageNumber={nextIdx + 1}
+        onQuickPlay={() => {
+          setShowTitleSplash(false);
+          setScreen({ view: 'parking', levelIdx: nextIdx });
+        }}
+        onOpenHub={() => setShowTitleSplash(false)}
+      />
+    );
+  }
 
   return (
     <div className="min-h-dvh w-full bg-[radial-gradient(circle_at_50%_0%,#0c2542_0%,#090d16_62%,#020617_100%)] text-slate-100 flex flex-col">

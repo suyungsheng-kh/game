@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { sound } from './audio';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { shouldStartOnTitleSplash, SteamTitleSplash } from './SteamTitleSplash';
 import { haptic, recordStreakLoss, recordStreakWin } from './arcadeJuice';
 import { BARRAGE_CAMPAIGN_LEVELS, BARRAGE_CHAPTERS } from './campaignLevels';
 import { CANVAS_H, CANVAS_W, NeonTerritoryEngine } from './engine';
@@ -56,6 +57,7 @@ function computeCommanderRank(wave: number, captures: number, victory: boolean):
 }
 
 export default function App() {
+  const [showTitleSplash, setShowTitleSplash] = useState<boolean>(() => shouldStartOnTitleSplash());
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<NeonTerritoryEngine | null>(null);
   if (!engineRef.current) {
@@ -360,6 +362,36 @@ export default function App() {
       : '../../#stickman-game';
   const siblingHref = (slug: string) =>
     inLocalDist ? `../../${slug}/dist/index.html` : isFileProtocol ? `../${slug}/index.html` : `../${slug}/`;
+
+  if (showTitleSplash) {
+    const clearedCount = Object.values(saveRecord.campaignStars).filter((v) => v > 0).length;
+    const nextIdxRaw = BARRAGE_CAMPAIGN_LEVELS.findIndex((l) => !saveRecord.campaignStars[l.id]);
+    const nextIdx = nextIdxRaw === -1 ? 0 : nextIdxRaw;
+    const splashStars = Object.values(saveRecord.campaignStars).reduce((a, b) => a + b, 0);
+    return (
+      <SteamTitleSplash
+        episodeNo="03"
+        title="極限彈幕"
+        subtitle="Stickman: Hyper Barrage"
+        tagline="奪取倍率光牆、疊爆 +99 連鎖彈幕，在霓虹領土拉鋸戰中壓垮敵方陣線與頭目砲艦。"
+        pace="45–90 秒"
+        scaleLabel="30 關＋無盡"
+        accentHex="#38bdf8"
+        edgeHex="#075985"
+        totalStars={splashStars}
+        clearedCount={clearedCount}
+        nextStageNumber={nextIdx + 1}
+        onQuickPlay={() => {
+          setShowTitleSplash(false);
+          launchCampaignStage(nextIdx);
+        }}
+        onOpenHub={() => {
+          setShowTitleSplash(false);
+          setShowStageModal(true);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="relative flex h-dvh w-screen flex-col items-center justify-between overflow-hidden bg-[radial-gradient(circle_at_50%_0%,#2a123f_0%,#090d16_62%,#020617_100%)] text-slate-100">

@@ -1398,6 +1398,30 @@ export const PinGame: React.FC<PinGameProps> = ({
               ? 'rgba(34, 18, 12, 0.38)'
               : 'rgba(15, 23, 42, 0.34)';
         ctx.fillRect(0, 0, PIN_STAGE_W, PIN_STAGE_H);
+        // Volumetric diagonal torchlight shafts + cinematic dungeon vignette
+        ctx.fillStyle = ch === 3 ? 'rgba(251, 146, 60, 0.06)' : 'rgba(253, 224, 71, 0.055)';
+        for (let s = 0; s < 2; s++) {
+          const sx = PIN_STAGE_W * (0.24 + s * 0.44);
+          ctx.beginPath();
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx + 68, 0);
+          ctx.lineTo(sx - 44, PIN_STAGE_H);
+          ctx.lineTo(sx - 112, PIN_STAGE_H);
+          ctx.closePath();
+          ctx.fill();
+        }
+        const pinVig = ctx.createRadialGradient(
+          PIN_STAGE_W * 0.5,
+          PIN_STAGE_H * 0.45,
+          PIN_STAGE_W * 0.22,
+          PIN_STAGE_W * 0.5,
+          PIN_STAGE_H * 0.5,
+          PIN_STAGE_H * 0.72
+        );
+        pinVig.addColorStop(0, 'rgba(0,0,0,0)');
+        pinVig.addColorStop(1, 'rgba(5,7,15,0.52)');
+        ctx.fillStyle = pinVig;
+        ctx.fillRect(0, 0, PIN_STAGE_W, PIN_STAGE_H);
         ctx.restore();
       }
 

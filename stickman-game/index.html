@@ -989,6 +989,313 @@
         }
       }
     </style>
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=JetBrains+Mono:wght@600;700&family=Noto+Sans+TC:wght@400;700;900&family=Space+Grotesk:wght@500;700&display=swap" />
+    <style id="steam-collector-skin">
+      /* ================= STEAM COLLECTOR'S EDITION REFINEMENT ================= */
+      :root {
+        --obs-950: #070a14;
+        --obs-900: #0f1525;
+        --obs-800: #182035;
+        --ivory: #f4efe6;
+        --ivory-soft: #b9b5c4;
+        --gold: #f5b942;
+        --gold-bright: #fde68a;
+        --gold-line: rgba(245, 185, 66, 0.28);
+      }
+      body {
+        background-color: var(--obs-950) !important;
+        background-image:
+          radial-gradient(circle at 14% 6%, rgba(245, 185, 66, 0.11) 0%, transparent 40%),
+          radial-gradient(circle at 86% 10%, rgba(56, 189, 248, 0.09) 0%, transparent 40%),
+          radial-gradient(circle at 50% 96%, rgba(245, 185, 66, 0.06) 0%, transparent 45%) !important;
+        color: var(--ivory) !important;
+        font-family: 'Space Grotesk', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif !important;
+      }
+      .bg-grid {
+        opacity: 0.42;
+      }
+      .shell {
+        max-width: 1200px;
+        gap: 1.25rem;
+      }
+      .portal-topbar {
+        background: rgba(15, 21, 37, 0.86) !important;
+        border: 1px solid var(--gold-line) !important;
+        box-shadow: 0 10px 28px rgba(2, 5, 14, 0.55);
+      }
+      .portal-topbar-btn.home {
+        background: rgba(24, 32, 53, 0.9) !important;
+        border-color: rgba(185, 181, 196, 0.26) !important;
+        color: var(--ivory) !important;
+      }
+      .portal-topbar-btn.steam {
+        background: linear-gradient(135deg, #fde68a, #f5b942) !important;
+        color: #1c1308 !important;
+        box-shadow: 0 4px 0 #92400e, 0 8px 20px rgba(245, 185, 66, 0.24) !important;
+      }
+      .portal-topbar-btn.steam:active {
+        transform: translateY(2px) !important;
+      }
+
+      /* Hero Showcase — Steam Gallery Proportions & Restraint */
+      .hero-panel {
+        border-radius: 1.35rem !important;
+        border: 1px solid rgba(245, 185, 66, 0.36) !important;
+        background:
+          linear-gradient(108deg, rgba(7, 10, 20, 0.94) 0%, rgba(15, 21, 37, 0.78) 46%, rgba(7, 10, 20, 0.88) 100%),
+          url('./art/hub-hero.jpg') center/cover no-repeat !important;
+        box-shadow:
+          0 24px 60px rgba(2, 5, 14, 0.85),
+          inset 0 1px 0 rgba(255, 245, 220, 0.14) !important;
+        padding: 1.75rem 1.9rem !important;
+      }
+      .badge {
+        font-family: 'Cinzel', 'Noto Sans TC', serif !important;
+        font-size: 0.7rem !important;
+        letter-spacing: 0.18em !important;
+        color: var(--gold-bright) !important;
+        background: rgba(7, 10, 20, 0.75) !important;
+        border-color: rgba(245, 185, 66, 0.45) !important;
+        box-shadow: none !important;
+      }
+      h1 {
+        font-family: 'Space Grotesk', 'Noto Sans TC', sans-serif !important;
+        background: linear-gradient(110deg, #fffaf0 0%, #fde68a 58%, #f5b942 100%) !important;
+        -webkit-background-clip: text !important;
+        -webkit-text-fill-color: transparent !important;
+        letter-spacing: -0.01em !important;
+      }
+      .hero-sub {
+        color: var(--ivory-soft) !important;
+        font-size: 0.9rem !important;
+      }
+      .hero-sub strong {
+        color: var(--ivory) !important;
+      }
+      .quick-launch-row {
+        gap: 0.5rem !important;
+        margin-top: 0.85rem !important;
+      }
+      .quick-primary {
+        border-radius: 12px !important;
+        padding: 0.62rem 1.2rem !important;
+        background: linear-gradient(135deg, #fde68a, #f5b942) !important;
+        color: #070a14 !important;
+        font-weight: 900 !important;
+        border: 0 !important;
+        box-shadow: 0 4px 0 #92400e, 0 10px 24px rgba(245, 185, 66, 0.25) !important;
+      }
+      .quick-primary:active {
+        transform: translateY(3px) !important;
+        box-shadow: 0 1px 0 #92400e !important;
+      }
+      .quick-pill {
+        border-radius: 10px !important;
+        background: rgba(15, 21, 37, 0.84) !important;
+        border: 1px solid rgba(185, 181, 196, 0.22) !important;
+        color: var(--ivory) !important;
+        font-weight: 700 !important;
+      }
+      .quick-pill:hover {
+        border-color: rgba(245, 185, 66, 0.55) !important;
+        color: var(--gold-bright) !important;
+      }
+
+      /* Career Box — Obsidian Glass & Monospaced Tabular Numbers */
+      .career-box {
+        background: rgba(7, 10, 20, 0.8) !important;
+        border: 1px solid var(--gold-line) !important;
+        backdrop-filter: blur(10px);
+      }
+      .stat-tile {
+        background: rgba(15, 21, 37, 0.9) !important;
+        border-color: rgba(245, 185, 66, 0.16) !important;
+      }
+      .stat-val {
+        font-family: 'JetBrains Mono', monospace !important;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat-val.gold { color: #fde68a !important; }
+      .stat-val.pink { color: #f5b942 !important; }
+      .stat-val.cyan { color: #7dd3fc !important; }
+      .rank-chip {
+        background: rgba(245, 185, 66, 0.14) !important;
+        border-color: rgba(245, 185, 66, 0.48) !important;
+        color: #fde68a !important;
+      }
+      .career-bar-fill {
+        background: linear-gradient(90deg, #f5b942, #fde68a, #38bdf8) !important;
+      }
+      .share-mini-btn {
+        border-radius: 10px !important;
+        background: rgba(24, 32, 53, 0.9) !important;
+        border: 1px solid rgba(245, 185, 66, 0.3) !important;
+        color: var(--ivory) !important;
+      }
+      .share-mini-btn.poster {
+        background: rgba(56, 189, 248, 0.14) !important;
+        border-color: rgba(56, 189, 248, 0.38) !important;
+        color: #e0f2fe !important;
+      }
+
+      /* Collector's Hall View Switcher Tabs (De-clutters page into 3 calm views!) */
+      .hall-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.5rem 0.65rem;
+        border-radius: 1rem;
+        background: rgba(15, 21, 37, 0.88);
+        border: 1px solid var(--gold-line);
+      }
+      .hall-tab-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+      }
+      .hall-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.55rem 1.05rem;
+        border-radius: 0.72rem;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--ivory-soft);
+        font-family: inherit;
+        font-size: 0.84rem;
+        font-weight: 800;
+        cursor: pointer;
+        transition: all 0.16s ease;
+      }
+      .hall-tab:hover {
+        color: var(--ivory);
+        background: rgba(255, 255, 255, 0.05);
+      }
+      .hall-tab.active {
+        background: linear-gradient(135deg, #fde68a, #f5b942);
+        color: #070a14;
+        box-shadow: 0 3px 0 #92400e, 0 6px 16px rgba(245, 185, 66, 0.25);
+      }
+      .hall-tab-meta {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.74rem;
+        color: var(--ivory-soft);
+        padding-right: 0.4rem;
+      }
+      .hall-pane-hidden {
+        display: none !important;
+      }
+
+      /* Toolbar & Filters — Disciplined Obsidian */
+      .toolbar {
+        background: rgba(15, 21, 37, 0.74) !important;
+        border: 1px solid rgba(185, 181, 196, 0.16) !important;
+        border-radius: 1rem !important;
+      }
+      .filter-btn {
+        border-radius: 0.65rem !important;
+        background: rgba(7, 10, 20, 0.65) !important;
+        border-color: rgba(185, 181, 196, 0.18) !important;
+        color: var(--ivory-soft) !important;
+        font-weight: 700 !important;
+      }
+      .filter-btn.active {
+        background: rgba(245, 185, 66, 0.18) !important;
+        border-color: rgba(245, 185, 66, 0.65) !important;
+        color: var(--gold-bright) !important;
+      }
+      .random-btn {
+        border-radius: 10px !important;
+        background: linear-gradient(135deg, #38bdf8, #0284c7) !important;
+        color: #070a14 !important;
+        font-weight: 900 !important;
+        box-shadow: 0 4px 0 #075985 !important;
+      }
+
+      /* 9 Game Poster Cards — Steam Collector's Craft */
+      .card {
+        border-radius: 1.15rem !important;
+        background: linear-gradient(162deg, rgba(16, 22, 38, 0.96), rgba(7, 10, 20, 0.98)) !important;
+        border: 1px solid rgba(245, 185, 66, 0.22) !important;
+        box-shadow: 0 16px 38px rgba(2, 5, 14, 0.62), inset 0 1px 0 rgba(255, 245, 220, 0.08) !important;
+        transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.22s ease, box-shadow 0.22s ease !important;
+      }
+      .card:hover {
+        transform: translateY(-4px) !important;
+        border-color: rgba(245, 185, 66, 0.72) !important;
+        box-shadow: 0 24px 52px rgba(2, 5, 14, 0.82), 0 0 26px rgba(245, 185, 66, 0.16) !important;
+      }
+      .preview-stage {
+        border-bottom: 1px solid rgba(245, 185, 66, 0.18) !important;
+      }
+      .cabinet-num {
+        font-family: 'Cinzel', 'JetBrains Mono', serif !important;
+        letter-spacing: 0.12em !important;
+        background: rgba(7, 10, 20, 0.84) !important;
+        border: 1px solid rgba(245, 185, 66, 0.42) !important;
+        color: var(--gold-bright) !important;
+      }
+      .progress-pill {
+        font-family: 'JetBrains Mono', monospace !important;
+        background: rgba(7, 10, 20, 0.82) !important;
+        border: 1px solid rgba(185, 181, 196, 0.26) !important;
+        color: var(--ivory) !important;
+      }
+      .card h2 {
+        color: var(--ivory) !important;
+        font-weight: 900 !important;
+        letter-spacing: -0.01em;
+      }
+      .tag {
+        background: rgba(255, 255, 255, 0.05) !important;
+        border: 1px solid rgba(185, 181, 196, 0.22) !important;
+        color: #d6d1de !important;
+      }
+      .desc {
+        color: var(--ivory-soft) !important;
+      }
+      .meta-strip {
+        color: #969bb5 !important;
+        font-family: 'JetBrains Mono', 'Noto Sans TC', monospace !important;
+      }
+      .play-btn {
+        border-radius: 12px !important;
+        background: linear-gradient(135deg, #fde68a, #f5b942) !important;
+        color: #070a14 !important;
+        font-weight: 900 !important;
+        box-shadow: 0 4px 0 #92400e, 0 8px 18px rgba(245, 185, 66, 0.2) !important;
+      }
+      .card:hover .play-btn {
+        filter: brightness(1.08);
+      }
+
+      /* Shelf & Studio Cards */
+      .shelf-card, .studio-card {
+        background: linear-gradient(155deg, rgba(16, 22, 38, 0.94), rgba(7, 10, 20, 0.97)) !important;
+        border: 1px solid var(--gold-line) !important;
+        box-shadow: 0 16px 40px rgba(2, 5, 14, 0.65);
+      }
+      .daily-go, .studio-btn:not(.subtle) {
+        border-radius: 11px !important;
+        background: linear-gradient(135deg, #fde68a, #f5b942) !important;
+        color: #070a14 !important;
+        box-shadow: 0 4px 0 #92400e !important;
+      }
+      .studio-btn.subtle {
+        border-radius: 11px !important;
+        background: rgba(24, 32, 53, 0.9) !important;
+        border: 1px solid rgba(185, 181, 196, 0.26) !important;
+        color: var(--ivory) !important;
+      }
+      footer {
+        color: #969bb5 !important;
+      }
+    </style>
   </head>
   <body>
     <div class="bg-grid"></div>
@@ -1017,7 +1324,7 @@
           <div class="marquee-row">
             <span class="badge">
               <span class="pulse-dot"></span>
-              STICKMAN ARCADE HALL · 零假廣告實機遊樂場
+              STICKMAN COLLECTOR'S EDITION · 9 WORKS · 270 STAGES
             </span>
           </div>
 
@@ -1081,20 +1388,20 @@
             </svg>
 
             <div>
-              <h1>火柴人經典神作・遊樂場</h1>
+              <h1>火柴人精裝典藏廳</h1>
               <p class="hero-sub">
                 把社群廣告裡最讓人手癢的<strong>「拔插銷救人、移車出庫、極限彈幕、數字攻塔、一筆畫救援、倍增跑酷、彩虹試管、反彈狙擊、拔螺絲拆板」</strong>九大經典玩法，打造成<strong>零假廣告、即點即玩、270 關實測保證可解</strong>的高質感 3×3 網頁街機廳！
               </p>
               <!-- 3-SECOND ABOVE-THE-FOLD INSTANT PLAY STRIP -->
               <div class="quick-launch-row">
-                <button type="button" class="quick-primary" id="heroInstantPlayBtn">⚡ 3 秒隨機馬上玩</button>
+                <button type="button" class="quick-primary" id="heroInstantPlayBtn">立即隨機開局 →</button>
                 <a class="quick-pill quick-route" href="./stickman-pin-rescue/">📍 拔插銷</a>
                 <a class="quick-pill quick-route" href="./stickman-crowd-runner/">🏃 倍增跑酷</a>
                 <a class="quick-pill quick-route" href="./stickman-ricochet-shot/">🏹 反彈狙擊</a>
                 <a class="quick-pill quick-route" href="./stickman-screw-jam/">🔩 拔螺絲</a>
                 <button type="button" class="quick-pill" id="hubSoundPackBtn" style="cursor:pointer;" title="全 9 款遊戲同步切換音效包">🎮 經典街機音</button>
                 <span class="quick-pill" id="hubGagCountPill" title="在各遊戲中觸發假廣告式搞笑翻車即可收集圖鑑＋領 +15💰 安慰獎！">🤡 翻車圖鑑 0/18</span>
-                <a class="quick-pill" href="#wardrobeSection">👕 更衣室 & 每日題</a>
+                <button type="button" class="quick-pill" id="jumpWorkshopBtn" style="cursor:pointer;">更衣室與工坊</button>
               </div>
             </div>
           </div>
@@ -1140,8 +1447,18 @@
         </aside>
       </section>
 
+      <!-- STEAM COLLECTOR'S HALL VIEW SWITCHER (Keeps landing view calm & focused) -->
+      <nav class="hall-tabs" id="hallTabBar" aria-label="火柴人展廳分頁">
+        <div class="hall-tab-group">
+          <button type="button" class="hall-tab active" data-hall-tab="games">9 款精裝作品展廳</button>
+          <button type="button" class="hall-tab" data-hall-tab="daily">每日全球挑戰與獎盃殿堂</button>
+          <button type="button" class="hall-tab" data-hall-tab="studio">造型更衣室與名牌工坊</button>
+        </div>
+        <span class="hall-tab-meta">鍵盤 1–9 快速啟動機台</span>
+      </nav>
+
       <!-- FILTER & ROULETTE TOOLBAR (MOVED ABOVE THE FOLD FOR 3-SEC PLAY!) -->
-      <section class="toolbar">
+      <section class="toolbar" id="gamesToolbarSection">
         <div class="filters">
           <button class="filter-btn active" data-filter="all">全部機台 (9)</button>
           <button class="filter-btn" data-filter="pin">📍 拔插銷</button>
@@ -1508,7 +1825,7 @@
       </section>
 
       <!-- CROSS-GAME STICKMAN DRESSING ROOM + UNIFIED GACHA & STEAM SAVE BACKUP -->
-      <section class="studio-panel" aria-label="火柴人跨作更衣室與統合名片扭蛋">
+      <section class="studio-panel" id="studioPanelSection" aria-label="火柴人跨作更衣室與統合名片扭蛋">
         <div class="studio-card">
           <div class="shelf-head">
             <span>👕 火柴人更衣室（9 款遊戲即時同步換裝）</span>
@@ -3854,6 +4171,36 @@
         requestAnimationFrame(animatePortals);
       }
       requestAnimationFrame(animatePortals);
+    </script>
+  
+    <script>
+      (function initCollectorHallTabs() {
+        const tabs = [...document.querySelectorAll('[data-hall-tab]')];
+        const toolbar = document.getElementById('gamesToolbarSection');
+        const grid = document.getElementById('gameGrid');
+        const daily = document.getElementById('wardrobeSection');
+        const studio = document.getElementById('studioPanelSection');
+        if (!tabs.length || !grid || !daily || !studio) return;
+
+        function setTab(name) {
+          tabs.forEach((b) => b.classList.toggle('active', b.dataset.hallTab === name));
+          if (toolbar) toolbar.classList.toggle('hall-pane-hidden', name !== 'games');
+          grid.classList.toggle('hall-pane-hidden', name !== 'games');
+          daily.classList.toggle('hall-pane-hidden', name !== 'daily');
+          studio.classList.toggle('hall-pane-hidden', name !== 'studio');
+        }
+
+        tabs.forEach((b) => b.addEventListener('click', () => setTab(b.dataset.hallTab)));
+        const jumpBtn = document.getElementById('jumpWorkshopBtn');
+        if (jumpBtn) {
+          jumpBtn.addEventListener('click', () => {
+            setTab('studio');
+            studio.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          });
+        }
+        // Start clean & focused on the 9 Collector's Poster Cards (unless hash explicitly asks for #wardrobeSection)
+        setTab(location.hash === '#wardrobeSection' ? 'studio' : 'games');
+      })();
     </script>
   </body>
 </html>

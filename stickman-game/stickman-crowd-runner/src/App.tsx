@@ -35,6 +35,7 @@ import {
 } from './storage';
 import { sound } from './audio';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { shouldStartOnTitleSplash, SteamTitleSplash } from './SteamTitleSplash';
 import { recordStreakWin } from './arcadeJuice';
 
 type ScreenState =
@@ -63,6 +64,7 @@ function computeIqTitle(score: number, cleared: number): string {
 }
 
 export function App() {
+  const [showTitleSplash, setShowTitleSplash] = useState<boolean>(() => shouldStartOnTitleSplash());
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const [screen, setScreen] = useState<ScreenState>({ view: 'hub' });
   const [muted, setMuted] = useState<boolean>(() => sound.isMuted());
@@ -289,6 +291,32 @@ export function App() {
       : '../../#stickman-game';
   const siblingHref = (slug: string) =>
     inLocalDist ? `../../${slug}/dist/index.html` : isFileProtocol ? `../${slug}/index.html` : `../${slug}/`;
+
+  if (showTitleSplash && screen.view === 'hub') {
+    const clearedCount = Object.values(save.runnerStars).filter((v) => v > 0).length;
+    const nextIdxRaw = RUNNER_LEVELS.findIndex((l) => !save.runnerStars[l.id]);
+    const nextIdx = nextIdxRaw === -1 ? 0 : nextIdxRaw;
+    return (
+      <SteamTitleSplash
+        episodeNo="06"
+        title="倍增跑酷"
+        subtitle="Stickman: Math Gate Runner"
+        tagline="邊衝刺邊開火洗白紅門、踩中 ×3 倍增門壯大千人火柴人軍團，正面碾碎終點巨魔。"
+        pace="15–30 秒"
+        scaleLabel="30 關＋無盡"
+        accentHex="#22d3ee"
+        edgeHex="#155e75"
+        totalStars={totalStars}
+        clearedCount={clearedCount}
+        nextStageNumber={nextIdx + 1}
+        onQuickPlay={() => {
+          setShowTitleSplash(false);
+          setScreen({ view: 'run', levelIdx: nextIdx });
+        }}
+        onOpenHub={() => setShowTitleSplash(false)}
+      />
+    );
+  }
 
   return (
     <div className="min-h-dvh w-full bg-[radial-gradient(circle_at_50%_0%,#0a2a4a_0%,#090d16_62%,#020617_100%)] text-slate-100 flex flex-col">

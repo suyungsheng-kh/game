@@ -1088,6 +1088,18 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
                   ? 'rgba(42, 22, 26, 0.34)'
                   : 'rgba(15, 23, 42, 0.28)';
             ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
+            const parkVig = ctx.createRadialGradient(
+              STAGE_SIZE * 0.5,
+              STAGE_SIZE * 0.5,
+              STAGE_SIZE * 0.24,
+              STAGE_SIZE * 0.5,
+              STAGE_SIZE * 0.5,
+              STAGE_SIZE * 0.74
+            );
+            parkVig.addColorStop(0, 'rgba(0,0,0,0)');
+            parkVig.addColorStop(1, 'rgba(5,7,15,0.48)');
+            ctx.fillStyle = parkVig;
+            ctx.fillRect(0, 0, STAGE_SIZE, STAGE_SIZE);
             ctx.restore();
           }
 

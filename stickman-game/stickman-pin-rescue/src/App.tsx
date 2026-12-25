@@ -34,6 +34,7 @@ import {
 } from './storage';
 import { sound } from './audio';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { shouldStartOnTitleSplash, SteamTitleSplash } from './SteamTitleSplash';
 import { recordStreakWin } from './arcadeJuice';
 
 type ScreenState =
@@ -56,6 +57,7 @@ function computeIqTitle(score: number, cleared: number): string {
 }
 
 export function App() {
+  const [showTitleSplash, setShowTitleSplash] = useState<boolean>(() => shouldStartOnTitleSplash());
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const [screen, setScreen] = useState<ScreenState>({ view: 'hub' });
   const [muted, setMuted] = useState<boolean>(() => sound.isMuted());
@@ -276,6 +278,32 @@ export function App() {
       : '../../#stickman-game';
   const siblingHref = (slug: string) =>
     inLocalDist ? `../../${slug}/dist/index.html` : isFileProtocol ? `../${slug}/index.html` : `../${slug}/`;
+
+  if (showTitleSplash && screen.view === 'hub') {
+    const clearedCount = Object.values(save.pinStars).filter((v) => v > 0).length;
+    const nextIdxRaw = PIN_LEVELS.findIndex((l) => !save.pinStars[l.id]);
+    const nextIdx = nextIdxRaw === -1 ? 0 : nextIdxRaw;
+    return (
+      <SteamTitleSplash
+        episodeNo="01"
+        title="拔插銷救人"
+        subtitle="Stickman: Pin Rescue"
+        tagline="觀察岩漿、水柱與強酸的物理連鎖，抽走對的那根插銷，把火柴人與寶箱完整帶出火山地牢。"
+        pace="30–90 秒"
+        scaleLabel="30 關＋無盡"
+        accentHex="#f5b942"
+        edgeHex="#92400e"
+        totalStars={totalStars}
+        clearedCount={clearedCount}
+        nextStageNumber={nextIdx + 1}
+        onQuickPlay={() => {
+          setShowTitleSplash(false);
+          setScreen({ view: 'pin', levelIdx: nextIdx });
+        }}
+        onOpenHub={() => setShowTitleSplash(false)}
+      />
+    );
+  }
 
   return (
     <div className="min-h-dvh w-full bg-[radial-gradient(circle_at_50%_0%,#291d0e_0%,#090d16_62%,#020617_100%)] text-slate-100 flex flex-col">

@@ -35,6 +35,7 @@ import {
 } from './storage';
 import { sound } from './audio';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { shouldStartOnTitleSplash, SteamTitleSplash } from './SteamTitleSplash';
 import { recordStreakWin } from './arcadeJuice';
 
 type ScreenState =
@@ -65,6 +66,7 @@ function computeIqTitle(score: number, cleared: number): string {
 }
 
 export function App() {
+  const [showTitleSplash, setShowTitleSplash] = useState<boolean>(() => shouldStartOnTitleSplash());
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const [screen, setScreen] = useState<ScreenState>({ view: 'hub' });
   const [muted, setMuted] = useState<boolean>(() => sound.isMuted());
@@ -296,6 +298,32 @@ export function App() {
       : '../../#stickman-game';
   const siblingHref = (slug: string) =>
     inLocalDist ? `../../${slug}/dist/index.html` : isFileProtocol ? `../${slug}/index.html` : `../${slug}/`;
+
+  if (showTitleSplash && screen.view === 'hub') {
+    const clearedCount = Object.values(save.drawStars).filter((v) => v > 0).length;
+    const nextIdxRaw = DRAW_LEVELS.findIndex((l) => !save.drawStars[l.id]);
+    const nextIdx = nextIdxRaw === -1 ? 0 : nextIdxRaw;
+    return (
+      <SteamTitleSplash
+        episodeNo="05"
+        title="一筆畫救援"
+        subtitle="Stickman: Draw to Save"
+        tagline="只畫一筆剛體護盾，在真實物理引擎下穩穩擋住殺人蜂群、滾石、岩漿與定時炸彈。"
+        pace="10–30 秒"
+        scaleLabel="30 關＋無盡"
+        accentHex="#facc15"
+        edgeHex="#854d0e"
+        totalStars={totalStars}
+        clearedCount={clearedCount}
+        nextStageNumber={nextIdx + 1}
+        onQuickPlay={() => {
+          setShowTitleSplash(false);
+          setScreen({ view: 'draw', levelIdx: nextIdx });
+        }}
+        onOpenHub={() => setShowTitleSplash(false)}
+      />
+    );
+  }
 
   return (
     <div className="min-h-dvh w-full bg-[radial-gradient(circle_at_50%_0%,#07302a_0%,#090d16_62%,#020617_100%)] text-slate-100 flex flex-col">

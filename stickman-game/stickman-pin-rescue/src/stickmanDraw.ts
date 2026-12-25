@@ -89,35 +89,49 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
   ctx.strokeStyle = bodyColor;
   ctx.lineWidth = 4.5;
 
-  // Legs
-  ctx.beginPath();
-  if (pose === 'walk') {
-    const swing = Math.sin(time * 13) * 9;
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(-swing, -9);
-    ctx.lineTo(-swing * 1.1, 0);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(swing, -9);
-    ctx.lineTo(swing * 1.1, 0);
-  } else if (pose === 'cheer') {
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(-9, -8);
-    ctx.lineTo(-11, 0);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(9, -8);
-    ctx.lineTo(11, 0);
-  } else if (pose === 'bonked') {
-    ctx.moveTo(0, -12);
-    ctx.lineTo(-12, -4);
-    ctx.moveTo(0, -12);
-    ctx.lineTo(11, -2);
-  } else {
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(-7, 0);
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(7, 0);
-  }
-  ctx.stroke();
+  // Legs (with full 2.5D thick cel-ink outline + core fill + tubular specular highlight!)
+  const traceLegs = () => {
+    ctx.beginPath();
+    if (pose === 'walk') {
+      const swing = Math.sin(time * 13) * 9;
+      ctx.moveTo(0, hipY);
+      ctx.lineTo(-swing, -9);
+      ctx.lineTo(-swing * 1.1, 0);
+      ctx.moveTo(0, hipY);
+      ctx.lineTo(swing, -9);
+      ctx.lineTo(swing * 1.1, 0);
+    } else if (pose === 'cheer') {
+      ctx.moveTo(0, hipY);
+      ctx.lineTo(-9, -8);
+      ctx.lineTo(-11, 0);
+      ctx.moveTo(0, hipY);
+      ctx.lineTo(9, -8);
+      ctx.lineTo(11, 0);
+    } else if (pose === 'bonked') {
+      ctx.moveTo(0, -12);
+      ctx.lineTo(-12, -4);
+      ctx.moveTo(0, -12);
+      ctx.lineTo(11, -2);
+    } else {
+      ctx.moveTo(0, hipY);
+      ctx.lineTo(-7, 0);
+      ctx.moveTo(0, hipY);
+      ctx.lineTo(7, 0);
+    }
+    ctx.stroke();
+  };
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 6.6;
+  traceLegs();
+  ctx.strokeStyle = bodyColor;
+  ctx.lineWidth = 4.2;
+  traceLegs();
+  ctx.save();
+  ctx.translate(-0.85, -0.8);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+  ctx.lineWidth = 1.25;
+  traceLegs();
+  ctx.restore();
 
   // Torso (with 2.5D dark ink outline + cylindrical top-left highlight!)
   const actualHipY = pose === 'bonked' ? -12 : hipY;
@@ -145,50 +159,64 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
   ctx.strokeStyle = bodyColor;
   ctx.lineWidth = 4.5;
 
-  // Arms
-  ctx.beginPath();
-  if (pose === 'cheer') {
-    const wave = Math.sin(time * 12) * 3;
-    ctx.moveTo(0, actualNeckY + 3);
-    ctx.lineTo(-13, actualNeckY - 11 + wave);
-    ctx.moveTo(0, actualNeckY + 3);
-    ctx.lineTo(13, actualNeckY - 11 - wave);
-  } else if (pose === 'panic') {
-    ctx.moveTo(0, actualNeckY + 3);
-    ctx.lineTo(-12, headY - 1);
-    ctx.moveTo(0, actualNeckY + 3);
-    ctx.lineTo(12, headY - 1);
-  } else if (pose === 'hostage') {
-    // Waving hands pleading for rescue!
-    const wave = Math.sin(time * 10) * 4;
-    ctx.moveTo(0, actualNeckY + 4);
-    ctx.lineTo(-11, actualNeckY - 5 + wave);
-    ctx.moveTo(0, actualNeckY + 4);
-    ctx.lineTo(11, actualNeckY - 5 - wave);
-  } else if (isGoblin) {
-    const clubBob = Math.sin(time * 5.5) * 3;
-    ctx.moveTo(0, actualNeckY + 4);
-    ctx.lineTo(-10, actualNeckY + 11);
-    ctx.moveTo(0, actualNeckY + 4);
-    ctx.lineTo(12, actualNeckY + 2 + clubBob);
-  } else if (hasSword || pose === 'knight') {
-    ctx.moveTo(0, actualNeckY + 4);
-    ctx.lineTo(-9, actualNeckY + 12);
-    ctx.moveTo(0, actualNeckY + 4);
-    ctx.lineTo(13, actualNeckY + 3);
-  } else if (pose === 'walk') {
-    const swing = Math.sin(time * 13) * 8;
-    ctx.moveTo(0, actualNeckY + 4);
-    ctx.lineTo(swing, actualNeckY + 13);
-    ctx.moveTo(0, actualNeckY + 4);
-    ctx.lineTo(-swing, actualNeckY + 13);
-  } else {
-    ctx.moveTo(0, actualNeckY + 4);
-    ctx.lineTo(-10, actualNeckY + 13);
-    ctx.moveTo(0, actualNeckY + 4);
-    ctx.lineTo(10, actualNeckY + 13);
-  }
-  ctx.stroke();
+  // Arms (full 2.5D thick cel-ink outline + core fill + tubular specular highlight!)
+  const traceArms = () => {
+    ctx.beginPath();
+    if (pose === 'cheer') {
+      const wave = Math.sin(time * 12) * 3;
+      ctx.moveTo(0, actualNeckY + 3);
+      ctx.lineTo(-13, actualNeckY - 11 + wave);
+      ctx.moveTo(0, actualNeckY + 3);
+      ctx.lineTo(13, actualNeckY - 11 - wave);
+    } else if (pose === 'panic') {
+      ctx.moveTo(0, actualNeckY + 3);
+      ctx.lineTo(-12, headY - 1);
+      ctx.moveTo(0, actualNeckY + 3);
+      ctx.lineTo(12, headY - 1);
+    } else if (pose === 'hostage') {
+      // Waving hands pleading for rescue!
+      const wave = Math.sin(time * 10) * 4;
+      ctx.moveTo(0, actualNeckY + 4);
+      ctx.lineTo(-11, actualNeckY - 5 + wave);
+      ctx.moveTo(0, actualNeckY + 4);
+      ctx.lineTo(11, actualNeckY - 5 - wave);
+    } else if (isGoblin) {
+      const clubBob = Math.sin(time * 5.5) * 3;
+      ctx.moveTo(0, actualNeckY + 4);
+      ctx.lineTo(-10, actualNeckY + 11);
+      ctx.moveTo(0, actualNeckY + 4);
+      ctx.lineTo(12, actualNeckY + 2 + clubBob);
+    } else if (hasSword || pose === 'knight') {
+      ctx.moveTo(0, actualNeckY + 4);
+      ctx.lineTo(-9, actualNeckY + 12);
+      ctx.moveTo(0, actualNeckY + 4);
+      ctx.lineTo(13, actualNeckY + 3);
+    } else if (pose === 'walk') {
+      const swing = Math.sin(time * 13) * 8;
+      ctx.moveTo(0, actualNeckY + 4);
+      ctx.lineTo(swing, actualNeckY + 13);
+      ctx.moveTo(0, actualNeckY + 4);
+      ctx.lineTo(-swing, actualNeckY + 13);
+    } else {
+      ctx.moveTo(0, actualNeckY + 4);
+      ctx.lineTo(-10, actualNeckY + 13);
+      ctx.moveTo(0, actualNeckY + 4);
+      ctx.lineTo(10, actualNeckY + 13);
+    }
+    ctx.stroke();
+  };
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 6.4;
+  traceArms();
+  ctx.strokeStyle = bodyColor;
+  ctx.lineWidth = 4.1;
+  traceArms();
+  ctx.save();
+  ctx.translate(-0.85, -0.8);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
+  ctx.lineWidth = 1.25;
+  traceArms();
+  ctx.restore();
 
   // Goblin club
   if (isGoblin) {
@@ -299,10 +327,18 @@ export function drawStickman(ctx: CanvasRenderingContext2D, opts: DrawStickmanOp
   ctx.stroke();
 
   if (!isBurnt) {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
     ctx.beginPath();
     ctx.ellipse(-headR * 0.34, actualHeadY - headR * 0.36, headR * 0.28, headR * 0.16, -0.55, 0, Math.PI * 2);
     ctx.fill();
+    // Warm Dungeon Rim-Light Bounce Crescent (blends foreground stickman into volcanic cavern art!)
+    ctx.save();
+    ctx.strokeStyle = isGoblin ? 'rgba(253, 186, 116, 0.55)' : 'rgba(254, 215, 170, 0.62)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, actualHeadY, headR - 1.7, Math.PI * 0.12, Math.PI * 0.72);
+    ctx.stroke();
+    ctx.restore();
   }
 
   // Signature Headband & Wearable Skin Accessories!

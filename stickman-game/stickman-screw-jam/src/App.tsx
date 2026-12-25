@@ -17,6 +17,7 @@ import {
   ScrewSaveData,
 } from './storage';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { shouldStartOnTitleSplash, SteamTitleSplash } from './SteamTitleSplash';
 import { EndlessMutatorModal } from './EndlessMutatorModal';
 import {
   buildViralShareText,
@@ -33,6 +34,7 @@ import {
 import { sound } from './audio';
 
 export function App() {
+  const [showTitleSplash, setShowTitleSplash] = useState<boolean>(() => shouldStartOnTitleSplash());
   const dailyInfo = useMemo(() => getDailySeedInfo(), []);
   const dailyStageIndices = useMemo(() => getDailyStageIndices('screw', SCREW_LEVELS.length, 5), []);
   const [save, setSave] = useState<ScrewSaveData>(() => loadScrewSave());
@@ -237,6 +239,32 @@ export function App() {
           />
         )}
       </div>
+    );
+  }
+
+  if (showTitleSplash) {
+    const clearedCount = Object.values(save.screwStars).filter((v) => v > 0).length;
+    const nextIdxRaw = SCREW_LEVELS.findIndex((l) => !save.screwStars[l.id]);
+    const nextIdx = nextIdxRaw === -1 ? 0 : nextIdxRaw;
+    return (
+      <SteamTitleSplash
+        episodeNo="09"
+        title="拔螺絲拆鐵板"
+        subtitle="Stickman: Screw Jam"
+        tagline="看穿疊層鋼板的遮孔機關與黃金鎖栓，依序旋下每顆螺絲，享受重鐵片轟然墜落的解壓快感。"
+        pace="30–90 秒"
+        scaleLabel="30 關＋無盡"
+        accentHex="#fb923c"
+        edgeHex="#9a3412"
+        totalStars={totalStars}
+        clearedCount={clearedCount}
+        nextStageNumber={nextIdx + 1}
+        onQuickPlay={() => {
+          setShowTitleSplash(false);
+          setActiveLevel(SCREW_LEVELS[nextIdx]);
+        }}
+        onOpenHub={() => setShowTitleSplash(false)}
+      />
     );
   }
 

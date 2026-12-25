@@ -27,6 +27,38 @@ export interface BrandStickmanOpts {
 
 export const INK = '#0f172a';
 
+// Cached 96x96 Offscreen Procedural Micro-Grain Texture (0-quota illustrated richness!)
+let cachedGrainPattern: CanvasPattern | null | undefined;
+function getArcadeGrainPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  if (cachedGrainPattern !== undefined) return cachedGrainPattern;
+  if (typeof document === 'undefined') {
+    cachedGrainPattern = null;
+    return null;
+  }
+  const c = document.createElement('canvas');
+  c.width = 96;
+  c.height = 96;
+  const g = c.getContext('2d');
+  if (!g) {
+    cachedGrainPattern = null;
+    return null;
+  }
+  const img = g.createImageData(96, 96);
+  let seed = 133791;
+  for (let i = 0; i < img.data.length; i += 4) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const v = (seed >>> 24) & 255;
+    img.data[i] = v;
+    img.data[i + 1] = v;
+    img.data[i + 2] = v;
+    img.data[i + 3] = 10;
+  }
+  g.putImageData(img, 0, 0);
+  cachedGrainPattern = ctx.createPattern(c, 'repeat');
+  return cachedGrainPattern;
+}
+
+
 // Cached Nano Banana High-Res Hand-Painted Stage Backdrop (./art/stage-bg.jpg)
 let cachedStageBg: HTMLImageElement | null = null;
 function getStageBgImage(): HTMLImageElement | null {
@@ -94,6 +126,38 @@ export function drawChapterBackdrop(
     }
     ctx.fillStyle = glaze;
     ctx.fillRect(0, 0, w, h);
+
+    // Subtle Volumetric Diagonal Light Shafts (Steam illustrated stage atmosphere)
+    const shaftCol =
+      chapter === 1
+        ? 'rgba(186, 230, 253, 0.065)'
+        : chapter === 2
+          ? 'rgba(253, 186, 116, 0.075)'
+          : 'rgba(251, 113, 133, 0.075)';
+    ctx.fillStyle = shaftCol;
+    for (let s = 0; s < 3; s++) {
+      const bx = w * (0.14 + s * 0.32) + Math.sin(timeSec * 0.45 + s * 2) * 14;
+      ctx.beginPath();
+      ctx.moveTo(bx, 0);
+      ctx.lineTo(bx + w * 0.12, 0);
+      ctx.lineTo(bx - w * 0.06, h);
+      ctx.lineTo(bx - w * 0.18, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Cinematic Radial Vignette + Procedural Micro-Grain Overlay
+    const vig = ctx.createRadialGradient(w * 0.5, h * 0.46, Math.min(w, h) * 0.22, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(1, 'rgba(4, 6, 14, 0.52)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
+
+    const grain = getArcadeGrainPattern(ctx);
+    if (grain) {
+      ctx.fillStyle = grain;
+      ctx.fillRect(0, 0, w, h);
+    }
     ctx.restore();
   }
 
@@ -591,10 +655,19 @@ export function drawBrandStickman(ctx: CanvasRenderingContext2D, o: BrandStickma
   ctx.stroke();
 
   // Crisp 3D Forehead Specular Gloss Bean!
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
   ctx.beginPath();
   ctx.ellipse(-headR * 0.34, headY - headR * 0.38, headR * 0.28, headR * 0.15, -0.55, 0, Math.PI * 2);
   ctx.fill();
+
+  // Warm/Cool Environmental Bounce Rim-Light Crescent (blends foreground into painted backdrop!)
+  ctx.save();
+  ctx.strokeStyle = isBoss || isDemon ? 'rgba(253, 186, 116, 0.58)' : 'rgba(186, 230, 253, 0.58)';
+  ctx.lineWidth = 1.45;
+  ctx.beginPath();
+  ctx.arc(0, headY, headR - 1.5, Math.PI * 0.12, Math.PI * 0.72);
+  ctx.stroke();
+  ctx.restore();
 
   // Headband across forehead + subtle top specular glint
   if (hbColor) {

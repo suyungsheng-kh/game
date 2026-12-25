@@ -1547,8 +1547,20 @@ export class NeonTerritoryEngine {
       const dw = barrageBg.naturalWidth * sc;
       const dh = barrageBg.naturalHeight * sc;
       ctx.save();
-      ctx.globalAlpha = 0.52;
+      ctx.globalAlpha = 0.58;
       ctx.drawImage(barrageBg, (CANVAS_W - dw) * 0.5, (CANVAS_H - dh) * 0.5, dw, dh);
+      const bVig = ctx.createRadialGradient(
+        CANVAS_W * 0.5,
+        CANVAS_H * 0.5,
+        Math.min(CANVAS_W, CANVAS_H) * 0.2,
+        CANVAS_W * 0.5,
+        CANVAS_H * 0.5,
+        Math.max(CANVAS_W, CANVAS_H) * 0.72
+      );
+      bVig.addColorStop(0, 'rgba(0,0,0,0)');
+      bVig.addColorStop(1, 'rgba(4,6,14,0.62)');
+      ctx.fillStyle = bVig;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
       ctx.restore();
     }
 

@@ -17,6 +17,7 @@ import {
   RicochetSaveData,
 } from './storage';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { shouldStartOnTitleSplash, SteamTitleSplash } from './SteamTitleSplash';
 import { EndlessMutatorModal } from './EndlessMutatorModal';
 import {
   buildViralShareText,
@@ -33,6 +34,7 @@ import {
 import { sound } from './audio';
 
 export function App() {
+  const [showTitleSplash, setShowTitleSplash] = useState<boolean>(() => shouldStartOnTitleSplash());
   const [save, setSave] = useState<RicochetSaveData>(() => loadRicochetSave());
   const [activeLevel, setActiveLevel] = useState<RicochetLevelDef | null>(null);
   const [endlessFloor, setEndlessFloor] = useState<number | null>(null);
@@ -278,6 +280,32 @@ export function App() {
           />
         )}
       </div>
+    );
+  }
+
+  if (showTitleSplash) {
+    const clearedCount = Object.values(save.ricochetStars).filter((v) => v > 0).length;
+    const nextIdxRaw = RICOCHET_LEVELS.findIndex((l) => !save.ricochetStars[l.id]);
+    const nextIdx = nextIdxRaw === -1 ? 0 : nextIdxRaw;
+    return (
+      <SteamTitleSplash
+        episodeNo="08"
+        title="神射反彈狙擊"
+        subtitle="Stickman: Ricochet Shot"
+        tagline="善用鋼牆、45° 斜鏡、空間傳送門與 TNT 炸桶，算準反彈折線，一發清場全部特務目標。"
+        pace="15–45 秒"
+        scaleLabel="30 關＋無盡"
+        accentHex="#f87171"
+        edgeHex="#991b1b"
+        totalStars={totalStars}
+        clearedCount={clearedCount}
+        nextStageNumber={nextIdx + 1}
+        onQuickPlay={() => {
+          setShowTitleSplash(false);
+          setActiveLevel(RICOCHET_LEVELS[nextIdx]);
+        }}
+        onOpenHub={() => setShowTitleSplash(false)}
+      />
     );
   }
 

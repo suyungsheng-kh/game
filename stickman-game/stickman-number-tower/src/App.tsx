@@ -39,6 +39,7 @@ import {
 } from './storage';
 import { sound } from './audio';
 import { ArcadeMetaBar } from './ArcadeMetaBar';
+import { shouldStartOnTitleSplash, SteamTitleSplash } from './SteamTitleSplash';
 import { recordStreakWin } from './arcadeJuice';
 
 type ScreenState =
@@ -61,6 +62,7 @@ function computeIqTitle(score: number, cleared: number): string {
 }
 
 export function App() {
+  const [showTitleSplash, setShowTitleSplash] = useState<boolean>(() => shouldStartOnTitleSplash());
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const [screen, setScreen] = useState<ScreenState>({ view: 'hub' });
   const [muted, setMuted] = useState<boolean>(() => sound.isMuted());
@@ -288,6 +290,32 @@ export function App() {
       : '../../#stickman-game';
   const siblingHref = (slug: string) =>
     inLocalDist ? `../../${slug}/dist/index.html` : isFileProtocol ? `../${slug}/index.html` : `../${slug}/`;
+
+  if (showTitleSplash && screen.view === 'hub') {
+    const clearedCount = Object.values(save.towerStars).filter((v) => v > 0).length;
+    const nextIdxRaw = TOWER_LEVELS.findIndex((l) => !save.towerStars[l.id]);
+    const nextIdx = nextIdxRaw === -1 ? 0 : nextIdxRaw;
+    return (
+      <SteamTitleSplash
+        episodeNo="04"
+        title="數字攻塔"
+        subtitle="Stickman: Number Tower"
+        tagline="先加還是先乘？算準每一層的戰力滾雪球、引爆十字火藥桶，一路推翻整座敵方摩天塔。"
+        pace="30–90 秒"
+        scaleLabel="30 關＋無盡"
+        accentHex="#c084fc"
+        edgeHex="#581c87"
+        totalStars={totalStars}
+        clearedCount={clearedCount}
+        nextStageNumber={nextIdx + 1}
+        onQuickPlay={() => {
+          setShowTitleSplash(false);
+          setScreen({ view: 'tower', levelIdx: nextIdx });
+        }}
+        onOpenHub={() => setShowTitleSplash(false)}
+      />
+    );
+  }
 
   return (
     <div className="min-h-dvh w-full bg-[radial-gradient(circle_at_50%_0%,#24124d_0%,#090d16_62%,#020617_100%)] text-slate-100 flex flex-col">
