@@ -30,7 +30,7 @@
 | :--- | :--- | :--- | :--- |
 | **🧳 最後一格**<br>*(One More Slot · Demo)* | [`steam-demos/one-more-slot/`](./steam-demos/one-more-slot) | 60 秒搶貨塞箱試玩版（第一期完整流程、連鎖遺物體驗，完整版含 4 禁區與三結局） | [免費試玩](https://suyungsheng-kh.github.io/game/steam-demos/one-more-slot/) |
 | **🏛️ 破曉神域**<br>*(Dawn of Myths · Demo)* | [`steam-demos/dawn-of-myths/`](./steam-demos/dawn-of-myths) | 等角 2.5D 城建塔防試玩版（第 1～2 章、3 位神話主角、3 場危機快打） | [免費試玩](https://suyungsheng-kh.github.io/game/steam-demos/dawn-of-myths/) |
-| **🌍 奇觀紀元**<br>*(Epoch of Wonders · Demo)* | [`steam-demos/epoch-of-wonders/`](./steam-demos/epoch-of-wonders) | 古文明城建策略試玩版（前三章戰役、基礎文明與地貌試玩） | [免費試玩](https://suyungsheng-kh.github.io/game/steam-demos/epoch-of-wonders/) |
+| **🌍 奇觀紀元**<br>*(Epoch of Wonders · Demo)* | [`steam-demos/epoch-of-wonders/`](./steam-demos/epoch-of-wonders) | 古文明城建策略試玩版（教學、一城傳五朝前兩朝、第 1～2 章、前 3 場危機、自由開局） | [免費試玩](https://suyungsheng-kh.github.io/game/steam-demos/epoch-of-wonders/) |
 
 ---
 
