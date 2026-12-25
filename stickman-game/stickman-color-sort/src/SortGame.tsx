@@ -26,8 +26,10 @@ import {
 import {
   addSharedWalletCoins,
   arcadeBgm,
+  drawSharedParticle,
   haptic,
   playComboChime,
+  playSharedSfx,
   recordStreakLoss,
 } from './arcadeJuice';
 import { sound } from './audio';
@@ -335,6 +337,7 @@ export const SortGame: React.FC<SortGameProps> = ({
     if (sel === null) {
       if (st.tubes[idx].length === 0 || isTubeComplete(st.tubes[idx])) return;
       sound.playGlassSelect();
+      playSharedSfx('glass', 0.28);
       haptic('tap');
       setSelectedIdx(idx);
       return;
@@ -351,6 +354,7 @@ export const SortGame: React.FC<SortGameProps> = ({
       // Switch selection cleanly if clicking another non-empty tube, else shake
       if (st.tubes[idx].length > 0 && !isTubeComplete(st.tubes[idx])) {
         sound.playGlassSelect();
+      playSharedSfx('glass', 0.28);
         haptic('tap');
         setSelectedIdx(idx);
       } else {
@@ -880,9 +884,10 @@ export const SortGame: React.FC<SortGameProps> = ({
             }
           }
 
-          // Sparks & Manga Callouts
+          // Sparks & Manga Callouts (Kenney CC0 crystal star glow!)
           for (const sp of rt.sparks) {
             const a = Math.max(0, 1 - sp.life / sp.maxLife);
+            drawSharedParticle(ctx, 'star', sp.x, sp.y, sp.r * 4.4 * a + 6, a * 0.82, sp.life * 5, true);
             ctx.fillStyle = sp.color;
             ctx.globalAlpha = a;
             ctx.beginPath();

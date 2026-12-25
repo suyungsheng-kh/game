@@ -1,5 +1,5 @@
 import { sound } from './audio';
-import { arcadeBgm, getActiveSkinColors, haptic, playComboChime } from './arcadeJuice';
+import { arcadeBgm, drawSharedParticle, getActiveSkinColors, haptic, playComboChime } from './arcadeJuice';
 import { BarrageCampaignLevel } from './campaignLevels';
 import {
   Bullet,
@@ -2573,9 +2573,10 @@ export class NeonTerritoryEngine {
   }
 
   private renderEffects(ctx: CanvasRenderingContext2D) {
-    // Sparks
+    // Sparks (with Kenney CC0 additive plasma flare!)
     for (const sp of this.sparks) {
       const alpha = Math.max(0, sp.life / sp.maxLife);
+      drawSharedParticle(ctx, 'flare', sp.x, sp.y, sp.size * 4.2 + 4, alpha * 0.75, sp.life * 7, true);
       ctx.fillStyle = sp.color;
       ctx.globalAlpha = alpha;
       ctx.beginPath();

@@ -28,8 +28,10 @@ import {
 import {
   addSharedWalletCoins,
   arcadeBgm,
+  drawSharedParticle,
   haptic,
   playComboChime,
+  playSharedSfx,
   recordStreakLoss,
 } from './arcadeJuice';
 import { sound } from './audio';
@@ -305,6 +307,7 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
         setSelectedHole(null);
       } else {
         sound.playUnscrew();
+        playSharedSfx('metal', 0.34);
         haptic('tap');
         setSelectedHole(holeId);
       }
@@ -375,6 +378,7 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
 
     if (res.newlyDropped.length > 0) {
       sound.playPlateDrop();
+      playSharedSfx('plate', 0.45);
       playComboChime(fxRef.current.combo++);
       haptic('combo');
       fxRef.current.shake = Math.max(fxRef.current.shake, 8.5);
@@ -974,9 +978,10 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
             }
           }
 
-          // 6. Sparks & Callouts
+          // 6. Sparks & Callouts (Kenney CC0 metallic spark flare!)
           for (const sp of fx.sparks) {
             const a = Math.max(0, 1 - sp.life / sp.maxLife);
+            drawSharedParticle(ctx, 'spark', sp.x, sp.y, sp.r * 4.5 * a + 5, a * 0.8, sp.life * 7, true);
             ctx.fillStyle = sp.color;
             ctx.globalAlpha = a;
             ctx.beginPath();

@@ -1,0 +1,5 @@
+Third-Party Public Domain (CC0 1.0) Assets Included in stickman-game/assets/:
+- Kenney Racing Pack (vehicles/, sprites/cone_straight.png, barrier_red.png, barrel_red.png)
+- Kenney Particle Pack (particles/)
+- Kenney Impact Sounds & Interface Sounds (sfx/)
+Source: https://kenney.nl/assets (CC0 1.0 Universal Public Domain)

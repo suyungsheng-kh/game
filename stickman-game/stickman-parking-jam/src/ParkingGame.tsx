@@ -10,7 +10,7 @@ import {
   findNextWinningMove,
 } from './parkingLevels';
 import { sound } from './audio';
-import { getActiveSkinColors, haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
+import { drawSharedParticle, getActiveSkinColors, getSharedImage, haptic, playComboChime, playSharedSfx, recordStreakLoss } from './arcadeJuice';
 
 // Cached Nano Banana Top-Down Neon Twilight City Frame
 let parkingStageBgImg: HTMLImageElement | null = null;
@@ -277,6 +277,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             if (Math.abs(cellPos - exitLane) < 0.75) {
               // Pedestrian collision!!
               sound.playCarHonk();
+            playSharedSfx('wood', 0.3);
               animRef.current.pedAngryId = ped.id;
               animRef.current.pedAngryTimer = 1.1;
               animRef.current.shake = 11;
@@ -474,36 +475,54 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
         });
       }
 
-      // Main chassis (cel-shaded dark ink outline + metallic sheen)
-      ctx.fillStyle = pal.body;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.roundRect(-w / 2, -h / 2, w, h, 12);
-      ctx.fill();
-      ctx.stroke();
+      // Main chassis: render crisp Kenney CC0 2.5D top-down vehicle sprite (with procedural fallback!)
+      const isLong = car.len >= 3;
+      const spriteMap: Record<string, string> = {
+        red: isLong ? 'assets/vehicles/car_red_3.png' : 'assets/vehicles/car_red_1.png',
+        amber: isLong ? 'assets/vehicles/car_yellow_3.png' : 'assets/vehicles/car_yellow_2.png',
+        yellow: isLong ? 'assets/vehicles/car_yellow_3.png' : 'assets/vehicles/car_yellow_2.png',
+        blue: isLong ? 'assets/vehicles/car_blue_3.png' : 'assets/vehicles/car_blue_1.png',
+        cyan: isLong ? 'assets/vehicles/car_blue_3.png' : 'assets/vehicles/car_blue_1.png',
+        green: isLong ? 'assets/vehicles/car_green_3.png' : 'assets/vehicles/car_green_1.png',
+        emerald: isLong ? 'assets/vehicles/car_green_3.png' : 'assets/vehicles/car_green_1.png',
+        purple: isLong ? 'assets/vehicles/car_black_3.png' : 'assets/vehicles/car_black_2.png',
+        pink: isLong ? 'assets/vehicles/car_red_3.png' : 'assets/vehicles/car_red_1.png',
+      };
+      const carSprite = getSharedImage(spriteMap[car.color] ?? (isLong ? 'assets/vehicles/car_blue_3.png' : 'assets/vehicles/car_blue_1.png'));
+      if (carSprite) {
+        ctx.save();
+        if (car.axis === 'h') {
+          ctx.rotate(Math.PI / 2);
+          ctx.drawImage(carSprite, -h / 2 - 1, -w / 2 - 1, h + 2, w + 2);
+        } else {
+          ctx.drawImage(carSprite, -w / 2 - 1, -h / 2 - 1, w + 2, h + 2);
+        }
+        ctx.restore();
+      } else {
+        ctx.fillStyle = pal.body;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.roundRect(-w / 2, -h / 2, w, h, 12);
+        ctx.fill();
+        ctx.stroke();
 
-      // Inner color trim stroke
-      ctx.strokeStyle = pal.border;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 10);
-      ctx.stroke();
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 10);
+        ctx.stroke();
 
-      // Glossy diagonal hood highlight
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 10);
-      ctx.clip();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-      ctx.beginPath();
-      ctx.moveTo(-w / 2, -h / 2);
-      ctx.lineTo(w * 0.2, -h / 2);
-      ctx.lineTo(-w * 0.15, h / 2);
-      ctx.lineTo(-w / 2, h / 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+        const cw = car.axis === 'h' ? w * 0.56 : w - 12;
+        const ch = car.axis === 'v' ? h * 0.56 : h - 12;
+        ctx.fillStyle = pal.roof;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 8);
+        ctx.fill();
+        ctx.stroke();
+      }
 
       // Recoil brake-light crimson flash!
       if (isRecoiling) {
@@ -524,17 +543,6 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
         }
         ctx.restore();
       }
-
-      // Cabin roof / sunroof
-      const cw = car.axis === 'h' ? w * 0.56 : w - 12;
-      const ch = car.axis === 'v' ? h * 0.56 : h - 12;
-      ctx.fillStyle = pal.roof;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 8);
-      ctx.fill();
-      ctx.stroke();
 
       // Sunroof 2.5D Sphere-Shaded Stickman Driver Head!
       ctx.fillStyle = '#0f172a';
@@ -1194,39 +1202,50 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             drawCurbSegment(LOT_ORIGIN + lotPx, start, LOT_ORIGIN + lotPx, end, level.curbs.right.includes(i), 'R');
           }
 
-          // 4. Draw Traffic Cones inside lot
+          // 4. Draw Traffic Cones inside lot (Kenney CC0 cone_straight.png with fallback!)
+          const coneImg = getSharedImage('assets/sprites/cone_straight.png');
           for (const cn of level.cones) {
             const cx = LOT_ORIGIN + (cn.col + 0.5) * CELL_SIZE;
             const cy = LOT_ORIGIN + (cn.row + 0.5) * CELL_SIZE;
-            ctx.fillStyle = '#ea580c';
-            ctx.strokeStyle = '#7c2d12';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.roundRect(cx - 15, cy - 15, 30, 30, 6);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(cx, cy, 9, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#f97316';
-            ctx.beginPath();
-            ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
-            ctx.fill();
+            if (coneImg) {
+              ctx.save();
+              ctx.shadowColor = 'rgba(2,6,23,0.55)';
+              ctx.shadowBlur = 6;
+              ctx.drawImage(coneImg, cx - 18, cy - 18, 36, 36);
+              ctx.restore();
+            } else {
+              ctx.fillStyle = '#ea580c';
+              ctx.strokeStyle = '#7c2d12';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.roundRect(cx - 15, cy - 15, 30, 30, 6);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#f97316';
+              ctx.beginPath();
+              ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
 
           const nowSec = now / 1000;
 
-          // 4.5 Draw Tire Smoke & Drift Dust Puffs
+          // 4.5 Draw Tire Smoke & Drift Dust Puffs (Kenney CC0 soft smoke sprite!)
           for (const sm of anim.smokes) {
-            const alpha = Math.max(0, (sm.life / sm.maxLife) * 0.55);
-            ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.fillStyle = '#e2e8f0';
-            ctx.beginPath();
-            ctx.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
+            const alpha = Math.max(0, (sm.life / sm.maxLife) * 0.62);
+            if (!drawSharedParticle(ctx, 'smoke', sm.x, sm.y, sm.r * 3.1, alpha)) {
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              ctx.fillStyle = '#e2e8f0';
+              ctx.beginPath();
+              ctx.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
           }
 
           // 5. Draw Parked & Sliding Cars

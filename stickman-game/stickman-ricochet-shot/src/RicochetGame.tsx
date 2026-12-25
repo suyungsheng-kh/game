@@ -25,8 +25,11 @@ import {
 import {
   addSharedWalletCoins,
   arcadeBgm,
+  drawSharedParticle,
+  getSharedImage,
   haptic,
   playComboChime,
+  playSharedSfx,
   recordStreakLoss,
 } from './arcadeJuice';
 import { sound } from './audio';
@@ -274,6 +277,7 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
       for (const ev of world.events) {
         if (ev.type === 'bounce') {
           sound.playBounce(ev.bounces ?? 1);
+          playSharedSfx('metal', 0.32);
           spawnSparks(ev.x, ev.y, '#fde047', 8);
           if ((ev.bounces ?? 0) >= 2) {
             calloutsRef.current.push({
@@ -534,21 +538,26 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
             }
             ctx.save();
             ctx.translate(cr.x, cr.y);
-            ctx.fillStyle = '#475569';
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.roundRect(-cr.size, -cr.size, cr.size * 2, cr.size * 2, 5);
-            ctx.fill();
-            ctx.stroke();
-            ctx.strokeStyle = '#cbd5e1';
-            ctx.lineWidth = 2.4;
-            ctx.beginPath();
-            ctx.moveTo(-cr.size + 5, -cr.size + 5);
-            ctx.lineTo(cr.size - 5, cr.size - 5);
-            ctx.moveTo(cr.size - 5, -cr.size + 5);
-            ctx.lineTo(-cr.size + 5, cr.size - 5);
-            ctx.stroke();
+            const crateSprite = getSharedImage('assets/sprites/sealed_crate.png');
+            if (crateSprite) {
+              ctx.drawImage(crateSprite, -cr.size * 1.12, -cr.size * 1.12, cr.size * 2.24, cr.size * 2.24);
+            } else {
+              ctx.fillStyle = '#475569';
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.roundRect(-cr.size, -cr.size, cr.size * 2, cr.size * 2, 5);
+              ctx.fill();
+              ctx.stroke();
+              ctx.strokeStyle = '#cbd5e1';
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.moveTo(-cr.size + 5, -cr.size + 5);
+              ctx.lineTo(cr.size - 5, cr.size - 5);
+              ctx.moveTo(cr.size - 5, -cr.size + 5);
+              ctx.lineTo(-cr.size + 5, cr.size - 5);
+              ctx.stroke();
+            }
             ctx.restore();
           }
 
@@ -557,31 +566,29 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
             if (barrel.exploded) {
               if (barrel.explosionAge < 0.45) {
                 const p = barrel.explosionAge / 0.45;
-                ctx.save();
-                ctx.globalAlpha = 1 - p;
-                const eg = ctx.createRadialGradient(barrel.x, barrel.y, 4, barrel.x, barrel.y, TNT_BLAST_R * (0.4 + p * 0.7));
-                eg.addColorStop(0, '#fef08a');
-                eg.addColorStop(0.5, '#f97316');
-                eg.addColorStop(1, 'rgba(220,38,38,0)');
-                ctx.fillStyle = eg;
-                ctx.beginPath();
-                ctx.arc(barrel.x, barrel.y, TNT_BLAST_R * (0.4 + p * 0.7), 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
+                const rad = TNT_BLAST_R * (0.4 + p * 0.7);
+                drawSharedParticle(ctx, 'ring', barrel.x, barrel.y, rad * 2.1, (1 - p) * 0.85, p * 2, true);
+                drawSharedParticle(ctx, 'flame', barrel.x, barrel.y, rad * 1.65, (1 - p) * 0.9, -p * 2.5, true);
+                drawSharedParticle(ctx, 'smoke', barrel.x, barrel.y, rad * 1.5, (1 - p) * 0.55, p);
               }
               continue;
             }
             ctx.save();
             ctx.translate(barrel.x, barrel.y);
-            ctx.fillStyle = '#dc2626';
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 2.8;
-            ctx.beginPath();
-            ctx.roundRect(-barrel.r, -barrel.r, barrel.r * 2, barrel.r * 2, 6);
-            ctx.fill();
-            ctx.stroke();
+            const barrelImg = getSharedImage('assets/sprites/barrel_red.png');
+            if (barrelImg) {
+              ctx.drawImage(barrelImg, -barrel.r * 1.15, -barrel.r * 1.15, barrel.r * 2.3, barrel.r * 2.3);
+            } else {
+              ctx.fillStyle = '#dc2626';
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 2.8;
+              ctx.beginPath();
+              ctx.roundRect(-barrel.r, -barrel.r, barrel.r * 2, barrel.r * 2, 6);
+              ctx.fill();
+              ctx.stroke();
+            }
             ctx.fillStyle = '#fef08a';
-            ctx.fillRect(-barrel.r + 2, -6, barrel.r * 2 - 4, 12);
+            ctx.fillRect(-barrel.r + 3, -6, barrel.r * 2 - 6, 12);
             ctx.fillStyle = '#0f172a';
             ctx.font = '900 10px system-ui, sans-serif';
             ctx.textAlign = 'center';
@@ -726,9 +733,10 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
             ctx.restore();
           }
 
-          // Sparks & Callouts
+          // Sparks & Callouts (Kenney CC0 additive flare glow!)
           for (const sp of sparksRef.current) {
             const a = Math.max(0, 1 - sp.life / sp.maxLife);
+            drawSharedParticle(ctx, 'flare', sp.x, sp.y, sp.r * 4.2 * a + 4, a * 0.85, sp.life * 6, true);
             ctx.fillStyle = sp.color;
             ctx.globalAlpha = a;
             ctx.beginPath();

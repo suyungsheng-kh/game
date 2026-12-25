@@ -97,11 +97,17 @@ jobs:
               if [ -d "$dir/art" ]; then
                 cp -r "$dir/art" "_site/$dir/art"
               fi
+              if [ -d "$dir/audio" ]; then
+                cp -r "$dir/audio" "_site/$dir/audio"
+              fi
+              if [ -d "$dir/assets" ]; then
+                cp -r "$dir/assets" "_site/$dir/assets"
+              fi
               for sub in "$dir"/*/ ; do
                 sub="${sub%/}"
                 subname="$(basename "$sub")"
                 case "$subname" in
-                  art|node_modules|_site|.vite)
+                  art|audio|assets|node_modules|_site|.vite)
                     continue
                     ;;
                 esac

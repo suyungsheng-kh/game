@@ -1475,7 +1475,7 @@
             : Math.min(99, Math.round(28 + Math.pow(Math.min(1, totalStars / 420), 0.55) * 71));
         const pctLabelEl = document.getElementById('overallPercentileLabel');
         if (pctLabelEl && totalStars > 0) {
-          pctLabelEl.textContent = '九部曲制霸進度 · 🏆 擊敗全球 ' + globalBeatPct + '% 玩家';
+          pctLabelEl.textContent = '九部曲制霸進度 · 領先全球 ' + globalBeatPct + '% 玩家';
         }
 
         // Render 8 Cross-Game Achievement Trophies
@@ -1687,7 +1687,7 @@
 
         function renderDressingRoom() {
           const coinsChip = document.getElementById('hubTotalCoinsChip');
-          if (coinsChip) coinsChip.textContent = '💰 跨九作總金幣：' + getTotalHubCoins();
+          if (coinsChip) coinsChip.textContent = '跨九作總金幣：' + getTotalHubCoins().toLocaleString('zh-TW');
           const st = loadHubSkins();
           const grid = document.getElementById('hubSkinGrid');
           if (!grid) return;
@@ -2011,7 +2011,7 @@
           if (slug === 'hub') {
             titleEl.textContent =
               '好友在九作街機廳拿到 ⭐ ' + (targetVal || '60') + ' 顆星，嗆聲「廣告裡都故意玩超爛，你敢破我紀錄嗎？」';
-            linkEl.textContent = '🎲 隨機抽一台應戰 ➔';
+            linkEl.textContent = '隨機抽一台應戰 →';
             linkEl.setAttribute('href', '#gameGrid');
             linkEl.addEventListener('click', (ev) => {
               ev.preventDefault();
@@ -2027,7 +2027,7 @@
               '好友在【' + gm.emoji + ' ' + gm.name + '】' + goalDesc + '，向你下戰帖！';
             const dest = (localMode ? gm.href + 'dist/index.html' : gm.href) + '?vs=' + encodeURIComponent(targetVal || '30');
             linkEl.setAttribute('href', dest);
-            linkEl.textContent = '⚡ 立刻進場踢館 ' + gm.emoji + ' ➔';
+            linkEl.textContent = '立刻進場踢館 →';
           } else {
             return;
           }

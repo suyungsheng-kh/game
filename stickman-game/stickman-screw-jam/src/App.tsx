@@ -62,11 +62,7 @@ export function App() {
   const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:';
   const inLocalDist =
     typeof window !== 'undefined' && window.location.pathname.replace(/\\/g, '/').includes('/dist/');
-  const hubHref = inLocalDist
-    ? '../../../index.html#stickman-game'
-    : isFileProtocol
-      ? '../../index.html#stickman-game'
-      : '../../#stickman-game';
+  const hubHref = inLocalDist ? '../../index.html' : isFileProtocol ? '../index.html' : '../';
 
   const totalStars = useMemo(
     () => Object.values(save.screwStars).reduce((a, b) => a + b, 0),
@@ -269,7 +265,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 px-3 py-5">
+    <div className="min-h-screen bg-slate-950 text-slate-100 px-3 py-5" style={{ backgroundImage: "linear-gradient(180deg, rgba(7,10,20,0.88) 0%, rgba(7,10,20,0.80) 48%, rgba(7,10,20,0.96) 100%), url('./art/stage-bg.jpg')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed' }}>
       <div className="max-w-5xl mx-auto space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-amber-400/35 rounded-2xl px-4 py-3 shadow-xl">
           <div className="flex items-center gap-3">
@@ -279,8 +275,16 @@ export function App() {
               className="flex items-center gap-1.5 text-xs font-black px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
             >
               <Home className="w-4 h-4 text-amber-400" />
-              遊戲大廳
+              典藏廳
             </a>
+            <button
+              type="button"
+              onClick={() => setShowTitleSplash(true)}
+              className="flex items-center gap-1 text-xs font-bold px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-200 border border-amber-400/35 transition cursor-pointer"
+              title="回到滿版開場封面頁"
+            >
+              封面頁
+            </button>
             <div>
               <h1 className="text-xl sm:text-2xl font-black bg-gradient-to-r from-amber-300 via-orange-200 to-cyan-300 bg-clip-text text-transparent flex items-center gap-2">
                 <Wrench className="w-6 h-6 text-amber-400" />

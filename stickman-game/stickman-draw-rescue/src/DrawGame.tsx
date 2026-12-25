@@ -33,7 +33,7 @@ import {
   type ArcadeChapter,
 } from './arcadeArt';
 import { sound } from './audio';
-import { arcadeBgm, getActiveSkinColors, haptic, recordStreakLoss } from './arcadeJuice';
+import { arcadeBgm, drawSharedParticle, getActiveSkinColors, haptic, recordStreakLoss } from './arcadeJuice';
 
 export interface DrawGameProps {
   levelIndex: number;
@@ -1007,9 +1007,10 @@ export const DrawGame: React.FC<DrawGameProps> = ({
             }
           }
 
-          // 14. Sparks & Impact Ripples + Manga Callouts FX
+          // 14. Sparks & Impact Ripples + Manga Callouts FX (Kenney CC0 additive glow!)
           for (const sp of sparksRef.current) {
             const a = 1 - sp.life / sp.maxLife;
+            drawSharedParticle(ctx, 'flare', sp.x, sp.y, sp.r * 4.0 * a + 4, Math.max(0, a * 0.8), sp.life * 6, true);
             ctx.fillStyle = sp.color;
             ctx.globalAlpha = Math.max(0, a);
             ctx.beginPath();
@@ -1021,6 +1022,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
           for (const rp of ripplesRef.current) {
             const p = rp.life / rp.maxLife;
             const a = Math.max(0, 1 - p);
+            drawSharedParticle(ctx, 'ring', rp.x, rp.y, (6 + rp.maxR * p) * 2.2, a * 0.72, p, true);
             ctx.save();
             ctx.globalAlpha = a;
             ctx.strokeStyle = rp.color;

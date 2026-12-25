@@ -24,7 +24,7 @@ function getPinStageBg(): HTMLImageElement | null {
   return pinStageBgImg.complete && pinStageBgImg.naturalWidth > 0 ? pinStageBgImg : null;
 }
 import { sound } from './audio';
-import { haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
+import { drawSharedParticle, getSharedImage, haptic, playComboChime, playSharedSfx, recordStreakLoss } from './arcadeJuice';
 
 interface PinRuntime {
   id: string;
@@ -464,6 +464,7 @@ export const PinGame: React.FC<PinGameProps> = ({
             sim.volcanoErupted = true;
             tp.pulled = true;
             sound.playExplosion();
+        playSharedSfx('punch', 0.45);
       haptic('boss');
             sim.shake = 8;
             sim.fx.push({
@@ -946,6 +947,7 @@ export const PinGame: React.FC<PinGameProps> = ({
             g.alive = false;
             g.pose = 'bonked';
             sound.playExplosion();
+        playSharedSfx('punch', 0.45);
       haptic('boss');
             sim.shake = 7;
             sim.fx.push({
@@ -1052,6 +1054,7 @@ export const PinGame: React.FC<PinGameProps> = ({
             h.alive = false;
             h.pose = 'bonked';
             sound.playExplosion();
+        playSharedSfx('punch', 0.45);
       haptic('boss');
             triggerLose('痛痛痛！！滾動巨石直接砸中受困的夥伴啦！');
             return;
@@ -1081,6 +1084,7 @@ export const PinGame: React.FC<PinGameProps> = ({
           sim.hero.alive = false;
           sim.hero.pose = 'bonked';
           sound.playExplosion();
+        playSharedSfx('punch', 0.45);
       haptic('boss');
           triggerLose('哎呀！主角被天降巨石砸扁啦！');
           return;
@@ -1700,21 +1704,26 @@ export const PinGame: React.FC<PinGameProps> = ({
         } else if (b.kind === 'crate') {
           ctx.save();
           ctx.translate(b.x, b.y);
-          ctx.fillStyle = '#d97706';
-          ctx.strokeStyle = '#78350f';
-          ctx.lineWidth = 2.8;
-          ctx.beginPath();
-          ctx.roundRect(-15, -15, 30, 30, 5);
-          ctx.fill();
-          ctx.stroke();
-          ctx.strokeStyle = '#92400e';
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.moveTo(-12, -12);
-          ctx.lineTo(12, 12);
-          ctx.moveTo(12, -12);
-          ctx.lineTo(-12, 12);
-          ctx.stroke();
+          const crateImg = getSharedImage('assets/sprites/sealed_crate.png');
+          if (crateImg) {
+            ctx.drawImage(crateImg, -19, -19, 38, 38);
+          } else {
+            ctx.fillStyle = '#d97706';
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 2.8;
+            ctx.beginPath();
+            ctx.roundRect(-15, -15, 30, 30, 5);
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(-12, -12);
+            ctx.lineTo(12, 12);
+            ctx.moveTo(12, -12);
+            ctx.lineTo(-12, 12);
+            ctx.stroke();
+          }
           ctx.restore();
         } else if (b.kind === 'boulder') {
           ctx.save();
@@ -1764,6 +1773,7 @@ export const PinGame: React.FC<PinGameProps> = ({
             ctx.beginPath();
             ctx.arc(b.x - 2, b.y - 2, b.r * 0.35, 0, Math.PI * 2);
             ctx.fill();
+            drawSharedParticle(ctx, 'star', b.x, b.y, b.r * 2.4, 0.32 + 0.16 * Math.sin(timeSec * 6 + b.x), timeSec, true);
           }
         } else if (b.kind === 'sword') {
           ctx.save();

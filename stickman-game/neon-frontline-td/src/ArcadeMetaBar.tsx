@@ -23,6 +23,7 @@ import {
 import {
   addSharedWalletCoins,
   arcadeBgm,
+  BgmMode,
   buildViralShareText,
   claimMilestoneChest,
   copyViralText,
@@ -133,6 +134,7 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
 }) => {
   const [bgmMuted, setBgmMuted] = useState(() => arcadeBgm.isMuted());
   const [bgmVol, setBgmVol] = useState(() => Math.round(arcadeBgm.getVolume() * 100));
+  const [bgmMode, setBgmModeState] = useState<BgmMode>(() => arcadeBgm.getMode());
   const [sharedCoins, setSharedCoins] = useState(() => getSharedWalletCoins());
   const [skinState, setSkinState] = useState<SkinSaveState>(() => loadSkinState());
   const [studioTab, setStudioTab] = useState<StudioTab | null>(null);
@@ -607,7 +609,7 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
                       )}
                       <div>
                         <div className="text-sm font-black text-slate-100">背景配樂</div>
-                        <div className="text-[11px] text-slate-400">可獨立開關並微調音量</div>
+                        <div className="text-[11px] text-slate-400">預設實錄管弦／氛圍原聲帶，可隨時切換復古合成器</div>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
@@ -640,7 +642,42 @@ export const ArcadeMetaBar: React.FC<ArcadeMetaBarProps> = ({
                   </div>
 
                   <div>
-                    <div className="mb-2 text-xs font-bold text-slate-300">全系列音效包（9 款遊戲即時切換）</div>
+                    <div className="mb-2 text-xs font-bold text-slate-300">背景配樂音源（全 9 作同步生效）</div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {(
+                        [
+                          ['orchestral', '實錄精裝原聲帶 (MP3)', '依各遊戲調性自動配搭母帶級管弦與氛圍樂曲'],
+                          ['synth', '經典街機合成器', '四軌動態電子樂，連勝／Boss 戰自動升調加速'],
+                        ] as const
+                      ).map(([id, title, desc]) => {
+                        const active = bgmMode === id;
+                        return (
+                          <button
+                            key={id}
+                            onClick={() => {
+                              haptic('tap');
+                              setBgmModeState(arcadeBgm.setMode(id));
+                              flashToast(`已切換背景配樂：【${title}】`);
+                            }}
+                            className={`flex flex-col items-start rounded-xl border p-3 text-left transition cursor-pointer ${
+                              active
+                                ? 'border-amber-300 bg-amber-400/14 text-amber-100'
+                                : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-600'
+                            }`}
+                          >
+                            <div className="flex w-full items-center justify-between">
+                              <span className="text-xs font-black">{title}</span>
+                              {active && <Check className="h-3.5 w-3.5 text-amber-300" />}
+                            </div>
+                            <p className="mt-1 text-[11px] leading-snug text-slate-400">{desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-2 text-xs font-bold text-slate-300">全系列互動音效包（搭配 CC0 真實物理打擊音）</div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       {SOUND_PACKS.map((p) => {
                         const active = p.id === soundPack;

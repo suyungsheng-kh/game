@@ -26,7 +26,7 @@ import {
   type ArcadeChapter,
 } from './arcadeArt';
 import { sound } from './audio';
-import { arcadeBgm, haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
+import { arcadeBgm, drawSharedParticle, haptic, playComboChime, playSharedSfx, recordStreakLoss } from './arcadeJuice';
 
 const CANVAS_W = 760;
 const CANVAS_H = 510;
@@ -425,6 +425,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             addFever(3.5);
             spawnBurst(proj.sx, proj.sy - 26, '#fde047', 4, false);
           } else if (ev.type === 'barrel_break') {
+            playSharedSfx('wood', 0.36);
             sound.playBarrelBreak();
             playComboChime(comboRef.current++ + 1);
             haptic('combo');
@@ -1035,6 +1036,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
               ctx.fill();
               ctx.stroke();
             } else {
+              drawSharedParticle(ctx, 'flare', pt.x, pt.y, pt.r * 4.2 * a + 4, Math.max(0, a * 0.8), pt.life * 6, true);
               ctx.beginPath();
               ctx.arc(pt.x, pt.y, pt.r * a, 0, Math.PI * 2);
               ctx.fill();

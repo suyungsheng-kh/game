@@ -37,7 +37,7 @@ import {
   type ArcadeChapter,
 } from './arcadeArt';
 import { sound } from './audio';
-import { arcadeBgm, haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
+import { arcadeBgm, drawSharedParticle, getSharedImage, haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
 
 const CANVAS_W = 760;
 const CANVAS_H = 510;
@@ -1102,7 +1102,13 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                 const label = room.kind === 'curse_div' ? `詛咒 ÷${curVal}` : `陷阱 -${formatPower(curVal)}`;
                 drawPowerPill(ctx, midX, box.y + 15, label, '#3b0764', '#e9d5ff', '#a855f7');
               } else if (room.kind === 'barrel') {
-                drawVectorBarrel(ctx, midX, box.y + box.h * 0.64, compact ? 0.8 : 0.95, nowSec);
+                const barrelSprite = getSharedImage('assets/sprites/barrel_red.png');
+                if (barrelSprite) {
+                  const sz = compact ? 36 : 42;
+                  ctx.drawImage(barrelSprite, midX - sz * 0.5, box.y + box.h * 0.64 - sz * 0.5, sz, sz);
+                } else {
+                  drawVectorBarrel(ctx, midX, box.y + box.h * 0.64, compact ? 0.8 : 0.95, nowSec);
+                }
                 drawPowerPill(ctx, midX, box.y + 15, '十字敵÷2', '#7c2d12', '#fed7aa', '#f97316');
               }
 
@@ -1378,6 +1384,10 @@ export const TowerGame: React.FC<TowerGameProps> = ({
           for (const rg of rt.rings) {
             const p = rg.life / rg.maxLife;
             const alpha = Math.max(0, 1 - p);
+            drawSharedParticle(ctx, 'ring', rg.x, rg.y, (8 + rg.maxR * p) * 2.2, alpha * 0.82, p * 2, true);
+            if (rg.slashArc) {
+              drawSharedParticle(ctx, 'flare', rg.x, rg.y, rg.maxR * 1.6, alpha * 0.78, -p * 3, true);
+            }
             ctx.save();
             ctx.globalAlpha = alpha;
             ctx.strokeStyle = rg.color;

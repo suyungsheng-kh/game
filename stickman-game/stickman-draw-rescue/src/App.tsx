@@ -291,13 +291,7 @@ export function App() {
   const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:';
   const inLocalDist =
     typeof window !== 'undefined' && window.location.pathname.replace(/\\/g, '/').includes('/dist/');
-  const lobbyHref = inLocalDist
-    ? '../../../index.html#stickman-game'
-    : isFileProtocol
-      ? '../../index.html#stickman-game'
-      : '../../#stickman-game';
-  const siblingHref = (slug: string) =>
-    inLocalDist ? `../../${slug}/dist/index.html` : isFileProtocol ? `../${slug}/index.html` : `../${slug}/`;
+  const lobbyHref = inLocalDist ? '../../index.html' : isFileProtocol ? '../index.html' : '../';
 
   if (showTitleSplash && screen.view === 'hub') {
     const clearedCount = Object.values(save.drawStars).filter((v) => v > 0).length;
@@ -326,7 +320,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-dvh w-full bg-[radial-gradient(circle_at_50%_0%,#07302a_0%,#090d16_62%,#020617_100%)] text-slate-100 flex flex-col">
+    <div className="min-h-dvh w-full bg-slate-950 text-slate-100 flex flex-col" style={{ backgroundImage: "linear-gradient(180deg, rgba(7,10,20,0.88) 0%, rgba(7,10,20,0.80) 48%, rgba(7,10,20,0.96) 100%), url('./art/stage-bg.jpg')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed' }}>
       {/* Unified Arcade Top Bar */}
       <header className="w-full border-b border-slate-800/90 bg-slate-950/85 backdrop-blur-md sticky top-0 z-30">
         <div className="max-w-5xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -337,38 +331,16 @@ export function App() {
               title="返回遊戲大廳"
             >
               <Home className="w-3.5 h-3.5" />
-              <span>遊戲大廳</span>
+              <span>典藏廳</span>
             </a>
-            <a
-              href={siblingHref('stickman-pin-rescue')}
-              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/70 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-400/40 text-xs font-bold text-slate-400 hover:text-amber-300 transition"
+            <button
+              type="button"
+              onClick={() => setShowTitleSplash(true)}
+              className="inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-slate-900/90 px-2.5 py-1.5 text-xs font-bold text-amber-200 transition hover:border-amber-300/70 hover:bg-slate-800 cursor-pointer"
+              title="回到滿版開場封面頁"
             >
-              📍 拔插銷
-            </a>
-            <a
-              href={siblingHref('stickman-parking-jam')}
-              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/70 hover:bg-sky-500/20 border border-slate-800 hover:border-sky-400/40 text-xs font-bold text-slate-400 hover:text-sky-300 transition"
-            >
-              🏎️ 移車
-            </a>
-            <a
-              href={siblingHref('stickman-number-tower')}
-              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/70 hover:bg-violet-500/20 border border-slate-800 hover:border-violet-400/40 text-xs font-bold text-slate-400 hover:text-violet-300 transition"
-            >
-              🏰 數字攻塔
-            </a>
-            <a
-              href={siblingHref('stickman-crowd-runner')}
-              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/70 hover:bg-cyan-500/20 border border-slate-800 hover:border-cyan-400/40 text-xs font-bold text-slate-400 hover:text-cyan-300 transition"
-            >
-              🏃 倍增跑酷
-            </a>
-            <a
-              href={siblingHref('neon-frontline-td')}
-              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/70 hover:bg-fuchsia-500/20 border border-slate-800 hover:border-fuchsia-400/40 text-xs font-bold text-slate-400 hover:text-fuchsia-300 transition"
-            >
-              💥 極限彈幕
-            </a>
+              封面頁
+            </button>
 
             <button
               onClick={() => {
@@ -401,7 +373,7 @@ export function App() {
               }}
               className="px-3 py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs font-black text-amber-300 transition cursor-pointer"
             >
-              💰 {save.coins}
+              金幣 {save.coins}
             </button>
             <button
               onClick={() => setMuted(sound.toggleMute())}
@@ -817,7 +789,7 @@ export function App() {
                   {nameplateInfo.badge.emoji}
                 </span>
                 <div>
-                  <div className="text-xs text-slate-400">持有金幣：💰 {save.coins}</div>
+                  <div className="text-xs text-slate-400">持有金幣：金幣 {save.coins}</div>
                   <div className="text-sm font-black text-emerald-200">{nameplateInfo.fullText}</div>
                 </div>
               </div>

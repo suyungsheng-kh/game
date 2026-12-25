@@ -334,9 +334,143 @@ export function claimMilestoneChest(
 // Mobile Haptic Vibration & Rising-Pitch Combo Chimes
 // =============================================================================
 
+
+// =============================================================================
+// Shared Stickman Series Media Loader, Mastered MP3 BGM & Kenney CC0 SFX Engine
+// =============================================================================
+
+export type SharedSfxName =
+  | 'click'
+  | 'confirm'
+  | 'error'
+  | 'drop'
+  | 'metal'
+  | 'plate'
+  | 'glass'
+  | 'wood'
+  | 'punch'
+  | 'bell';
+
+export type SharedParticleKind = 'flare' | 'smoke' | 'flame' | 'glow' | 'ring' | 'star' | 'spark';
+export type BgmMode = 'orchestral' | 'synth';
+const BGM_MODE_KEY = 'stickman_arcade_bgm_mode_v1';
+
+/** Resolves a shared file inside stickman-game/ from both GitHub Pages (../) and local dist/ (../../) */
+export function sharedAssetUrl(relPath: string): string {
+  if (typeof window === 'undefined') return '../' + relPath;
+  const p = window.location.pathname.replace(/\\/g, '/');
+  const prefix = p.includes('/dist/') ? '../../' : '../';
+  return prefix + relPath;
+}
+
+const sharedImageCache = new Map<string, HTMLImageElement>();
+
+/** Cached non-blocking image loader for shared CC0 / hand-painted sprites & particles */
+export function getSharedImage(relPath: string): HTMLImageElement | null {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
+  let img = sharedImageCache.get(relPath);
+  if (!img) {
+    img = new Image();
+    img.src = sharedAssetUrl(relPath);
+    sharedImageCache.set(relPath, img);
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+/** Draw a Kenney CC0 soft-alpha particle sprite (zero allocation, optional additive bloom!) */
+export function drawSharedParticle(
+  ctx: CanvasRenderingContext2D,
+  kind: SharedParticleKind,
+  x: number,
+  y: number,
+  size: number,
+  alpha = 1,
+  rotation = 0,
+  additive = false
+): boolean {
+  const img = getSharedImage(`assets/particles/${kind}.png`);
+  if (!img) return false;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  if (additive) ctx.globalCompositeOperation = 'lighter';
+  ctx.translate(x, y);
+  if (rotation) ctx.rotate(rotation);
+  ctx.drawImage(img, -size * 0.5, -size * 0.5, size, size);
+  ctx.restore();
+  return true;
+}
+
+const sfxPools = new Map<SharedSfxName, HTMLAudioElement[]>();
+const sfxCursors = new Map<SharedSfxName, number>();
+
+/** Play a real Kenney CC0 foley/UI sound effect with overlapping voice pooling */
+export function playSharedSfx(name: SharedSfxName, vol = 0.42): void {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
+  try {
+    let pool = sfxPools.get(name);
+    if (!pool) {
+      const url = sharedAssetUrl(`assets/sfx/${name}.ogg`);
+      pool = Array.from({ length: 3 }, () => {
+        const a = new Audio(url);
+        a.preload = 'auto';
+        return a;
+      });
+      sfxPools.set(name, pool);
+      sfxCursors.set(name, 0);
+    }
+    const idx = (sfxCursors.get(name) ?? 0) % pool.length;
+    sfxCursors.set(name, idx + 1);
+    const audio = pool[idx];
+    audio.volume = Math.max(0, Math.min(1, vol));
+    audio.currentTime = 0;
+    void audio.play().catch(() => {});
+  } catch {
+    // Graceful silent fallback if autoplay locked
+  }
+}
+
+function pickCuratedMp3Track(): string {
+  if (typeof window === 'undefined') return 'audio/bgm_day.mp3';
+  const p = window.location.pathname.toLowerCase();
+  if (p.includes('neon-frontline') || p.includes('crowd-runner') || p.includes('number-tower')) {
+    return 'audio/bgm_epic.mp3';
+  }
+  if (p.includes('pin-rescue') || p.includes('ricochet') || p.includes('draw-rescue')) {
+    return 'audio/bgm_night.mp3';
+  }
+  return 'audio/bgm_day.mp3';
+}
+
 export type HapticPreset = 'tap' | 'good' | 'combo' | 'hit' | 'boss' | 'win' | 'fail' | 'chest';
 
 export function haptic(preset: HapticPreset): void {
+  // Layer crisp Kenney CC0 real foley/UI SFX on every game feedback event!
+  switch (preset) {
+    case 'tap':
+      playSharedSfx('click', 0.24);
+      break;
+    case 'good':
+      playSharedSfx('drop', 0.28);
+      break;
+    case 'combo':
+      playSharedSfx('confirm', 0.3);
+      break;
+    case 'hit':
+      playSharedSfx('punch', 0.36);
+      break;
+    case 'boss':
+      playSharedSfx('plate', 0.44);
+      break;
+    case 'win':
+      playSharedSfx('bell', 0.42);
+      break;
+    case 'fail':
+      playSharedSfx('error', 0.36);
+      break;
+    case 'chest':
+      playSharedSfx('confirm', 0.44);
+      break;
+  }
   if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
   try {
     switch (preset) {
@@ -467,6 +601,8 @@ export function playComboChime(comboIndex: number): void {
 class ArcadeBgmSynth {
   private muted = false;
   private volume = 0.72;
+  private mode: BgmMode = 'orchestral';
+  private mp3El: HTMLAudioElement | null = null;
   private timer: number | null = null;
   private step = 0;
   private intense = false;
@@ -480,6 +616,10 @@ class ArcadeBgmSynth {
       if (savedVol !== null) {
         const parsed = Number(savedVol);
         if (!Number.isNaN(parsed)) this.volume = Math.max(0, Math.min(1, parsed));
+      }
+      const savedMode = localStorage.getItem(BGM_MODE_KEY);
+      if (savedMode === 'orchestral' || savedMode === 'synth') {
+        this.mode = savedMode;
       }
     } catch {
       this.muted = false;
@@ -503,12 +643,33 @@ class ArcadeBgmSynth {
     return this.volume;
   }
 
+  public getMode(): BgmMode {
+    return this.mode;
+  }
+
+  public setMode(m: BgmMode): BgmMode {
+    this.mode = m;
+    try {
+      localStorage.setItem(BGM_MODE_KEY, m);
+    } catch {
+      // ignore
+    }
+    if (!this.muted) {
+      this.stop();
+      this.start();
+    }
+    return this.mode;
+  }
+
   public setVolume(v: number): number {
     this.volume = Math.max(0, Math.min(1, v));
     try {
       localStorage.setItem(BGM_VOL_KEY, this.volume.toFixed(2));
     } catch {
       // ignore
+    }
+    if (this.mp3El) {
+      this.mp3El.volume = Math.min(1, this.volume * (this.intense ? 0.52 : 0.42));
     }
     return this.volume;
   }
@@ -531,21 +692,55 @@ class ArcadeBgmSynth {
   public setIntense(v: boolean): void {
     if (this.intense === v) return;
     this.intense = v;
-    if (this.active && !this.muted) {
+    if (this.mp3El) {
+      this.mp3El.volume = Math.min(1, this.volume * (this.intense ? 0.52 : 0.42));
+      this.mp3El.playbackRate = this.intense ? 1.06 : 1.0;
+    }
+    if (this.active && !this.muted && this.mode === 'synth') {
       this.stop();
       this.start();
     }
   }
 
-  public start(): void {
-    if (this.muted || this.timer !== null || typeof window === 'undefined') return;
-    this.active = true;
+  private startSynthLoop(): void {
+    if (this.timer !== null || typeof window === 'undefined') return;
     const ms = this.intense ? 148 : 178;
     this.timer = window.setInterval(() => this.tick(), ms);
   }
 
+  public start(): void {
+    if (this.muted || this.active || typeof window === 'undefined') return;
+    this.active = true;
+    if (this.mode === 'orchestral' && typeof Audio !== 'undefined') {
+      try {
+        if (!this.mp3El) {
+          this.mp3El = new Audio(sharedAssetUrl(pickCuratedMp3Track()));
+          this.mp3El.loop = true;
+          this.mp3El.preload = 'auto';
+        }
+        this.mp3El.volume = Math.min(1, this.volume * (this.intense ? 0.52 : 0.42));
+        this.mp3El.playbackRate = this.intense ? 1.06 : 1.0;
+        void this.mp3El.play().catch(() => {
+          // If MP3 cannot play (e.g. offline/blocked), seamlessly fall back to synth
+          if (this.active && !this.muted) this.startSynthLoop();
+        });
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+    this.startSynthLoop();
+  }
+
   public stop(): void {
     this.active = false;
+    if (this.mp3El) {
+      try {
+        this.mp3El.pause();
+      } catch {
+        // ignore
+      }
+    }
     if (this.timer !== null) {
       window.clearInterval(this.timer);
       this.timer = null;

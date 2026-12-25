@@ -355,13 +355,7 @@ export default function App() {
   const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:';
   const inLocalDist =
     typeof window !== 'undefined' && window.location.pathname.replace(/\\/g, '/').includes('/dist/');
-  const lobbyHref = inLocalDist
-    ? '../../../index.html#stickman-game'
-    : isFileProtocol
-      ? '../../index.html#stickman-game'
-      : '../../#stickman-game';
-  const siblingHref = (slug: string) =>
-    inLocalDist ? `../../${slug}/dist/index.html` : isFileProtocol ? `../${slug}/index.html` : `../${slug}/`;
+  const lobbyHref = inLocalDist ? '../../index.html' : isFileProtocol ? '../index.html' : '../';
 
   if (showTitleSplash) {
     const clearedCount = Object.values(saveRecord.campaignStars).filter((v) => v > 0).length;
@@ -411,38 +405,16 @@ export default function App() {
               className="inline-flex items-center gap-1 rounded-xl border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-xs font-bold text-slate-300 transition hover:border-amber-400/50 hover:bg-slate-800 hover:text-white"
             >
               <Home className="h-3.5 w-3.5" />
-              <span>遊戲大廳</span>
+              <span>典藏廳</span>
             </a>
-            <a
-              href={siblingHref('stickman-pin-rescue')}
-              className="hidden lg:inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs font-bold text-slate-400 transition hover:border-amber-400/40 hover:bg-amber-500/20 hover:text-amber-300"
+            <button
+              type="button"
+              onClick={() => setShowTitleSplash(true)}
+              className="inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-slate-900/90 px-2.5 py-1.5 text-xs font-bold text-amber-200 transition hover:border-amber-300/70 hover:bg-slate-800 cursor-pointer"
+              title="回到滿版開場封面頁"
             >
-              📍 拔插銷救人
-            </a>
-            <a
-              href={siblingHref('stickman-parking-jam')}
-              className="hidden lg:inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs font-bold text-slate-400 transition hover:border-sky-400/40 hover:bg-sky-500/20 hover:text-sky-300"
-            >
-              🏎️ 移車出庫
-            </a>
-            <a
-              href={siblingHref('stickman-number-tower')}
-              className="hidden lg:inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs font-bold text-slate-400 transition hover:border-violet-400/40 hover:bg-violet-500/20 hover:text-violet-300"
-            >
-              🏰 數字攻塔
-            </a>
-            <a
-              href={siblingHref('stickman-draw-rescue')}
-              className="hidden xl:inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs font-bold text-slate-400 transition hover:border-emerald-400/40 hover:bg-emerald-500/20 hover:text-emerald-300"
-            >
-              ✏️ 一筆畫
-            </a>
-            <a
-              href={siblingHref('stickman-crowd-runner')}
-              className="hidden 2xl:inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-xs font-bold text-slate-400 transition hover:border-cyan-400/40 hover:bg-cyan-500/20 hover:text-cyan-300"
-            >
-              🏃 跑酷
-            </a>
+              封面頁
+            </button>
 
             <div className="flex items-center gap-2 pl-0.5">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-amber-300 via-amber-400 to-fuchsia-500 text-slate-950 shadow-[0_0_12px_rgba(217,70,239,0.45)]">
