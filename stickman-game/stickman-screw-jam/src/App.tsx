@@ -57,10 +57,14 @@ export function App() {
     return () => window.clearInterval(id);
   }, [challengeIdx, activeLevel, challengeStartMs]);
 
+  const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:';
   const inLocalDist =
-    typeof window !== 'undefined' &&
-    (window.location.protocol === 'file:' || window.location.pathname.includes('/dist/'));
-  const hubHref = inLocalDist ? '../../index.html' : '../';
+    typeof window !== 'undefined' && window.location.pathname.replace(/\\/g, '/').includes('/dist/');
+  const hubHref = inLocalDist
+    ? '../../../index.html#stickman-game'
+    : isFileProtocol
+      ? '../../index.html#stickman-game'
+      : '../../#stickman-game';
 
   const totalStars = useMemo(
     () => Object.values(save.screwStars).reduce((a, b) => a + b, 0),
@@ -243,10 +247,11 @@ export function App() {
           <div className="flex items-center gap-3">
             <a
               href={hubHref}
+              title="返回遊戲大廳"
               className="flex items-center gap-1.5 text-xs font-black px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
             >
               <Home className="w-4 h-4 text-amber-400" />
-              總大廳
+              遊戲大廳
             </a>
             <div>
               <h1 className="text-xl sm:text-2xl font-black bg-gradient-to-r from-amber-300 via-orange-200 to-cyan-300 bg-clip-text text-transparent flex items-center gap-2">

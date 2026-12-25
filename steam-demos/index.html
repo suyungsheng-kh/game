@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Steam 遊戲網頁試玩版｜遊戲大廳</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<script>
+const target = (location.protocol === 'file:' ? '../index.html' : '../') + '#steam-games';
+location.replace(target);
+</script>
+<noscript><meta http-equiv="refresh" content="0;url=../#steam-games"></noscript>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0b10;color:#f5f2f7;font:16px/1.6 system-ui,-apple-system,"Noto Sans TC",sans-serif;padding:24px}
+  main{max-width:460px;width:100%;background:#18141e;border:1px solid #352e3f;border-radius:14px;padding:24px;text-align:center}
+  h1{margin:0 0 8px;font-size:22px}
+  p{margin:0 0 18px;color:#cfc8d6;font-size:14px}
+  nav{display:flex;flex-direction:column;gap:10px}
+  a{display:block;padding:12px 16px;border-radius:8px;background:#2a2530;color:#fff;text-decoration:none;font-weight:700}
+  a.primary{background:#f5d77f;color:#24133a}
+  a:hover{filter:brightness(1.1)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Steam 遊戲網頁試玩版</h1>
+  <p>正在前往遊戲大廳的 Steam 遊戲展區，如果瀏覽器沒有自動跳轉，請點擊下方連結：</p>
+  <nav>
+    <a class="primary" href="../#steam-games">← 返回遊戲大廳（Steam 遊戲）</a>
+    <a href="./one-more-slot/">🧳 最後一格（One More Slot）</a>
+    <a href="./dawn-of-myths/">🏛️ 破曉神域（Dawn of Myths）</a>
+    <a href="./epoch-of-wonders/">🌍 奇觀紀元（Epoch of Wonders）</a>
+  </nav>
+</main>
+</body>
+</html>

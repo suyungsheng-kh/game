@@ -37,12 +37,11 @@ jobs:
           shopt -s nullglob
 
           mkdir -p _site
-          if [ -f "index.html" ]; then
-            cp index.html _site/index.html
-          fi
-          if [ -f "manifest.webmanifest" ]; then
-            cp manifest.webmanifest _site/manifest.webmanifest
-          fi
+          for asset in index.html manifest.webmanifest favicon.svg favicon.ico; do
+            if [ -f "$asset" ]; then
+              cp "$asset" "_site/$asset"
+            fi
+          done
           if [ -d "art" ]; then
             cp -r art _site/art
           fi

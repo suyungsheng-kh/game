@@ -266,11 +266,16 @@ export function App() {
     [screen]
   );
 
+  const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:';
   const inLocalDist =
     typeof window !== 'undefined' && window.location.pathname.replace(/\\/g, '/').includes('/dist/');
-  const lobbyHref = inLocalDist ? '../../index.html' : '../';
+  const lobbyHref = inLocalDist
+    ? '../../../index.html#stickman-game'
+    : isFileProtocol
+      ? '../../index.html#stickman-game'
+      : '../../#stickman-game';
   const siblingHref = (slug: string) =>
-    inLocalDist ? `../../${slug}/dist/index.html` : `../${slug}/`;
+    inLocalDist ? `../../${slug}/dist/index.html` : isFileProtocol ? `../${slug}/index.html` : `../${slug}/`;
 
   return (
     <div className="min-h-dvh w-full bg-[radial-gradient(circle_at_50%_0%,#291d0e_0%,#090d16_62%,#020617_100%)] text-slate-100 flex flex-col">
@@ -281,10 +286,10 @@ export function App() {
             <a
               href={lobbyHref}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-300 hover:text-white transition"
-              title="返回網頁遊戲作品集總大廳"
+              title="返回遊戲大廳"
             >
               <Home className="w-3.5 h-3.5" />
-              <span>大廳</span>
+              <span>遊戲大廳</span>
             </a>
             <a
               href={siblingHref('stickman-parking-jam')}

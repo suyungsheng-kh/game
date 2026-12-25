@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#e11d48"/>
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="#0f172a" stroke="#fda4af" stroke-width="3.5"/>
+  <!-- Ricochet Laser Trajectory + Crosshair -->
+  <polyline points="12,48 34,14 48,40" fill="none" stroke="#facc15" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+  <circle cx="48" cy="40" r="10" fill="none" stroke="#fb7185" stroke-width="3"/>
+  <line x1="48" y1="26" x2="48" y2="54" stroke="#fb7185" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="34" y1="40" x2="62" y2="40" stroke="#fb7185" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="48" cy="40" r="3.2" fill="#fef08a"/>
+</svg>

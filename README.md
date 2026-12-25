@@ -10,15 +10,24 @@
 
 ---
 
-## 🚪 遊戲大廳（`index.html`）
+## 🚪 遊戲大廳（`index.html`）與全站連結地圖
 
-最外層的 [`index.html`](./index.html) 是兩層式大廳：第一層選類別，第二層選遊戲。
+最外層的 [`index.html`](./index.html) 是雙門總大廳：左門進入 Steam 試玩展區（`#steam-games`），右門直接進入專屬「火柴人經典神作遊樂場」（`stickman-game/`），且所有子頁面皆可雙向連回總大廳：
+
+| 頁面 / 層級 | 線上網址路徑 | 往下 / 橫向連結 | 返回上層連結 |
+| :--- | :--- | :--- | :--- |
+| **雙門總大廳（首頁）** | `/game/`（[`index.html`](./index.html)） | 左門 `#steam-games` → 3 款 Steam 試玩版（新分頁）<br>右門 → 直達火柴人遊樂場（顯示即時總星數與金幣） | 頂層入口 |
+| **Steam 試玩目錄轉址** | `/game/steam-demos/`（[`steam-demos/index.html`](./steam-demos/index.html)） | 自動導向 `/game/#steam-games`（附 3 款試玩版備用連結） | `../#steam-games` |
+| **3 款 Steam 網頁試玩版** | `/game/steam-demos/<slug>/` | — | 標題畫面內建**僅網頁試玩版顯示**的「遊戲大廳」鈕 → `../../#<slug>`（不影響 Steam／Electron 桌面版） |
+| **火柴人遊樂場（次大廳）** | `/game/stickman-game/`（[`stickman-game/index.html`](./stickman-game/index.html)） | 9 款火柴人遊戲、跨作星數、更衣室、每日挑戰、好友戰帖 | 頂部雙遊戲廳導覽列與頁尾皆可連回總大廳（`../`）與 Steam 網頁試玩廳（`../#steam-games`） |
+| **9 款火柴人遊戲** | `/game/stickman-game/<slug>/` | `#01～#06` 附跨遊戲快捷列 | 頂部統一「遊戲大廳」鈕 → `/game/#stickman-game`（即時導向火柴人遊樂場；本機 `dist/` 自動改指 `../../../index.html#stickman-game`） |
 
 | 類別 | 資料夾 | 內容 | 是否放進本倉庫 |
 | :--- | :--- | :--- | :--- |
 | **Steam 遊戲（完整原始碼）** | `steam-games/` | 最後一格、破曉神域、奇觀紀元（完整版專案與 Steam 打包檔） | 否，已列入 `.gitignore`，只留在本機 |
 | **Steam 遊戲（網頁試玩版）** | [`steam-demos/`](./steam-demos) | 三款作品以官方 `--mode demo` 編譯之靜態網頁試玩版（無 sourcemap、無完整版原始碼） | 是，推送後自動發布 |
-| **火柴人遊戲** | [`stickman-game/`](./stickman-game) | 9 款免費網頁小遊戲 | 是，推送後自動發布 |
+| **火柴人遊戲** | [`stickman-game/`](./stickman-game) | 9 款免費網頁小遊戲與系列遊樂場 | 是，推送後自動發布 |
+| **本機課堂專案** | `game-11601/`、`game-11602/` | 學校課程專案（暫放工作區） | 否，已列入 `.gitignore`，不部署至本網站 |
 
 > ⚠️ 請勿移除 `.gitignore` 裡的 `/steam-games/`。完整版原始碼保留在本機，公開倉庫只放 [`steam-demos/`](./steam-demos) 試玩版編譯產物。
 

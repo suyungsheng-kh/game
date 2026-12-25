@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#a855f7"/>
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="#0f172a" stroke="#f0abfc" stroke-width="3.5"/>
+  <!-- Rainbow Alchemy Test Tube -->
+  <rect x="21" y="13" width="22" height="5" rx="2.5" fill="#e2e8f0"/>
+  <path d="M23 18 H41 V43 A9 9 0 0 1 23 43 Z" fill="#1e293b" stroke="#e2e8f0" stroke-width="2.8"/>
+  <rect x="24.5" y="23" width="15" height="7" fill="#facc15"/>
+  <rect x="24.5" y="30" width="15" height="7" fill="#38bdf8"/>
+  <path d="M24.5 37 H39.5 V43 A7.5 7.5 0 0 1 24.5 43 Z" fill="#f43f5e"/>
+  <rect x="26.5" y="20" width="3" height="22" rx="1.5" fill="rgba(255,255,255,0.38)"/>
+</svg>

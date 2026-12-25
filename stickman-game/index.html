@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="./neon-frontline-td/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#030611" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -73,6 +73,41 @@
         gap: 1.5rem;
       }
 
+      .portal-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        padding: 0.55rem 0.85rem;
+        border-radius: 1rem;
+        background: rgba(15, 23, 42, 0.78);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        backdrop-filter: blur(8px);
+      }
+      .portal-topbar-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.42rem 0.9rem;
+        border-radius: 999px;
+        font-size: 0.82rem;
+        font-weight: 800;
+        text-decoration: none;
+        transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease;
+      }
+      .portal-topbar-btn:hover { transform: translateY(-1px); filter: brightness(1.1); }
+      .portal-topbar-btn.home {
+        color: #f8fafc;
+        background: rgba(30, 41, 59, 0.92);
+        border: 1px solid rgba(148, 163, 184, 0.35);
+      }
+      .portal-topbar-btn.steam {
+        color: #24133a;
+        background: linear-gradient(135deg, #fde68a, #f5d77f);
+        border: 1px solid rgba(251, 191, 36, 0.8);
+        box-shadow: 0 4px 16px rgba(245, 215, 127, 0.24);
+      }
       /* ================= HERO MARQUEE & CAREER DASHBOARD ================= */
       .hero-panel {
         position: relative;
@@ -959,6 +994,11 @@
     <div class="bg-grid"></div>
 
     <div class="shell">
+      <nav class="portal-topbar" aria-label="雙遊戲廳導覽">
+        <a class="portal-topbar-btn home" id="backToRootPortalBtn" href="../">‹ 回雙遊戲大廳</a>
+        <a class="portal-topbar-btn steam" id="goToSteamHallBtn" href="../#steam-games">🎮 去逛 Steam 網頁試玩廳（3 款）→</a>
+      </nav>
+
       <!-- ZERO-BACKEND FRIEND VS CHALLENGE BANNER (triggers on ?vs=...) -->
       <section class="vs-banner hidden" id="vsChallengeBanner" aria-label="好友下戰帖挑戰">
         <div class="vs-copy">
@@ -979,7 +1019,6 @@
               <span class="pulse-dot"></span>
               STICKMAN ARCADE HALL · 零假廣告實機遊樂場
             </span>
-            <a class="quick-pill" id="backToRootPortalBtn" href="../" style="padding:0.25rem 0.65rem;font-size:0.72rem;">⬅️ 作品集首頁</a>
           </div>
 
           <div class="hero-title-wrap">
@@ -1505,6 +1544,10 @@
     </div>
 
     <footer>
+      <a id="footerRootLobbyLink" href="../">🏠 返回遊戲大廳</a>
+      ·
+      <a id="footerSteamHallLink" href="../#steam-games">🎮 Steam 遊戲試玩版</a>
+      ·
       Stickman Arcade Collection · Hosted on
       <a href="https://github.com/suyungsheng-kh/game" target="_blank" rel="noreferrer">GitHub Pages</a>
       · MIT Open Source License
@@ -2478,6 +2521,12 @@
         });
         const rootBack = document.getElementById('backToRootPortalBtn');
         if (rootBack) rootBack.setAttribute('href', '../index.html');
+        const steamHall = document.getElementById('goToSteamHallBtn');
+        if (steamHall) steamHall.setAttribute('href', '../index.html#steam-games');
+        const footerRoot = document.getElementById('footerRootLobbyLink');
+        if (footerRoot) footerRoot.setAttribute('href', '../index.html');
+        const footerSteam = document.getElementById('footerSteamHallLink');
+        if (footerSteam) footerSteam.setAttribute('href', '../index.html#steam-games');
       }
       document.getElementById('heroInstantPlayBtn')?.addEventListener('click', () => {
         document.getElementById('randomPlayBtn')?.click();

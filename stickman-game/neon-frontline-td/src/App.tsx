@@ -350,11 +350,16 @@ export default function App() {
       ? engine.boxes.find((b) => b.id === snap.selectedBoxId) ?? null
       : null;
 
+  const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:';
   const inLocalDist =
     typeof window !== 'undefined' && window.location.pathname.replace(/\\/g, '/').includes('/dist/');
-  const lobbyHref = inLocalDist ? '../../index.html' : '../';
+  const lobbyHref = inLocalDist
+    ? '../../../index.html#stickman-game'
+    : isFileProtocol
+      ? '../../index.html#stickman-game'
+      : '../../#stickman-game';
   const siblingHref = (slug: string) =>
-    inLocalDist ? `../../${slug}/dist/index.html` : `../${slug}/`;
+    inLocalDist ? `../../${slug}/dist/index.html` : isFileProtocol ? `../${slug}/index.html` : `../${slug}/`;
 
   return (
     <div className="relative flex h-dvh w-screen flex-col items-center justify-between overflow-hidden bg-[radial-gradient(circle_at_50%_0%,#2a123f_0%,#090d16_62%,#020617_100%)] text-slate-100">
@@ -370,11 +375,11 @@ export default function App() {
           <div className="flex items-center gap-1.5 sm:gap-2">
             <a
               href={lobbyHref}
-              title="返回網頁遊戲作品集總大廳"
+              title="返回遊戲大廳"
               className="inline-flex items-center gap-1 rounded-xl border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-xs font-bold text-slate-300 transition hover:border-amber-400/50 hover:bg-slate-800 hover:text-white"
             >
               <Home className="h-3.5 w-3.5" />
-              <span>大廳</span>
+              <span>遊戲大廳</span>
             </a>
             <a
               href={siblingHref('stickman-pin-rescue')}
