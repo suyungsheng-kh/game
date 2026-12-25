@@ -10,6 +10,11 @@ import {
   Shield,
   KeyRound,
   AlertTriangle,
+  Clock,
+  Coins,
+  Zap,
+  Swords,
+  Infinity as InfinityIcon,
 } from 'lucide-react';
 import {
   TOWER_LEVELS,
@@ -1459,16 +1464,21 @@ export const TowerGame: React.FC<TowerGameProps> = ({
     if (hit) handleRoomClick(hit);
   };
 
+  const curChapter = level.chapter ?? (level.id <= 10 ? 1 : level.id <= 20 ? 2 : 3);
+  const chapterLevels = TOWER_LEVELS.map((lv, idx) => ({ lv, idx })).filter(
+    ({ lv }) => (lv.chapter ?? (lv.id <= 10 ? 1 : lv.id <= 20 ? 2 : 3)) === curChapter
+  );
+
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col items-center px-3 py-3">
       {/* Top Header */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-slate-900/90 border border-violet-400/35 rounded-2xl px-3.5 py-2.5 shadow-lg">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 rounded-2xl px-3.5 py-2.5 shadow-xl">
         <button
           onClick={() => {
             sound.playClick();
             onBack();
           }}
-          className="flex items-center gap-1 text-sm font-bold text-slate-200 hover:text-violet-300 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+          className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-200 hover:text-amber-300 px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
           返回選關
@@ -1476,16 +1486,30 @@ export const TowerGame: React.FC<TowerGameProps> = ({
 
         <div className="flex flex-col items-center">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-400/40">
-              {challengeMode
-                ? `🏆 極速連戰 ${challengeMode.stageNum}/${challengeMode.totalStages}`
-                : endlessInfo
-                  ? `♾️ 無盡摩天塔 第 ${endlessInfo.floor} 層（最高 ${endlessInfo.bestFloor} 層）`
-                  : `數字攻塔 STAGE ${level.id}/${TOWER_LEVELS.length}`}
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-400/35">
+              {challengeMode ? (
+                <>
+                  <Trophy className="w-3.5 h-3.5" />
+                  極速連戰 {challengeMode.stageNum}/{challengeMode.totalStages}
+                </>
+              ) : endlessInfo ? (
+                <>
+                  <InfinityIcon className="w-3.5 h-3.5" />
+                  無盡摩天塔 第 {endlessInfo.floor} 層（最高 {endlessInfo.bestFloor} 層）
+                </>
+              ) : (
+                <>
+                  <Swords className="w-3 h-3" />
+                  STAGE <span className="font-num">{level.id}/{TOWER_LEVELS.length}</span>
+                </>
+              )}
             </span>
-            <span className="text-xs text-slate-400 font-mono">⏱ {elapsedSec}s</span>
+            <span className="inline-flex items-center gap-1 text-xs text-slate-300 font-num font-bold">
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              {elapsedSec}s
+            </span>
           </div>
-          <h2 className="text-base sm:text-lg font-black text-white mt-0.5">{level.title}</h2>
+          <h2 className="text-base sm:text-lg font-black text-white mt-0.5 tracking-tight">{level.title}</h2>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -1493,7 +1517,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
             <button
               onClick={handleHint}
               title="精確演算最佳下一步（並自動檢測算術死鎖）"
-              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-400/35 transition cursor-pointer"
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-cyan-300 border border-cyan-400/35 transition cursor-pointer"
             >
               <Lightbulb className="w-3.5 h-3.5" />
               提示
@@ -1503,7 +1527,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
             onClick={handleUndo}
             disabled={history.length === 0 && status !== 'lost'}
             title="退回上一步"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 border border-slate-600 transition cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 disabled:opacity-40 text-slate-100 border border-slate-700/80 transition cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
             退回
@@ -1514,7 +1538,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
               resetStage(level);
             }}
             title="整關重試 (R)"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition cursor-pointer"
+            className="p-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-slate-700/80 transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -1522,24 +1546,25 @@ export const TowerGame: React.FC<TowerGameProps> = ({
       </div>
 
       {/* Subtitle & Hero Inventory Status Bar */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 mb-2.5 rounded-xl bg-slate-900/75 border border-slate-800 text-xs">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 mb-2.5 rounded-xl text-xs">
         <span className="text-slate-300">{level.subtitle}</span>
         <div className="flex items-center gap-3 shrink-0">
-          <span className="font-black text-amber-300 text-sm">
-            ⚡ 戰力：{simState.power.toLocaleString()}
+          <span className="inline-flex items-center gap-1 font-black text-amber-300 text-sm font-num">
+            <Zap className="w-4 h-4" />
+            戰力 {simState.power.toLocaleString()}
           </span>
           {simState.shields > 0 && (
-            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 font-bold">
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-300 font-bold">
               <Shield className="w-3.5 h-3.5" /> 聖盾 ×{simState.shields}
             </span>
           )}
           {simState.keys.red && (
-            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 font-bold">
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/40 text-rose-300 font-bold">
               <KeyRound className="w-3.5 h-3.5" /> 紅鑰
             </span>
           )}
           {simState.keys.cyan && (
-            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-bold">
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 font-bold">
               <KeyRound className="w-3.5 h-3.5" /> 藍鑰
             </span>
           )}
@@ -1548,14 +1573,14 @@ export const TowerGame: React.FC<TowerGameProps> = ({
 
       {/* Deadlock Warning Banner */}
       {deadlockWarning && (
-        <div className="w-full mb-2.5 px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-400/50 text-rose-200 text-xs flex items-center gap-2">
+        <div className="steam-glass w-full mb-2.5 px-3.5 py-2 rounded-xl border-rose-400/50 text-rose-200 text-xs flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
           <span>{deadlockWarning}</span>
         </div>
       )}
 
       {/* Main Castle Panorama Canvas */}
-      <div className="relative w-full aspect-[760/510] rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_45px_rgba(15,23,42,0.95)] bg-slate-950">
+      <div className="relative w-full aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerMove={handlePointerMove}
@@ -1565,125 +1590,158 @@ export const TowerGame: React.FC<TowerGameProps> = ({
 
         {/* Win Overlay */}
         {status === 'won' && !challengeMode && (
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3.5 py-1 rounded-full bg-emerald-400/20 border-2 border-emerald-400 text-emerald-300 text-xs font-black tracking-widest mb-2 rotate-[-2deg]">
-              【TOWER CONQUERED!! 全塔制霸！】
-            </div>
-            <h3 className="text-2xl font-black text-white mb-1">👑 魔王擊破・完美通關！</h3>
-            <p className="text-sm font-black text-violet-300 mb-1">
-              最終突破戰力：⚡ {simState.power.toLocaleString()}
-            </p>
-            <div className="flex items-center gap-2.5 text-4xl my-2">
-              {[1, 2, 3].map((s) => (
-                <span
-                  key={s}
-                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
-                  className={
-                    s <= earnedStars
-                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
-                      : 'text-slate-600'
-                  }
-                >
-                  ★
-                </span>
-              ))}
-            </div>
-            <p className="text-sm text-amber-300 font-bold mb-5">
-              攻塔賞金 +{earnedCoins} 💰 · 耗時 {elapsedSec} 秒
-            </p>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  resetStage(level);
-                }}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
-              >
-                再玩一次
-              </button>
-              {endlessInfo ? (
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-md w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-violet-300 uppercase mb-1">
+                TOWER CONQUERED
+              </div>
+              <h3 className="text-2xl font-black text-white mb-1">魔王擊破・完美通關</h3>
+              <p className="inline-flex items-center gap-1 text-sm font-black text-violet-300 mb-1 font-num">
+                <Zap className="w-4 h-4" />
+                最終突破戰力：{simState.power.toLocaleString()}
+              </p>
+              <div className="flex items-center gap-2.5 text-4xl my-2">
+                {[1, 2, 3].map((s) => (
+                  <span
+                    key={s}
+                    style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
+                    className={
+                      s <= earnedStars
+                        ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
+                        : 'text-slate-700'
+                    }
+                  >
+                    ★
+                  </span>
+                ))}
+              </div>
+              <p className="inline-flex items-center gap-1.5 text-sm text-amber-300 font-bold mb-5 font-num">
+                <Coins className="w-4 h-4" />
+                攻塔賞金 +{earnedCoins} 金幣 · 耗時 {elapsedSec} 秒
+              </p>
+              <div className="flex items-center gap-3">
                 <button
                   onClick={() => {
                     sound.playClick();
-                    endlessInfo.onNextFloor();
+                    resetStage(level);
                   }}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-500 text-slate-950 font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm cursor-pointer transition"
                 >
-                  邁向第 {endlessInfo.floor + 1} 層 <ChevronRight className="w-4 h-4" />
+                  再玩一次
                 </button>
-              ) : levelIndex < TOWER_LEVELS.length - 1 && onSelectLevel ? (
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    onSelectLevel(levelIndex + 1);
-                  }}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-amber-500 text-white font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
-                >
-                  下一座魔塔 <ChevronRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    onBack();
-                  }}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg cursor-pointer"
-                >
-                  <Trophy className="w-4 h-4" /> 全破返回大廳
-                </button>
-              )}
+                {endlessInfo ? (
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      endlessInfo.onNextFloor();
+                    }}
+                    className="steam-key flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-500 text-slate-950 font-black text-sm cursor-pointer"
+                  >
+                    邁向第 {endlessInfo.floor + 1} 層 <ChevronRight className="w-4 h-4" />
+                  </button>
+                ) : levelIndex < TOWER_LEVELS.length - 1 && onSelectLevel ? (
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      onSelectLevel(levelIndex + 1);
+                    }}
+                    className="steam-key flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-400 to-amber-400 text-slate-950 font-black text-sm cursor-pointer"
+                  >
+                    下一座魔塔 <ChevronRight className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      onBack();
+                    }}
+                    className="steam-key flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm cursor-pointer"
+                  >
+                    <Trophy className="w-4 h-4" /> 全破返回選關
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         )}
 
         {/* Lose Overlay (with 1-click Undo OR Full Reset!) */}
         {status === 'lost' && !challengeMode && (
-          <div className="absolute inset-0 bg-slate-950/82 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3.5 py-1 rounded-full bg-rose-500/20 border-2 border-rose-400 text-rose-300 text-xs font-black tracking-widest mb-2 rotate-[2deg]">
-              【MISS... 似曾相識的廣告算術慘劇！】
-            </div>
-            <h3 className="text-2xl font-black text-white mb-2">💀 被敵人一棒轟出塔外！</h3>
-            <p className="text-sm text-slate-300 max-w-md leading-relaxed mb-5">{failReason}</p>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <button
-                onClick={handleUndo}
-                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-400/40 font-bold text-sm cursor-pointer"
-              >
-                <Undo2 className="w-4 h-4" /> 悔棋退回這一步
-              </button>
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  resetStage(level);
-                }}
-                className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" /> 整關重新挑戰 (R)
-              </button>
+          <div className="absolute inset-0 bg-slate-950/82 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-md w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-rose-400 uppercase mb-1">
+                OUTMATCHED
+              </div>
+              <h3 className="text-2xl font-black text-white mb-2">戰力不足・遭轟出塔外</h3>
+              <p className="text-sm text-slate-300 max-w-md leading-relaxed mb-5">{failReason}</p>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  onClick={handleUndo}
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-cyan-400/40 font-bold text-sm cursor-pointer transition"
+                >
+                  <Undo2 className="w-4 h-4" /> 悔棋退回這一步
+                </button>
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    resetStage(level);
+                  }}
+                  className="steam-key flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-black text-sm cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" /> 整關重試 (R)
+                </button>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Quick Stage Strip */}
+      {/* Single-Row Current Chapter Quick Stage Strip */}
       {!challengeMode && !endlessInfo && onSelectLevel && (
-        <div className="w-full flex items-center justify-center flex-wrap gap-1.5 mt-3">
-          {TOWER_LEVELS.map((lv, idx) => (
-            <button
-              key={lv.id}
-              onClick={() => {
-                sound.playClick();
-                onSelectLevel(idx);
-              }}
-              className={`w-7 h-7 rounded-lg text-[11px] font-black transition cursor-pointer ${
-                idx === levelIndex
-                  ? 'bg-violet-500 text-white shadow-[0_0_12px_rgba(139,92,246,0.65)]'
-                  : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 border border-slate-700'
-              }`}
-            >
-              {lv.id}
-            </button>
-          ))}
+        <div className="steam-glass w-full flex items-center justify-between gap-2 mt-3 px-3 py-1.5 rounded-xl">
+          <button
+            disabled={levelIndex <= 0}
+            onClick={() => {
+              sound.playClick();
+              onSelectLevel(Math.max(0, levelIndex - 1));
+            }}
+            className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 disabled:opacity-30 text-slate-300 border border-slate-700/80 cursor-pointer transition"
+            title="上一關"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+          <div className="flex items-center justify-center gap-1.5 overflow-x-auto no-scrollbar">
+            <span className="text-[10px] font-bold text-violet-300/85 px-1.5 font-serif-title tracking-wider shrink-0">
+              CH.{curChapter}
+            </span>
+            {chapterLevels.map(({ lv, idx }) => (
+              <button
+                key={lv.id}
+                onClick={() => {
+                  sound.playClick();
+                  onSelectLevel(idx);
+                }}
+                className={`w-7 h-7 rounded-lg text-[11px] font-num font-black transition cursor-pointer shrink-0 ${
+                  idx === levelIndex
+                    ? 'bg-violet-500 text-white shadow-[0_0_12px_rgba(139,92,246,0.6)]'
+                    : 'bg-slate-900/90 text-slate-300 hover:bg-slate-800 border border-slate-700/80'
+                }`}
+              >
+                {lv.id}
+              </button>
+            ))}
+          </div>
+          <button
+            disabled={levelIndex >= TOWER_LEVELS.length - 1}
+            onClick={() => {
+              sound.playClick();
+              onSelectLevel(Math.min(TOWER_LEVELS.length - 1, levelIndex + 1));
+            }}
+            className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 disabled:opacity-30 text-slate-300 border border-slate-700/80 cursor-pointer transition"
+            title="下一關"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </div>

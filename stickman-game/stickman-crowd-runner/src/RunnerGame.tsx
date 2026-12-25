@@ -7,6 +7,11 @@ import {
   Trophy,
   Flame,
   Users,
+  Coins,
+  Crown,
+  Infinity as InfinityIcon,
+  Play,
+  Zap,
 } from 'lucide-react';
 import {
   RunnerLevelDef,
@@ -26,7 +31,7 @@ import {
   type ArcadeChapter,
 } from './arcadeArt';
 import { sound } from './audio';
-import { arcadeBgm, drawSharedParticle, haptic, playComboChime, playSharedSfx, recordStreakLoss } from './arcadeJuice';
+import { arcadeBgm, drawSharedParticle, getSharedImage, haptic, playComboChime, playSharedSfx, recordStreakLoss } from './arcadeJuice';
 
 const CANVAS_W = 760;
 const CANVAS_H = 510;
@@ -716,6 +721,17 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
                 0,
                 true
               );
+              // Hovering Hand-Painted Escort Drones flanking the Giant Boss!
+              const droneImg = getSharedImage('assets/sprites/audit_drone.png');
+              if (droneImg && bp.scale > 0.22) {
+                const dSize = 48 * bp.scale;
+                for (const sgn of [-1, 1] as const) {
+                  const dx = bp.sx + sgn * 68 * bp.scale;
+                  const dy = bp.sy - 82 * bp.scale + Math.sin(nowSec * 5 + sgn) * 6 * bp.scale;
+                  drawSharedParticle(ctx, 'glow', dx, dy + dSize * 0.25, dSize * 0.9, 0.32, 0, true);
+                  ctx.drawImage(droneImg, dx - dSize * 0.5, dy - dSize * 0.5, dSize, dSize);
+                }
+              }
               drawPill(
                 ctx,
                 bp.sx,
@@ -777,28 +793,53 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
               const p = project(obj.x, dz);
               const bw = 54 * p.scale;
               const bh = 62 * p.scale;
+              const spriteImg =
+                obj.rewardKind === 'firepower'
+                  ? getSharedImage('assets/sprites/barrel_red.png')
+                  : getSharedImage('assets/sprites/sealed_crate.png');
               ctx.save();
-              ctx.fillStyle = obj.flash > 0 ? '#ffffff' : obj.rewardKind === 'firepower' ? '#d97706' : '#059669';
-              ctx.strokeStyle = obj.rewardKind === 'firepower' ? '#fde047' : '#6ee7b7';
-              ctx.lineWidth = Math.max(1.4, 2.8 * p.scale);
-              ctx.beginPath();
-              ctx.roundRect(p.sx - bw / 2, p.sy - bh, bw, bh, 8 * p.scale);
-              ctx.fill();
-              ctx.stroke();
+              if (spriteImg && obj.flash <= 0) {
+                // Soft contact shadow + hand-painted barrel/crate sprite!
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+                ctx.beginPath();
+                ctx.ellipse(p.sx, p.sy, bw * 0.52, Math.max(3, 8 * p.scale), 0, 0, Math.PI * 2);
+                ctx.fill();
+                const sw = Math.max(bw * 1.18, bh * 1.04);
+                ctx.drawImage(spriteImg, p.sx - sw * 0.5, p.sy - sw * 0.96, sw, sw);
+                // Crisp pill badge showing reward & HP over sprite
+                drawPill(
+                  ctx,
+                  p.sx,
+                  p.sy - sw * 0.98 - 8 * p.scale,
+                  obj.rewardKind === 'firepower' ? `火力 · ${obj.hp}` : `+${obj.rewardValue} · ${obj.hp}`,
+                  obj.rewardKind === 'firepower' ? 'rgba(146, 64, 14, 0.92)' : 'rgba(6, 78, 59, 0.92)',
+                  '#fef08a',
+                  obj.rewardKind === 'firepower' ? '#fbbf24' : '#34d399',
+                  Math.max(8, Math.round(11 * p.scale))
+                );
+              } else {
+                ctx.fillStyle = obj.flash > 0 ? '#ffffff' : obj.rewardKind === 'firepower' ? '#d97706' : '#059669';
+                ctx.strokeStyle = obj.rewardKind === 'firepower' ? '#fde047' : '#6ee7b7';
+                ctx.lineWidth = Math.max(1.4, 2.8 * p.scale);
+                ctx.beginPath();
+                ctx.roundRect(p.sx - bw / 2, p.sy - bh, bw, bh, 8 * p.scale);
+                ctx.fill();
+                ctx.stroke();
 
-              // Reward + HP label
-              ctx.fillStyle = '#ffffff';
-              ctx.font = `900 ${Math.max(9, Math.round(13 * p.scale))}px system-ui, sans-serif`;
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText(
-                obj.rewardKind === 'firepower' ? '🔥火力' : `+${obj.rewardValue}`,
-                p.sx,
-                p.sy - bh * 0.62
-              );
-              ctx.fillStyle = '#fef08a';
-              ctx.font = `900 ${Math.max(8, Math.round(12 * p.scale))}px system-ui, sans-serif`;
-              ctx.fillText(`HP ${obj.hp}`, p.sx, p.sy - bh * 0.26);
+                // Reward + HP label
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `900 ${Math.max(9, Math.round(13 * p.scale))}px system-ui, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(
+                  obj.rewardKind === 'firepower' ? '火力' : `+${obj.rewardValue}`,
+                  p.sx,
+                  p.sy - bh * 0.62
+                );
+                ctx.fillStyle = '#fef08a';
+                ctx.font = `900 ${Math.max(8, Math.round(12 * p.scale))}px system-ui, sans-serif`;
+                ctx.fillText(`HP ${obj.hp}`, p.sx, p.sy - bh * 0.26);
+              }
               ctx.restore();
             } else if (obj.kind === 'enemy_squad') {
               const p = project(obj.x, dz);
@@ -1182,13 +1223,13 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col items-center px-3 py-3">
       {/* Top Header */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-slate-900/90 border border-cyan-400/35 rounded-2xl px-3.5 py-2.5 shadow-lg">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 rounded-2xl px-3.5 py-2.5 shadow-xl">
         <button
           onClick={() => {
             sound.playClick();
             onBack();
           }}
-          className="flex items-center gap-1 text-sm font-bold text-slate-200 hover:text-cyan-300 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+          className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-200 hover:text-amber-300 px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
           返回選關
@@ -1196,16 +1237,27 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
 
         <div className="flex flex-col items-center">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">
-              {challengeMode
-                ? `🏆 極速千人賽 ${challengeMode.stageNum}/${challengeMode.totalStages}`
-                : endlessInfo
-                  ? `♾️ 無盡跑酷 第 ${endlessInfo.floor} 關（最高 ${endlessInfo.bestFloor} 關）`
-                  : `倍增跑酷 STAGE ${level.id}/${RUNNER_LEVELS.length}`}
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/35">
+              {challengeMode ? (
+                <>
+                  <Trophy className="w-3.5 h-3.5" />
+                  極速千人賽 {challengeMode.stageNum}/{challengeMode.totalStages}
+                </>
+              ) : endlessInfo ? (
+                <>
+                  <InfinityIcon className="w-3.5 h-3.5" />
+                  無盡跑酷 第 {endlessInfo.floor} 關（最高 {endlessInfo.bestFloor} 關）
+                </>
+              ) : (
+                <>
+                  <Zap className="w-3 h-3" />
+                  STAGE <span className="font-num">{level.id}/{RUNNER_LEVELS.length}</span>
+                </>
+              )}
             </span>
-            <span className="text-xs text-slate-400 font-mono">進度 {hudProgress}%</span>
+            <span className="text-xs text-slate-300 font-num font-bold">進度 {hudProgress}%</span>
           </div>
-          <h2 className="text-base sm:text-lg font-black text-white mt-0.5">{level.title}</h2>
+          <h2 className="text-base sm:text-lg font-black text-white mt-0.5 tracking-tight">{level.title}</h2>
         </div>
 
         <button
@@ -1214,7 +1266,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             resetStage(level, true);
           }}
           title="重新起跑 (R)"
-          className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition cursor-pointer"
+          className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-slate-700/80 transition cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           重跑
@@ -1222,21 +1274,23 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
       </div>
 
       {/* Subtitle + Live Army & Progress Bar */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 mb-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 mb-2.5 rounded-xl text-xs">
         <span className="text-slate-300">{level.subtitle}</span>
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-3 shrink-0 font-num">
           <span className="flex items-center gap-1 font-black text-cyan-300 text-sm">
             <Users className="w-4 h-4" /> {hudCrowd} 人
           </span>
           <span className="flex items-center gap-1 font-black text-amber-300">
             <Flame className="w-3.5 h-3.5" /> 火力 Lv.{hudFirepower}
           </span>
-          <span className="text-rose-300 font-extrabold">👑 魔王 {level.bossHp}</span>
+          <span className="inline-flex items-center gap-1 text-rose-300 font-extrabold">
+            <Crown className="w-3.5 h-3.5" /> 魔王 {level.bossHp}
+          </span>
         </div>
       </div>
 
       {/* Main 3D Perspective Canvas */}
-      <div className="relative w-full aspect-[760/510] rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_45px_rgba(14,165,233,0.45)] bg-slate-950">
+      <div className="relative w-full aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
@@ -1254,16 +1308,17 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
               readyRef.current = false;
               setPhase('running');
             }}
-            className="absolute inset-0 bg-slate-950/45 flex flex-col items-center justify-center p-6 text-center cursor-pointer"
+            className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center cursor-pointer"
           >
-            <div className="px-6 py-4 rounded-3xl bg-slate-900/90 border-2 border-cyan-400/60 shadow-2xl">
-              <div className="text-xs font-black text-cyan-300 tracking-widest mb-1">
-                點擊畫面或按 A / D 左右方向鍵立刻起跑！
+            <div className="steam-glass px-7 py-5 rounded-2xl shadow-2xl max-w-md">
+              <div className="font-serif-title text-[11px] font-bold text-cyan-300 tracking-[0.2em] uppercase mb-1.5">
+                TAP OR PRESS A / D TO LAUNCH
               </div>
-              <div className="text-xl font-black text-white mb-2">
-                🏃 拖曳控制小隊左右閃避與穿越藍門
+              <div className="text-xl font-black text-white mb-2 flex items-center justify-center gap-2">
+                <Play className="w-5 h-5 fill-cyan-300 text-cyan-300" />
+                拖曳控制小隊左右閃避與倍增
               </div>
-              <div className="text-xs text-slate-300">
+              <div className="text-xs text-slate-300 font-num">
                 終點目標：擊倒 <span className="text-rose-300 font-bold">{level.bossName}（HP {level.bossHp}）</span>
               </div>
             </div>
@@ -1272,104 +1327,114 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
 
         {/* Win Overlay (opens right after 1.15s Count Masters Victory Staircase Climb!) */}
         {phase === 'won' && winOverlayReady && !challengeMode && (
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3.5 py-1 rounded-full bg-cyan-400/20 border-2 border-cyan-400 text-cyan-300 text-xs font-black tracking-widest mb-2 rotate-[-2deg]">
-              【BOSS CRUSHED!! 階梯疊羅漢 ×{stairMultiplier}！】
-            </div>
-            <h3 className="text-2xl font-black text-white mb-1">👑 斬殺 {level.bossName}！</h3>
-            <p className="text-sm font-black text-cyan-300 mb-1">
-              生還兵力：{hudCrowd} 人 · 最高人潮：{finalPeak} 人 · 🪜 階梯倍率 ×{stairMultiplier}
-            </p>
-            <div className="flex items-center gap-2.5 text-4xl my-2">
-              {[1, 2, 3].map((s) => (
-                <span
-                  key={s}
-                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
-                  className={
-                    s <= earnedStars
-                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
-                      : 'text-slate-700'
-                  }
-                >
-                  ★
-                </span>
-              ))}
-            </div>
-            <p className="text-sm font-bold text-amber-300 mb-5">💰 獲得 +{earnedCoins} 金幣</p>
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-md w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-cyan-300 uppercase mb-1">
+                BOSS CRUSHED · ×{stairMultiplier} BONUS
+              </div>
+              <h3 className="text-2xl font-black text-white mb-1 flex items-center gap-2">
+                <Crown className="w-6 h-6 text-amber-400" />
+                斬殺 {level.bossName}
+              </h3>
+              <p className="text-xs font-num font-bold text-slate-300 mb-1">
+                生還 {hudCrowd} 人 · 最高人潮 {finalPeak} 人 · 階梯倍率 ×{stairMultiplier}
+              </p>
+              <div className="flex items-center gap-2.5 text-4xl my-2">
+                {[1, 2, 3].map((s) => (
+                  <span
+                    key={s}
+                    style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
+                    className={
+                      s <= earnedStars
+                        ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
+                        : 'text-slate-700'
+                    }
+                  >
+                    ★
+                  </span>
+                ))}
+              </div>
+              <p className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-300 mb-5 font-num">
+                <Coins className="w-4 h-4" />
+                獲得 +{earnedCoins} 金幣
+              </p>
 
-            <div className="flex flex-wrap justify-center gap-3">
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  resetStage(level, true);
-                }}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
-              >
-                再跑一次
-              </button>
-              {endlessInfo ? (
+              <div className="flex flex-wrap justify-center gap-3">
                 <button
                   onClick={() => {
                     sound.playClick();
-                    endlessInfo.onNextEndless();
+                    resetStage(level, true);
                   }}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm cursor-pointer transition"
                 >
-                  前進第 {endlessInfo.floor + 1} 關 <ChevronRight className="w-4 h-4" />
+                  再跑一次
                 </button>
-              ) : (
-                onSelectLevel &&
-                levelIndex + 1 < RUNNER_LEVELS.length && (
+                {endlessInfo ? (
                   <button
                     onClick={() => {
                       sound.playClick();
-                      onSelectLevel(levelIndex + 1);
+                      endlessInfo.onNextEndless();
                     }}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
+                    className="steam-key px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-black text-sm flex items-center gap-1 cursor-pointer"
                   >
-                    下一關 <ChevronRight className="w-4 h-4" />
+                    前進第 {endlessInfo.floor + 1} 關 <ChevronRight className="w-4 h-4" />
                   </button>
-                )
-              )}
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  onBack();
-                }}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
-              >
-                返回大廳
-              </button>
+                ) : (
+                  onSelectLevel &&
+                  levelIndex + 1 < RUNNER_LEVELS.length && (
+                    <button
+                      onClick={() => {
+                        sound.playClick();
+                        onSelectLevel(levelIndex + 1);
+                      }}
+                      className="steam-key px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-black text-sm flex items-center gap-1 cursor-pointer"
+                    >
+                      下一關 <ChevronRight className="w-4 h-4" />
+                    </button>
+                  )
+                )}
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    onBack();
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm cursor-pointer transition"
+                >
+                  返回選關
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {/* Fail Overlay */}
         {phase === 'lost' && !challengeMode && (
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3.5 py-1 rounded-full bg-rose-500/20 border-2 border-rose-500 text-rose-300 text-xs font-black tracking-widest mb-2 rotate-[2deg]">
-              【SQUAD WIPED OUT!! 全軍覆沒】
+          <div className="absolute inset-0 bg-slate-950/82 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-md w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-rose-400 uppercase mb-1">
+                SQUAD WIPED OUT
+              </div>
+              <h3 className="text-2xl font-black text-white mb-2">軍團在半路陣亡</h3>
+              <p className="text-sm text-rose-200 max-w-md mb-5">{failReason}</p>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  resetStage(level, true);
+                }}
+                className="steam-key px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" /> 立刻重跑 (R)
+              </button>
             </div>
-            <h3 className="text-2xl font-black text-white mb-2">💥 軍團在半路陣亡啦！</h3>
-            <p className="text-sm text-rose-200 max-w-md mb-5">{failReason}</p>
-            <button
-              onClick={() => {
-                sound.playClick();
-                resetStage(level, true);
-              }}
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm flex items-center gap-1.5 shadow-lg hover:brightness-110 cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" /> 立刻重跑 (R)
-            </button>
           </div>
         )}
 
         {/* Challenge Banner Overlay */}
         {challengeMode && (phase === 'won' || phase === 'lost') && (
-          <div className="absolute inset-0 bg-slate-950/75 flex flex-col items-center justify-center text-center p-6">
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center text-center p-6">
             <Trophy className="w-12 h-12 text-amber-400 mb-2 animate-bounce" />
             <h3 className="text-2xl font-black text-white">
-              {phase === 'won' ? '⚡ 巨魔擊破！衝向下一條天橋…' : '💥 軍團全滅！結算極速排名成績中…'}
+              {phase === 'won' ? '巨魔擊破！衝向下一條天橋…' : '軍團全滅！結算極速排名成績中…'}
             </h3>
           </div>
         )}

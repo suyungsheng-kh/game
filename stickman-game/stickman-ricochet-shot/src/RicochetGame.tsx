@@ -1,6 +1,20 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
-import { ChevronLeft, ChevronRight, Crosshair, Lightbulb, RotateCcw } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Coins,
+  Crosshair,
+  Infinity as InfinityIcon,
+  Lightbulb,
+  RotateCcw,
+  Shuffle,
+  Sparkles,
+  Trophy,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import {
   computeAimPreview,
   createRicochetWorld,
@@ -117,6 +131,14 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
   const killComboRef = useRef(0);
   const droneRef = useRef<{ x: number; y: number; baseY: number; alive: boolean; phase: number } | null>(null);
   const [hasDrone, setHasDrone] = useState(false);
+  const [muted, setMuted] = useState<boolean>(() => sound.muted || arcadeBgm.isMuted());
+
+  const handleToggleMute = () => {
+    const next = !muted;
+    sound.muted = next;
+    if (arcadeBgm.isMuted() !== next) arcadeBgm.toggleMute();
+    setMuted(next);
+  };
 
   const resetStage = useCallback((lvl: RicochetLevelDef) => {
     const w = createRicochetWorld(lvl);
@@ -494,31 +516,35 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
             }
           }
 
-          // Draw Hovering Golden Lucky Drone Target if active!
+          // Draw Hovering Golden Lucky Drone Target if active (Hand-Painted Audit Drone Sprite!)
           if (droneRef.current && droneRef.current.alive) {
             const d = droneRef.current;
             ctx.save();
             ctx.translate(d.x, d.y);
-            ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
-            ctx.beginPath();
-            ctx.arc(0, 0, 24 + Math.sin(nowSec * 8) * 3, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#facc15';
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 2.6;
-            ctx.beginPath();
-            ctx.arc(0, 0, 14, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.strokeStyle = '#b45309';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(0, 0, 7, 0, Math.PI * 2);
-            ctx.stroke();
+            drawSharedParticle(ctx, 'glow', 0, 0, 56 + Math.sin(nowSec * 8) * 6, 0.55, 0, true);
+            const droneImg = getSharedImage('assets/sprites/audit_drone.png');
+            if (droneImg) {
+              ctx.rotate(Math.sin(nowSec * 4) * 0.08);
+              ctx.drawImage(droneImg, -22, -22, 44, 44);
+              ctx.rotate(-Math.sin(nowSec * 4) * 0.08);
+            } else {
+              ctx.fillStyle = '#facc15';
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.arc(0, 0, 14, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.strokeStyle = '#b45309';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(0, 0, 7, 0, Math.PI * 2);
+              ctx.stroke();
+            }
             ctx.fillStyle = '#fef08a';
-            ctx.font = '900 10px "Noto Sans TC", sans-serif';
+            ctx.font = '900 10.5px "Noto Sans TC", sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText('🎯+80💰', 0, -21);
+            ctx.fillText('+80 金幣', 0, -24);
             ctx.restore();
           }
 
@@ -766,39 +792,64 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col items-center px-3 py-3">
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-slate-900/90 border border-rose-400/35 rounded-2xl px-3.5 py-2.5 shadow-lg">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 rounded-2xl px-3.5 py-2.5 shadow-xl">
         <button
           onClick={() => {
             sound.playClick();
             onBack();
           }}
-          className="flex items-center gap-1 text-sm font-bold text-slate-200 hover:text-rose-300 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+          className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-200 hover:text-amber-300 px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
           返回選關
         </button>
 
         <div className="flex flex-col items-center">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/40">
-              {challengeMode
-                ? `🏆 極速狙擊賽 ${challengeMode.stageNum}/${challengeMode.totalStages} · ⏱️ ${challengeMode.elapsedSec.toFixed(1)}s`
-                : endlessInfo
-                  ? `♾️ 無盡靶場 第 ${endlessInfo.floor} 關（最高 ${endlessInfo.bestFloor} 關）`
-                  : `反彈狙擊 STAGE ${level.id}/${RICOCHET_LEVELS.length}`}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-400/35">
+              {challengeMode ? (
+                <>
+                  <Trophy className="w-3.5 h-3.5" />
+                  極速狙擊賽 {challengeMode.stageNum}/{challengeMode.totalStages} ·{' '}
+                  <Clock className="w-3 h-3" />
+                  <span className="font-num">{challengeMode.elapsedSec.toFixed(1)}s</span>
+                </>
+              ) : endlessInfo ? (
+                <>
+                  <InfinityIcon className="w-3.5 h-3.5" />
+                  無盡靶場 第 {endlessInfo.floor} 關（最高 {endlessInfo.bestFloor} 關）
+                </>
+              ) : (
+                <>
+                  <Crosshair className="w-3 h-3" />
+                  STAGE <span className="font-num">{level.id}/{RICOCHET_LEVELS.length}</span>
+                </>
+              )}
             </span>
-            <span className="text-xs font-black text-amber-300">
-              🔫 剩餘子彈：{'🟡'.repeat(ammoLeft)}{'⚫'.repeat(Math.max(0, level.ammo - ammoLeft))}
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
+              <span>彈藥</span>
+              <span className="inline-flex items-center gap-1">
+                {Array.from({ length: level.ammo }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`inline-block w-2 h-3.5 rounded-t-full rounded-b-[2px] border transition ${
+                      idx < ammoLeft
+                        ? 'bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600 border-amber-200/80 shadow-[0_0_6px_rgba(251,191,36,0.65)]'
+                        : 'bg-slate-800/80 border-slate-700 opacity-45'
+                    }`}
+                  />
+                ))}
+              </span>
             </span>
           </div>
-          <h2 className="text-base sm:text-lg font-black text-white mt-0.5">{level.title}</h2>
+          <h2 className="text-base sm:text-lg font-black text-white mt-0.5 tracking-tight">{level.title}</h2>
         </div>
 
         <div className="flex items-center gap-1.5">
           <button
             onClick={handleHint}
             title="自動計算保證命中的最佳反彈瞄準線"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-400/35 transition cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-emerald-300 border border-emerald-400/35 transition cursor-pointer"
           >
             <Lightbulb className="w-3.5 h-3.5" />
             彈道提示
@@ -810,44 +861,53 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
                 onRemixLevel();
               }}
               title="即時隨機生成一關保證可擊破的新靶場！"
-              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-rose-900/70 hover:bg-rose-800 text-rose-200 border border-rose-400/40 transition cursor-pointer"
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 transition cursor-pointer"
             >
-              🎲 換題
+              <Shuffle className="w-3.5 h-3.5" />
+              換題
             </button>
           )}
+          <button
+            onClick={handleToggleMute}
+            title={muted ? '開啟音效與音樂' : '靜音'}
+            className="p-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer"
+          >
+            {muted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-400" />}
+          </button>
           <button
             onClick={() => {
               sound.playClick();
               resetStage(level);
             }}
             title="重來 (R)"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition cursor-pointer"
+            className="p-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-slate-700/80 transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl text-xs">
         <span className="text-slate-300">{level.subtitle}</span>
         <div className="flex items-center gap-2 shrink-0">
           {activeMutatorBadge && (
-            <span className="rounded-full bg-amber-500/20 border border-amber-400/50 px-2 py-0.5 text-[11px] font-black text-amber-200">
+            <span className="rounded-full bg-amber-500/15 border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
               {activeMutatorBadge}
             </span>
           )}
           {hasDrone && (
-            <span className="rounded-full bg-yellow-500/20 border border-yellow-400/50 px-2 py-0.5 text-[11px] font-black text-yellow-200 animate-pulse">
-              🎯 奇遇：擊中空中黃金靶 +80💰
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/45 px-2.5 py-0.5 text-[11px] font-bold text-amber-200 animate-pulse">
+              <Sparkles className="w-3 h-3" />
+              奇遇：擊中空中黃金靶 +80 金幣
             </span>
           )}
-          <span className="font-black text-amber-300 flex items-center gap-1">
+          <span className="font-bold text-amber-300 flex items-center gap-1 font-num">
             <Crosshair className="w-3.5 h-3.5" /> 移動瞄準・點擊開火（{level.star3Ammo} 發內三星）
           </span>
         </div>
       </div>
 
-      <div className="relative w-full aspect-[760/510] rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_45px_rgba(244,63,94,0.35)] bg-slate-950">
+      <div className="relative w-full aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerMove={handlePointerMove}
@@ -856,77 +916,87 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
         />
 
         {phase === 'won' && !challengeMode && (
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3.5 py-1 rounded-full bg-rose-400/20 border-2 border-rose-400 text-rose-300 text-xs font-black tracking-widest mb-2 rotate-[-2deg]">
-              【BULLSEYE!! 目標全數殲滅！】
-            </div>
-            <h3 className="text-2xl font-black text-white mb-1">🏹 神射反彈任務達成！</h3>
-            <div className="flex items-center gap-2.5 text-4xl my-2">
-              {[1, 2, 3].map((s) => (
-                <span
-                  key={s}
-                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
-                  className={
-                    s <= earnedStars
-                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
-                      : 'text-slate-700'
-                  }
-                >
-                  ★
-                </span>
-              ))}
-            </div>
-            <p className="text-sm font-bold text-amber-300 mb-5">💰 獲得 +{earnedCoins} 金幣</p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  resetStage(level);
-                }}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
-              >
-                再狙一次
-              </button>
-              {endlessInfo ? (
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-md w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-rose-300 uppercase mb-1">
+                BULLSEYE CLEAR
+              </div>
+              <h3 className="text-2xl font-black text-white mb-1">神射反彈任務達成</h3>
+              <div className="flex items-center gap-2.5 text-4xl my-2">
+                {[1, 2, 3].map((s) => (
+                  <span
+                    key={s}
+                    style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
+                    className={
+                      s <= earnedStars
+                        ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
+                        : 'text-slate-700'
+                    }
+                  >
+                    ★
+                  </span>
+                ))}
+              </div>
+              <p className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-300 mb-5 font-num">
+                <Coins className="w-4 h-4" />
+                獲得 +{earnedCoins} 金幣
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
                 <button
                   onClick={() => {
                     sound.playClick();
-                    endlessInfo.onNextEndless();
+                    resetStage(level);
                   }}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-400 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm cursor-pointer transition"
                 >
-                  前進第 {endlessInfo.floor + 1} 關 <ChevronRight className="w-4 h-4" />
+                  再狙一次
                 </button>
-              ) : (
-                onNextLevel && (
+                {endlessInfo ? (
                   <button
                     onClick={() => {
                       sound.playClick();
-                      onNextLevel();
+                      endlessInfo.onNextEndless();
                     }}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-400 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
+                    className="steam-key px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-400 text-slate-950 font-black text-sm flex items-center gap-1 cursor-pointer"
                   >
-                    下一關 <ChevronRight className="w-4 h-4" />
+                    前進第 {endlessInfo.floor + 1} 關 <ChevronRight className="w-4 h-4" />
                   </button>
-                )
-              )}
+                ) : (
+                  onNextLevel && (
+                    <button
+                      onClick={() => {
+                        sound.playClick();
+                        onNextLevel();
+                      }}
+                      className="steam-key px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-400 text-slate-950 font-black text-sm flex items-center gap-1 cursor-pointer"
+                    >
+                      下一關 <ChevronRight className="w-4 h-4" />
+                    </button>
+                  )
+                )}
+              </div>
             </div>
           </div>
         )}
 
         {phase === 'lost' && (
-          <div className="absolute inset-0 bg-slate-950/82 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <h3 className="text-2xl font-black text-rose-400 mb-2">💥 任務失敗！</h3>
-            <p className="text-sm text-slate-200 max-w-md mb-5">{failReason}</p>
-            <button
-              onClick={() => {
-                sound.playClick();
-                resetStage(level);
-              }}
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-400 text-slate-950 font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
-            >
-              🔄 再試一次 (R)
-            </button>
+          <div className="absolute inset-0 bg-slate-950/82 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-md w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-rose-400 uppercase mb-1">
+                MISSION FAILED
+              </div>
+              <h3 className="text-2xl font-black text-white mb-2">任務失敗</h3>
+              <p className="text-sm text-slate-300 max-w-md mb-5">{failReason}</p>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  resetStage(level);
+                }}
+                className="steam-key px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-400 text-slate-950 font-black text-sm flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" /> 再試一次 (R)
+              </button>
+            </div>
           </div>
         )}
       </div>

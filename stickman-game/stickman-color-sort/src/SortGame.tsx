@@ -1,6 +1,22 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
-import { ChevronLeft, ChevronRight, Lightbulb, PlusCircle, RotateCcw, Undo2 } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Coins,
+  FlaskConical,
+  Infinity as InfinityIcon,
+  Lightbulb,
+  PlusCircle,
+  RotateCcw,
+  Shuffle,
+  Sparkles,
+  Trophy,
+  Undo2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import {
   applyPour,
   canPour,
@@ -148,10 +164,18 @@ export const SortGame: React.FC<SortGameProps> = ({
   const [earnedCoins, setEarnedCoins] = useState(0);
   const [luckyColor, setLuckyColor] = useState<PotionColor | null>(null);
   const [luckyClaimed, setLuckyClaimed] = useState(false);
+  const [muted, setMuted] = useState<boolean>(() => sound.muted || arcadeBgm.isMuted());
   const luckyColorRef = useRef<PotionColor | null>(null);
   luckyColorRef.current = luckyColor;
   const luckyClaimedRef = useRef(false);
   luckyClaimedRef.current = luckyClaimed;
+
+  const handleToggleMute = () => {
+    const next = !muted;
+    sound.muted = next;
+    if (arcadeBgm.isMuted() !== next) arcadeBgm.toggleMute();
+    setMuted(next);
+  };
 
   const stateRef = useRef(simState);
   stateRef.current = simState;
@@ -519,7 +543,7 @@ export const SortGame: React.FC<SortGameProps> = ({
           }
 
           const chapter: ArcadeChapter = level.chapter;
-          drawChapterBackdrop(ctx, CANVAS_W, CANVAS_H, chapter, nowSec, CANVAS_H * 0.84, false);
+          drawChapterBackdrop(ctx, CANVAS_W, CANVAS_H, chapter, nowSec, CANVAS_H * 0.84, false, true);
 
           // Chapter 3 Rotating Golden Alchemy Rune Circle behind tubes!
           if (chapter === 3) {
@@ -575,27 +599,27 @@ export const SortGame: React.FC<SortGameProps> = ({
           });
           // Living Reactive Chemist Speech Bubble!
           if (statusRef.current === 'won') {
-            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 122, '🏆 完美調合！', 'cheer');
+            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 122, '完美調合！', 'cheer');
           } else if (rt.cheerTimer > 0) {
-            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 122, '✨ 完美純化!!', 'cheer');
+            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 122, '完美純化!!', 'cheer');
           } else if (rt.pour) {
-            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 122, '這杯特調真香 🧪', 'idle');
+            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 122, '這杯特調真香', 'idle');
           }
-          // Chemist mini potion flask held near desk
+          // Chemist mini potion nameplate
           ctx.save();
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 1.8;
+          ctx.fillStyle = 'rgba(12, 16, 28, 0.88)';
+          ctx.strokeStyle = 'rgba(245, 185, 66, 0.65)';
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.roundRect(22, CANVAS_H - 42, 114, 24, 999);
+          ctx.roundRect(24, CANVAS_H - 42, 110, 24, 999);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = '#fde047';
-          ctx.font = '900 11px "Noto Sans TC", sans-serif';
+          ctx.fillStyle = '#fde68a';
+          ctx.font = '800 11px "Noto Sans TC", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(
-            statusRef.current === 'won' ? '✨ 鍊金大成功!' : rt.cheerTimer > 0 ? '🧪 完美純化!' : '⚗️ 鍊金火柴人',
+            statusRef.current === 'won' ? '鍊金大成功!' : rt.cheerTimer > 0 ? '完美純化!' : '鍊金術師',
             79,
             CANVAS_H - 30
           );
@@ -772,11 +796,21 @@ export const SortGame: React.FC<SortGameProps> = ({
             ctx.fill();
             ctx.stroke();
 
-            // Left glossy glass highlight bar
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+            // Dual-edge glass refraction highlights (left primary specular + right cyan rim + curved bottom gleam!)
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
             ctx.beginPath();
-            ctx.roundRect(-hw + 6, -hh + 14, 5.5, r.h - 36, 3);
+            ctx.roundRect(-hw + 5.5, -hh + 13, 5.5, r.h - 36, 3);
             ctx.fill();
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.16)';
+            ctx.beginPath();
+            ctx.roundRect(hw - 8.5, -hh + 16, 2.8, r.h - 42, 2);
+            ctx.fill();
+            // Curved specular reflection near rounded base
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, hh - rad + 1, rad - 6, Math.PI * 0.16, Math.PI * 0.44);
+            ctx.stroke();
 
             // Golden Cork Seal on Complete Pure Tube!
             if (isComplete) {
@@ -941,32 +975,45 @@ export const SortGame: React.FC<SortGameProps> = ({
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col items-center px-3 py-3">
       {/* Header */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-slate-900/90 border border-fuchsia-400/35 rounded-2xl px-3.5 py-2.5 shadow-lg">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 rounded-2xl px-3.5 py-2.5 shadow-xl">
         <button
           onClick={() => {
             sound.playClick();
             onBack();
           }}
-          className="flex items-center gap-1 text-sm font-bold text-slate-200 hover:text-fuchsia-300 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+          className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-200 hover:text-amber-300 px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
           返回選關
         </button>
 
         <div className="flex flex-col items-center">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/40">
-              {challengeMode
-                ? `🏆 極速鍊金賽 ${challengeMode.stageNum}/${challengeMode.totalStages} · ⏱️ ${challengeMode.elapsedSec.toFixed(1)}s`
-                : endlessInfo
-                  ? `♾️ 無盡鍊金室 第 ${endlessInfo.floor} 層（最高 ${endlessInfo.bestFloor} 層）`
-                  : `彩虹試管 STAGE ${level.id}/${SORT_LEVELS.length}`}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
+              {challengeMode ? (
+                <>
+                  <Trophy className="w-3.5 h-3.5" />
+                  極速鍊金賽 {challengeMode.stageNum}/{challengeMode.totalStages} ·{' '}
+                  <Clock className="w-3 h-3" />
+                  <span className="font-num">{challengeMode.elapsedSec.toFixed(1)}s</span>
+                </>
+              ) : endlessInfo ? (
+                <>
+                  <InfinityIcon className="w-3.5 h-3.5" />
+                  無盡鍊金室 第 {endlessInfo.floor} 層（最高 {endlessInfo.bestFloor} 層）
+                </>
+              ) : (
+                <>
+                  <FlaskConical className="w-3 h-3" />
+                  STAGE <span className="font-num">{level.id}/{SORT_LEVELS.length}</span>
+                </>
+              )}
             </span>
-            <span className="text-xs text-slate-300 font-mono font-bold">
+            <span className="text-xs text-slate-300 font-num font-bold">
               步數 {simState.moves} / 參考 {level.parMoves}
             </span>
           </div>
-          <h2 className="text-base sm:text-lg font-black text-white mt-0.5">{level.title}</h2>
+          <h2 className="text-base sm:text-lg font-black text-white mt-0.5 tracking-tight">{level.title}</h2>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -974,7 +1021,7 @@ export const SortGame: React.FC<SortGameProps> = ({
             onClick={handleUndo}
             disabled={history.length === 0}
             title="悔棋一步 (Z)"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 border border-slate-600 transition cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 disabled:opacity-40 text-slate-100 border border-slate-700/80 transition cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
             悔棋
@@ -983,7 +1030,7 @@ export const SortGame: React.FC<SortGameProps> = ({
             onClick={handleExtraTube}
             disabled={simState.extraTubeUsed}
             title="免費新增 1 支空試管（每關限 1 次，最高 2 星）"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-emerald-900/70 hover:bg-emerald-800 disabled:opacity-40 text-emerald-200 border border-emerald-400/40 transition cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-900/80 disabled:opacity-40 text-emerald-200 border border-emerald-400/35 transition cursor-pointer"
           >
             <PlusCircle className="w-3.5 h-3.5" />
             +1 空管
@@ -991,7 +1038,7 @@ export const SortGame: React.FC<SortGameProps> = ({
           <button
             onClick={handleHint}
             title="求解器提示下一步"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-400/35 transition cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-cyan-300 border border-cyan-400/35 transition cursor-pointer"
           >
             <Lightbulb className="w-3.5 h-3.5" />
             提示
@@ -1003,18 +1050,26 @@ export const SortGame: React.FC<SortGameProps> = ({
                 onRemixLevel();
               }}
               title="即時重新洗牌一盤同難度保證可解的新題！"
-              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-fuchsia-900/70 hover:bg-fuchsia-800 text-fuchsia-200 border border-fuchsia-400/40 transition cursor-pointer"
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 transition cursor-pointer"
             >
-              🎲 換題
+              <Shuffle className="w-3.5 h-3.5" />
+              換題
             </button>
           )}
+          <button
+            onClick={handleToggleMute}
+            title={muted ? '開啟音效與音樂' : '靜音'}
+            className="p-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer"
+          >
+            {muted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-400" />}
+          </button>
           <button
             onClick={() => {
               sound.playClick();
               resetStage(level);
             }}
             title="重新開始 (R)"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition cursor-pointer"
+            className="p-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-slate-700/80 transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -1022,31 +1077,33 @@ export const SortGame: React.FC<SortGameProps> = ({
       </div>
 
       {/* Subtitle Bar */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl text-xs">
         <span className="text-slate-300">{level.subtitle}</span>
         <div className="flex items-center gap-2 shrink-0">
           {activeMutatorBadge && (
-            <span className="rounded-full bg-amber-500/20 border border-amber-400/50 px-2 py-0.5 text-[11px] font-black text-amber-200">
+            <span className="rounded-full bg-amber-500/15 border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
               {activeMutatorBadge}
             </span>
           )}
           {luckyColor && !luckyClaimed && (
-            <span className="rounded-full bg-yellow-500/20 border border-yellow-400/50 px-2 py-0.5 text-[11px] font-black text-yellow-200 animate-pulse">
-              ✨ 奇遇：純化【{POTION_PALETTES[luckyColor].name}】+70💰
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/45 px-2.5 py-0.5 text-[11px] font-bold text-amber-200 animate-pulse">
+              <Sparkles className="w-3 h-3" />
+              奇遇：純化【{POTION_PALETTES[luckyColor].name}】+70 金幣
             </span>
           )}
-          <span className="font-black text-amber-300">
+          <span className="inline-flex items-center gap-1 font-bold text-amber-300 font-num">
+            <FlaskConical className="w-3.5 h-3.5" />
             {selectedIdx !== null
               ? validTargetsCount > 0
-                ? `✨ 可倒入 ${validTargetsCount} 支試管`
-                : '⚠️ 此色暫無空位可倒'
-              : `🧪 已純化 ${countCompletedTubes(simState.tubes)} 管`}
+                ? `可倒入 ${validTargetsCount} 支試管`
+                : '此色暫無空位可倒'
+              : `已純化 ${countCompletedTubes(simState.tubes)} 管`}
           </span>
         </div>
       </div>
 
       {/* Main Canvas */}
-      <div className="relative w-full aspect-[760/510] rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_45px_rgba(168,85,247,0.35)] bg-slate-950">
+      <div className="relative w-full aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerDown={handleCanvasClick}
@@ -1054,61 +1111,66 @@ export const SortGame: React.FC<SortGameProps> = ({
         />
 
         {status === 'won' && !challengeMode && (
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3.5 py-1 rounded-full bg-fuchsia-400/20 border-2 border-fuchsia-400 text-fuchsia-300 text-xs font-black tracking-widest mb-2 rotate-[-2deg]">
-              【ALCHEMY PERFECT!! 全試管純化完成！】
-            </div>
-            <h3 className="text-2xl font-black text-white mb-1">🧪 彩虹試管完美分類！</h3>
-            <p className="text-sm font-black text-fuchsia-300 mb-1">總步數：{simState.moves} 步</p>
-            <div className="flex items-center gap-2.5 text-4xl my-2">
-              {[1, 2, 3].map((s) => (
-                <span
-                  key={s}
-                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
-                  className={
-                    s <= earnedStars
-                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
-                      : 'text-slate-700'
-                  }
-                >
-                  ★
-                </span>
-              ))}
-            </div>
-            <p className="text-sm font-bold text-amber-300 mb-5">💰 獲得 +{earnedCoins} 金幣</p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  resetStage(level);
-                }}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
-              >
-                再玩一次
-              </button>
-              {endlessInfo ? (
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-md w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-emerald-300 uppercase mb-1">
+                ALCHEMY PERFECT
+              </div>
+              <h3 className="text-2xl font-black text-white mb-1">彩虹試管完美分類</h3>
+              <p className="text-xs font-num font-bold text-slate-300 mb-2">總步數：{simState.moves} 步</p>
+              <div className="flex items-center gap-2.5 text-4xl my-2">
+                {[1, 2, 3].map((s) => (
+                  <span
+                    key={s}
+                    style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
+                    className={
+                      s <= earnedStars
+                        ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
+                        : 'text-slate-700'
+                    }
+                  >
+                    ★
+                  </span>
+                ))}
+              </div>
+              <p className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-300 mb-5 font-num">
+                <Coins className="w-4 h-4" />
+                獲得 +{earnedCoins} 金幣
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
                 <button
                   onClick={() => {
                     sound.playClick();
-                    endlessInfo.onNextEndless();
+                    resetStage(level);
                   }}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-400 to-purple-500 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm cursor-pointer transition"
                 >
-                  挑戰第 {endlessInfo.floor + 1} 層 <ChevronRight className="w-4 h-4" />
+                  再玩一次
                 </button>
-              ) : (
-                onNextLevel && (
+                {endlessInfo ? (
                   <button
                     onClick={() => {
                       sound.playClick();
-                      onNextLevel();
+                      endlessInfo.onNextEndless();
                     }}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-400 to-amber-400 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
+                    className="steam-key px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm flex items-center gap-1.5 cursor-pointer"
                   >
-                    下一關 <ChevronRight className="w-4 h-4" />
+                    挑戰第 {endlessInfo.floor + 1} 層 <ChevronRight className="w-4 h-4" />
                   </button>
-                )
-              )}
+                ) : (
+                  onNextLevel && (
+                    <button
+                      onClick={() => {
+                        sound.playClick();
+                        onNextLevel();
+                      }}
+                      className="steam-key px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-amber-400 text-slate-950 font-black text-sm flex items-center gap-1.5 cursor-pointer"
+                    >
+                      下一關 <ChevronRight className="w-4 h-4" />
+                    </button>
+                  )
+                )}
+              </div>
             </div>
           </div>
         )}

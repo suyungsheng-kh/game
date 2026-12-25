@@ -79,7 +79,8 @@ export function drawChapterBackdrop(
   chapter: ArcadeChapter,
   timeSec: number,
   horizonY = h * 0.72,
-  showDraftDots = false
+  showDraftDots = false,
+  indoor = false
 ): void {
   const sky = ctx.createLinearGradient(0, 0, 0, h);
   if (chapter === 1) {
@@ -161,113 +162,132 @@ export function drawChapterBackdrop(
     ctx.restore();
   }
 
-  // Celestial Moon / Sun Halo
-  const moonX = w * 0.86;
-  const moonY = Math.min(72, horizonY * 0.45);
-  const haloCol =
-    chapter === 1
-      ? 'rgba(186, 230, 253, 0.16)'
-      : chapter === 2
-        ? 'rgba(251, 146, 60, 0.22)'
-        : 'rgba(244, 63, 94, 0.24)';
-  const moonCol = chapter === 1 ? '#fef9c3' : chapter === 2 ? '#fed7aa' : '#fda4af';
-  ctx.fillStyle = haloCol;
-  ctx.beginPath();
-  ctx.arc(moonX, moonY, 44, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = moonCol;
-  ctx.beginPath();
-  ctx.arc(moonX, moonY, 20, 0, Math.PI * 2);
-  ctx.fill();
-  if (chapter === 1) {
-    ctx.fillStyle = '#0c233a';
-    ctx.beginPath();
-    ctx.arc(moonX + 7, moonY - 4, 16, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Twinkling Stars / Embers
-  for (let i = 0; i < 24; i++) {
-    const sx = (i * 97 + 29) % w;
-    if (chapter === 3 || (chapter === 2 && i % 2 === 0)) {
-      // Rising glowing volcanic embers!
-      const rise = ((timeSec * (22 + (i % 4) * 9) + i * 37) % Math.max(120, horizonY));
-      const sy = horizonY - rise;
-      const alpha = Math.sin((rise / Math.max(120, horizonY)) * Math.PI) * 0.7;
-      ctx.fillStyle = chapter === 3 ? `rgba(251, 113, 133, ${alpha})` : `rgba(251, 191, 36, ${alpha})`;
+  if (indoor) {
+    // Indoor ambient floating dust motes & warm lamp particles (no outdoor moon, clouds, or mountains!)
+    ctx.save();
+    for (let i = 0; i < 20; i++) {
+      const mx = ((i * 89 + 31 + Math.sin(timeSec * 0.55 + i * 1.7) * 18) % w + w) % w;
+      const my = ((h - ((timeSec * (10 + (i % 4) * 4) + i * 43) % h)) + h) % h;
+      const a = 0.14 + 0.24 * Math.abs(Math.sin(timeSec * 1.6 + i));
+      ctx.fillStyle =
+        chapter === 3
+          ? `rgba(251, 191, 36, ${a.toFixed(3)})`
+          : chapter === 2
+            ? `rgba(253, 186, 116, ${a.toFixed(3)})`
+            : `rgba(254, 243, 199, ${a.toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(sx + Math.sin(timeSec * 2 + i) * 6, sy, 1.5 + (i % 2), 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      const sy = (i * 53 + 15) % Math.max(80, horizonY * 0.78);
-      const alpha = 0.22 + 0.45 * Math.abs(Math.sin(timeSec * 2.1 + i));
-      ctx.fillStyle = `rgba(241, 245, 249, ${alpha})`;
-      ctx.beginPath();
-      ctx.arc(sx, sy, (i % 2) + 1, 0, Math.PI * 2);
+      ctx.arc(mx, my, 1.3 + (i % 3) * 0.65, 0, Math.PI * 2);
       ctx.fill();
     }
-  }
-
-  // Drifting Soft Atmospheric Clouds
-  ctx.fillStyle =
-    chapter === 1
-      ? 'rgba(125, 211, 252, 0.06)'
-      : chapter === 2
-        ? 'rgba(251, 146, 60, 0.07)'
-        : 'rgba(225, 29, 72, 0.07)';
-  for (let c = 0; c < 4; c++) {
-    const cx = ((c * 230 + timeSec * (8 + c * 2.5)) % (w + 180)) - 90;
-    const cy = 48 + c * 28;
+    ctx.restore();
+  } else {
+    // Celestial Moon / Sun Halo
+    const moonX = w * 0.86;
+    const moonY = Math.min(72, horizonY * 0.45);
+    const haloCol =
+      chapter === 1
+        ? 'rgba(186, 230, 253, 0.16)'
+        : chapter === 2
+          ? 'rgba(251, 146, 60, 0.22)'
+          : 'rgba(244, 63, 94, 0.24)';
+    const moonCol = chapter === 1 ? '#fef9c3' : chapter === 2 ? '#fed7aa' : '#fda4af';
+    ctx.fillStyle = haloCol;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 62 + c * 10, 14, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx + 28, cy - 6, 38, 12, 0, 0, Math.PI * 2);
+    ctx.arc(moonX, moonY, 44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = moonCol;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 20, 0, Math.PI * 2);
+    ctx.fill();
+    if (chapter === 1) {
+      ctx.fillStyle = '#0c233a';
+      ctx.beginPath();
+      ctx.arc(moonX + 7, moonY - 4, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Twinkling Stars / Embers
+    for (let i = 0; i < 24; i++) {
+      const sx = (i * 97 + 29) % w;
+      if (chapter === 3 || (chapter === 2 && i % 2 === 0)) {
+        const rise = (timeSec * (22 + (i % 4) * 9) + i * 37) % Math.max(120, horizonY);
+        const sy = horizonY - rise;
+        const alpha = Math.sin((rise / Math.max(120, horizonY)) * Math.PI) * 0.7;
+        ctx.fillStyle = chapter === 3 ? `rgba(251, 113, 133, ${alpha})` : `rgba(251, 191, 36, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(sx + Math.sin(timeSec * 2 + i) * 6, sy, 1.5 + (i % 2), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const sy = (i * 53 + 15) % Math.max(80, horizonY * 0.78);
+        const alpha = 0.22 + 0.45 * Math.abs(Math.sin(timeSec * 2.1 + i));
+        ctx.fillStyle = `rgba(241, 245, 249, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, (i % 2) + 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Drifting Soft Atmospheric Clouds
+    ctx.fillStyle =
+      chapter === 1
+        ? 'rgba(125, 211, 252, 0.06)'
+        : chapter === 2
+          ? 'rgba(251, 146, 60, 0.07)'
+          : 'rgba(225, 29, 72, 0.07)';
+    for (let c = 0; c < 4; c++) {
+      const cx = ((c * 230 + timeSec * (8 + c * 2.5)) % (w + 180)) - 90;
+      const cy = 48 + c * 28;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 62 + c * 10, 14, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 28, cy - 6, 38, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Distant Mountain / Citadel Silhouette Layer
+    ctx.fillStyle = chapter === 1 ? '#0c2235' : chapter === 2 ? '#2c1220' : '#1b0714';
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.lineTo(0, horizonY - 12);
+    const peaks =
+      chapter === 1
+        ? [
+            [0.14, -36],
+            [0.3, -18],
+            [0.48, -48],
+            [0.68, -22],
+            [0.86, -42],
+            [1.0, -14],
+          ]
+        : chapter === 2
+          ? [
+              [0.12, -46],
+              [0.24, -46],
+              [0.32, -16],
+              [0.52, -52],
+              [0.64, -52],
+              [0.74, -20],
+              [0.9, -40],
+              [1.0, -16],
+            ]
+          : [
+              [0.1, -54],
+              [0.2, -24],
+              [0.35, -62],
+              [0.44, -30],
+              [0.6, -68],
+              [0.72, -26],
+              [0.88, -56],
+              [1.0, -20],
+            ];
+    for (const [px, py] of peaks) {
+      ctx.lineTo(w * px, horizonY + py);
+    }
+    ctx.lineTo(w, h);
+    ctx.closePath();
     ctx.fill();
   }
 
-  // Distant Mountain / Citadel Silhouette Layer
-  ctx.fillStyle = chapter === 1 ? '#0c2235' : chapter === 2 ? '#2c1220' : '#1b0714';
-  ctx.beginPath();
-  ctx.moveTo(0, h);
-  ctx.lineTo(0, horizonY - 12);
-  const peaks =
-    chapter === 1
-      ? [
-          [0.14, -36],
-          [0.3, -18],
-          [0.48, -48],
-          [0.68, -22],
-          [0.86, -42],
-          [1.0, -14],
-        ]
-      : chapter === 2
-        ? [
-            [0.12, -46],
-            [0.24, -46],
-            [0.32, -16],
-            [0.52, -52],
-            [0.64, -52],
-            [0.74, -20],
-            [0.9, -40],
-            [1.0, -16],
-          ]
-        : [
-            [0.1, -54],
-            [0.2, -24],
-            [0.35, -62],
-            [0.44, -30],
-            [0.6, -68],
-            [0.72, -26],
-            [0.88, -56],
-            [1.0, -20],
-          ];
-  for (const [px, py] of peaks) {
-    ctx.lineTo(w * px, horizonY + py);
-  }
-  ctx.lineTo(w, h);
-  ctx.closePath();
-  ctx.fill();
-
-  // Optional Subtle Drafting Dots (for Draw-to-Save clarity without looking sterile)
+    // Optional Subtle Drafting Dots (for Draw-to-Save clarity without looking sterile)
   if (showDraftDots) {
     ctx.fillStyle = 'rgba(226, 232, 240, 0.09)';
     for (let gx = 28; gx < w; gx += 38) {

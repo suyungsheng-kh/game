@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
+  Coins,
   Crosshair,
   Flame,
   Gift,
@@ -388,7 +389,15 @@ export default function App() {
   }
 
   return (
-    <div className="relative flex h-dvh w-screen flex-col items-center justify-between overflow-hidden bg-[radial-gradient(circle_at_50%_0%,#2a123f_0%,#090d16_62%,#020617_100%)] text-slate-100">
+    <div
+      className="relative flex h-dvh w-screen flex-col items-center justify-between overflow-hidden bg-slate-950 text-slate-100"
+      style={{
+        backgroundImage:
+          "radial-gradient(ellipse at 50% 20%, rgba(16,12,34,0.84) 0%, rgba(7,10,20,0.96) 100%), url('./art/stage-bg.jpg')",
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      }}
+    >
       {/* Subtle ambient neon glow backdrop */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-28 left-1/2 h-64 w-96 -translate-x-1/2 rounded-full bg-fuchsia-500/10 blur-3xl" />
@@ -437,18 +446,19 @@ export default function App() {
                 setGachaNotice(null);
                 setShowGachaModal(true);
               }}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/45 bg-slate-900/90 px-2.5 py-1 text-xs font-extrabold text-amber-200 transition hover:border-amber-300 hover:bg-slate-800 cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-slate-900/90 px-2.5 py-1 text-xs font-extrabold text-amber-200 transition hover:border-amber-300 hover:bg-slate-800 cursor-pointer"
               title="點擊開啟名牌轉蛋工坊（320 種組合）"
             >
               <span>{titleInfo.badge.icon}</span>
               <span className="max-w-[120px] truncate">{titleInfo.text}</span>
-              <span className="rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] text-amber-300">
-                💰 {saveRecord.coins}
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[10px] text-amber-300 font-num">
+                <Coins className="h-3 w-3" />
+                {saveRecord.coins}
               </span>
             </button>
 
             <span
-              className="hidden md:inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-slate-900/90 px-2 py-1 text-xs font-extrabold text-amber-300"
+              className="hidden md:inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-slate-900/90 px-2 py-1 text-xs font-extrabold text-amber-300 font-num"
               title="30 關戰役星數 / 肉鴿最高波次"
             >
               <Trophy className="h-3.5 w-3.5" />
@@ -526,8 +536,8 @@ export default function App() {
           )}
 
           {snap.lastStandActive && (
-            <span className="shrink-0 animate-pulse rounded border border-rose-400/70 bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
-              🔥 背水超載 +45%
+            <span className="shrink-0 animate-pulse inline-flex items-center gap-1 rounded border border-rose-400/70 bg-rose-500/25 px-1.5 py-0.5 text-[10px] font-black text-rose-200">
+              <Flame className="h-3 w-3" /> 背水超載 +45%
             </span>
           )}
 
@@ -571,7 +581,7 @@ export default function App() {
 
       {/* Main Arena Stage */}
       <main className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-2 py-0.5">
-        <div className="relative flex h-full max-h-[calc(100dvh-124px)] aspect-[2/3] items-center justify-center rounded-2xl border border-slate-800/90 bg-black shadow-[0_0_40px_rgba(0,0,0,0.9)] overflow-hidden">
+        <div className="relative flex h-full max-h-[calc(100dvh-124px)] aspect-[2/3] items-center justify-center rounded-2xl border border-amber-400/35 bg-black shadow-[0_24px_64px_rgba(2,5,14,0.88)] overflow-hidden">
           <canvas
             ref={canvasRef}
             onPointerDown={handlePointerDown}
@@ -589,13 +599,13 @@ export default function App() {
               }}
               disabled={snap.empCharge < 100}
               title="電磁脈衝清屏大絕：蒸發全屏敵彈並反制充能（空白鍵 Space 釋放）"
-              className={`absolute bottom-3 left-3 z-20 flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-[11px] font-black transition-all ${
+              className={`absolute bottom-3 left-3 z-20 flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-[11px] font-black transition-all font-num ${
                 snap.empCharge >= 100
                   ? 'animate-bounce cursor-pointer border-cyan-300 bg-gradient-to-r from-cyan-500 via-sky-400 to-amber-300 text-slate-950 shadow-[0_0_20px_rgba(56,189,248,0.85)]'
                   : 'cursor-not-allowed border-slate-700 bg-slate-950/80 text-slate-400'
               }`}
             >
-              <span>⚡</span>
+              <Zap className="h-3.5 w-3.5" />
               <span>
                 {snap.empCharge >= 100 ? 'EMP 清屏 (Space)' : `EMP ${snap.empCharge}%`}
               </span>
@@ -608,9 +618,9 @@ export default function App() {
               {snap.activeSynergies.map((syn) => (
                 <span
                   key={syn}
-                  className="rounded-full border border-amber-300/80 bg-amber-950/85 px-2.5 py-0.5 text-[10px] font-black text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.45)]"
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300/75 bg-amber-950/85 px-2.5 py-0.5 text-[10px] font-black text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.4)]"
                 >
-                  🌟{' '}
+                  <Sparkles className="h-3 w-3 text-amber-300" />
                   {syn === 'supernova'
                     ? '超新星稜鏡砲'
                     : syn === 'plasma_storm'
@@ -748,103 +758,108 @@ export default function App() {
 
           {/* Victory / Defeat Modal with Expressive Stickman Illustration & Rank */}
           {snap.outcome !== 'playing' && (
-            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/88 p-6 text-center backdrop-blur-md">
-              <div
-                className={`mb-2.5 flex h-20 w-20 items-center justify-center rounded-2xl border-2 ${
-                  snap.outcome === 'victory'
-                    ? 'border-amber-400 bg-amber-500/15 shadow-[0_0_30px_rgba(251,191,36,0.4)]'
-                    : 'border-rose-500 bg-rose-500/15 shadow-[0_0_30px_rgba(244,63,94,0.4)]'
-                }`}
-              >
-                {snap.outcome === 'victory' ? (
-                  <svg viewBox="0 0 64 64" className="h-16 w-16" fill="none">
-                    <path d="M19 23 L9 20 M19 25 L10 28" stroke="#f59e0b" strokeWidth="3" strokeLinecap="round" />
-                    <circle cx="32" cy="24" r="10.5" fill="#ffffff" stroke="#0f172a" strokeWidth="3.5" />
-                    <path d="M22.5 21 Q32 17.5 41.5 21" stroke="#f59e0b" strokeWidth="3.5" strokeLinecap="round" />
-                    <path d="M26.5 23.5 Q28.5 21 30.5 23.5 M33.5 23.5 Q35.5 21 37.5 23.5" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
-                    <path d="M28 27.5 Q32 31.5 36 27.5" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
-                    <path d="M32 34.5 L32 48 M32 38 L19 27 M32 38 L45 27 M32 48 L24 58 M32 48 L40 58" stroke="#fde047" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                ) : (
-                  <svg viewBox="0 0 64 64" className="h-16 w-16" fill="none">
-                    <circle cx="24" cy="11" r="2.5" fill="#facc15" />
-                    <circle cx="40" cy="11" r="2.5" fill="#facc15" />
-                    <circle cx="32" cy="26" r="10.5" fill="#ffffff" stroke="#0f172a" strokeWidth="3.5" />
-                    <path d="M26.5 23.5 L30 27 M30 23.5 L26.5 27 M34 23.5 L37.5 27 M37.5 23.5 L34 27" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
-                    <path d="M28.5 31 Q32 28 35.5 31" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
-                    <path d="M32 36.5 L32 49 M32 40 L21 47 M32 40 L43 47 M32 49 L23 57 M32 49 L41 57" stroke="#fb7185" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                )}
-              </div>
-
-              <span className="mb-1 rounded-full border border-fuchsia-400/40 bg-fuchsia-500/20 px-3 py-0.5 text-[11px] font-black text-fuchsia-200">
-                軍階評定：{computeCommanderRank(snap.wave, snap.totalCaptures, snap.outcome === 'victory')}
-              </span>
-
-              <h2 className="text-2xl font-black tracking-wide text-white">
-                {snap.outcome === 'victory' ? '藍軍火柴人防線瓦解！' : '火柴人主砲陣地失守！'}
-              </h2>
-              {snap.outcome === 'victory' && snap.mode === 'campaign' && (
-                <div className="flex items-center justify-center gap-2.5 text-4xl my-2">
-                  {[1, 2, 3].map((s) => (
-                    <span
-                      key={s}
-                      style={s <= lastEarnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
-                      className={
-                        s <= lastEarnedStars
-                          ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
-                          : 'text-slate-600'
-                      }
-                    >
-                      ★
-                    </span>
-                  ))}
+            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/84 p-5 text-center backdrop-blur-md">
+              <div className="steam-glass w-full max-w-sm rounded-2xl px-5 py-6 flex flex-col items-center shadow-2xl">
+                <div className="font-serif-title text-[11px] tracking-[0.22em] uppercase mb-2 text-amber-300">
+                  {snap.outcome === 'victory' ? 'FRONTLINE VICTORY' : 'BASE BREACHED'}
                 </div>
-              )}
-              <p className="mt-1 text-xs text-slate-300">
-                累計吞噬領地網格：<span className="font-bold text-amber-300">{snap.totalCaptures}</span> 格
-                {snap.outcome === 'victory' && (
-                  <> · 賞金 <span className="font-bold text-amber-300">+{lastEarnedCoins} 💰</span></>
-                )}
-                {snap.mode === 'campaign' && ` · 第 ${snap.campaignLevelId} 關（${snap.ruleBadge}）`}
-                {snap.mode === 'roguelike' && ` · 突破波次 Wave ${snap.wave}（${snap.enemyTitle}）`}
-              </p>
-
-              <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-                {snap.outcome === 'victory' && snap.mode === 'campaign' && campaignIdx + 1 < BARRAGE_CAMPAIGN_LEVELS.length && (
-                  <button
-                    onClick={() => launchCampaignStage(campaignIdx + 1)}
-                    className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 px-5 py-2.5 text-sm font-black text-slate-950 shadow-[0_0_20px_rgba(52,211,153,0.5)] transition hover:brightness-110"
-                  >
-                    <Zap className="h-4 w-4" />
-                    挑戰第 {campaignIdx + 2} 關 →
-                  </button>
-                )}
-                {snap.outcome === 'victory' && snap.mode === 'roguelike' && (
-                  <button
-                    onClick={handleNextWave}
-                    className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-5 py-2.5 text-sm font-black text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.5)] transition hover:brightness-110"
-                  >
-                    <Zap className="h-4 w-4" />
-                    挑戰 Wave {snap.wave + 1}（領取強化晶片）
-                  </button>
-                )}
-                {snap.mode === 'campaign' && (
-                  <button
-                    onClick={() => setShowStageModal(true)}
-                    className="flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-slate-800 px-4 py-2.5 text-sm font-bold text-emerald-200 transition hover:bg-slate-700"
-                  >
-                    <Map className="h-4 w-4" />
-                    選關
-                  </button>
-                )}
-                <button
-                  onClick={handleRestart}
-                  className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-700"
+                <div
+                  className={`mb-2.5 flex h-20 w-20 items-center justify-center rounded-2xl border-2 ${
+                    snap.outcome === 'victory'
+                      ? 'border-amber-400 bg-amber-500/15 shadow-[0_0_30px_rgba(251,191,36,0.35)]'
+                      : 'border-rose-500 bg-rose-500/15 shadow-[0_0_30px_rgba(244,63,94,0.35)]'
+                  }`}
                 >
-                  <RotateCcw className="h-4 w-4" />
-                  重新開局
-                </button>
+                  {snap.outcome === 'victory' ? (
+                    <svg viewBox="0 0 64 64" className="h-16 w-16" fill="none">
+                      <path d="M19 23 L9 20 M19 25 L10 28" stroke="#f59e0b" strokeWidth="3" strokeLinecap="round" />
+                      <circle cx="32" cy="24" r="10.5" fill="#ffffff" stroke="#0f172a" strokeWidth="3.5" />
+                      <path d="M22.5 21 Q32 17.5 41.5 21" stroke="#f59e0b" strokeWidth="3.5" strokeLinecap="round" />
+                      <path d="M26.5 23.5 Q28.5 21 30.5 23.5 M33.5 23.5 Q35.5 21 37.5 23.5" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
+                      <path d="M28 27.5 Q32 31.5 36 27.5" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
+                      <path d="M32 34.5 L32 48 M32 38 L19 27 M32 38 L45 27 M32 48 L24 58 M32 48 L40 58" stroke="#fde047" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 64 64" className="h-16 w-16" fill="none">
+                      <circle cx="24" cy="11" r="2.5" fill="#facc15" />
+                      <circle cx="40" cy="11" r="2.5" fill="#facc15" />
+                      <circle cx="32" cy="26" r="10.5" fill="#ffffff" stroke="#0f172a" strokeWidth="3.5" />
+                      <path d="M26.5 23.5 L30 27 M30 23.5 L26.5 27 M34 23.5 L37.5 27 M37.5 23.5 L34 27" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
+                      <path d="M28.5 31 Q32 28 35.5 31" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
+                      <path d="M32 36.5 L32 49 M32 40 L21 47 M32 40 L43 47 M32 49 L23 57 M32 49 L41 57" stroke="#fb7185" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </div>
+
+                <span className="mb-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-0.5 text-[11px] font-black text-amber-200">
+                  軍階評定：{computeCommanderRank(snap.wave, snap.totalCaptures, snap.outcome === 'victory')}
+                </span>
+
+                <h2 className="text-2xl font-black tracking-wide text-white">
+                  {snap.outcome === 'victory' ? '藍軍防線全面瓦解' : '主砲陣地失守'}
+                </h2>
+                {snap.outcome === 'victory' && snap.mode === 'campaign' && (
+                  <div className="flex items-center justify-center gap-2.5 text-4xl my-2">
+                    {[1, 2, 3].map((s) => (
+                      <span
+                        key={s}
+                        style={s <= lastEarnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
+                        className={
+                          s <= lastEarnedStars
+                            ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
+                            : 'text-slate-700'
+                        }
+                      >
+                        ★
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <p className="mt-1 text-xs text-slate-300 font-num">
+                  吞噬領地：<span className="font-bold text-amber-300">{snap.totalCaptures}</span> 格
+                  {snap.outcome === 'victory' && (
+                    <> · 賞金 <span className="font-bold text-amber-300">+{lastEarnedCoins} 金幣</span></>
+                  )}
+                  {snap.mode === 'campaign' && ` · 第 ${snap.campaignLevelId} 關（${snap.ruleBadge}）`}
+                  {snap.mode === 'roguelike' && ` · Wave ${snap.wave}（${snap.enemyTitle}）`}
+                </p>
+
+                <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                  {snap.outcome === 'victory' && snap.mode === 'campaign' && campaignIdx + 1 < BARRAGE_CAMPAIGN_LEVELS.length && (
+                    <button
+                      onClick={() => launchCampaignStage(campaignIdx + 1)}
+                      className="steam-key flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 px-5 py-2.5 text-sm font-black text-slate-950 cursor-pointer"
+                    >
+                      <Zap className="h-4 w-4" />
+                      挑戰第 {campaignIdx + 2} 關
+                    </button>
+                  )}
+                  {snap.outcome === 'victory' && snap.mode === 'roguelike' && (
+                    <button
+                      onClick={handleNextWave}
+                      className="steam-key flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-5 py-2.5 text-sm font-black text-slate-950 cursor-pointer"
+                    >
+                      <Zap className="h-4 w-4" />
+                      挑戰 Wave {snap.wave + 1}
+                    </button>
+                  )}
+                  {snap.mode === 'campaign' && (
+                    <button
+                      onClick={() => setShowStageModal(true)}
+                      className="flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-slate-900 px-4 py-2.5 text-sm font-bold text-emerald-200 transition hover:bg-slate-800 cursor-pointer"
+                    >
+                      <Map className="h-4 w-4" />
+                      選關
+                    </button>
+                  )}
+                  <button
+                    onClick={handleRestart}
+                    className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 cursor-pointer"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    重新開局
+                  </button>
+                </div>
               </div>
             </div>
           )}

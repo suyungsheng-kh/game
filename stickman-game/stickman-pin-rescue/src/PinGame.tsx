@@ -9,6 +9,9 @@ import {
   Trophy,
   Heart,
   Flame,
+  Clock,
+  Coins,
+  Infinity as InfinityIcon,
 } from 'lucide-react';
 import { PIN_LEVELS, PIN_STAGE_W, PIN_STAGE_H, PinLevelDef } from './pinLevels';
 import { drawStickman, StickmanPose } from './stickmanDraw';
@@ -1832,24 +1835,62 @@ export const PinGame: React.FC<PinGameProps> = ({
         }
       }
 
-      // Draw Walls
+      // Draw Carved Dungeon Stone Walls (layered mortar shadow + chiseled highlight + brick seams!)
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 12.5;
+      // Deep drop shadow behind masonry
+      ctx.strokeStyle = 'rgba(2, 6, 23, 0.65)';
+      ctx.lineWidth = 15.5;
+      for (const w of level.walls) {
+        ctx.beginPath();
+        ctx.moveTo(w.x1, w.y1 + 2.5);
+        ctx.lineTo(w.x2, w.y2 + 2.5);
+        ctx.stroke();
+      }
+      // Dark slate masonry border
+      ctx.strokeStyle = ch === 3 ? '#29151c' : '#1b2434';
+      ctx.lineWidth = 13;
       for (const w of level.walls) {
         ctx.beginPath();
         ctx.moveTo(w.x1, w.y1);
         ctx.lineTo(w.x2, w.y2);
         ctx.stroke();
       }
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 5.5;
+      // Chiseled stone core
+      ctx.strokeStyle = ch === 3 ? '#573642' : ch === 2 ? '#5c4b43' : '#4a5c73';
+      ctx.lineWidth = 7.2;
       for (const w of level.walls) {
         ctx.beginPath();
         ctx.moveTo(w.x1, w.y1);
         ctx.lineTo(w.x2, w.y2);
         ctx.stroke();
+      }
+      // Top-left stone bevel highlight + mortar seam ticks
+      ctx.strokeStyle = 'rgba(241, 245, 249, 0.24)';
+      ctx.lineWidth = 1.8;
+      for (const w of level.walls) {
+        ctx.beginPath();
+        ctx.moveTo(w.x1 - 1, w.y1 - 1.6);
+        ctx.lineTo(w.x2 - 1, w.y2 - 1.6);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.lineWidth = 1.6;
+      for (const w of level.walls) {
+        const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+        const bricks = Math.floor(len / 28);
+        if (bricks < 2) continue;
+        const nx = -(w.y2 - w.y1) / len;
+        const ny = (w.x2 - w.x1) / len;
+        for (let bi = 1; bi < bricks; bi++) {
+          const t = bi / bricks;
+          const bx = w.x1 + (w.x2 - w.x1) * t;
+          const by = w.y1 + (w.y2 - w.y1) * t;
+          ctx.beginPath();
+          ctx.moveTo(bx - nx * 4, by - ny * 4);
+          ctx.lineTo(bx + nx * 4, by + ny * 4);
+          ctx.stroke();
+        }
       }
 
       // Warm Lava Rim Reflection onto Nearby Rock Walls!
@@ -1962,6 +2003,14 @@ export const PinGame: React.FC<PinGameProps> = ({
           }
         }
 
+        // Soft 2.5D pin drop shadow
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.45)';
+        ctx.lineWidth = 11.5;
+        ctx.beginPath();
+        ctx.moveTo(curHx, curHy + 3);
+        ctx.lineTo(curTx, curTy + 3);
+        ctx.stroke();
+
         ctx.strokeStyle = palette.border;
         ctx.lineWidth = 10.5;
         ctx.beginPath();
@@ -1976,19 +2025,39 @@ export const PinGame: React.FC<PinGameProps> = ({
         ctx.lineTo(curTx, curTy);
         ctx.stroke();
 
-        ctx.fillStyle = '#fefce8';
+        // Brushed metallic specular ridge along pin shaft
+        ctx.strokeStyle = 'rgba(255, 251, 235, 0.52)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(curHx - 0.8, curHy - 1.2);
+        ctx.lineTo(curTx - 0.8, curTy - 1.2);
+        ctx.stroke();
+
+        // 3D sculpted ring handle
+        const ringR = isHovered ? 12.5 : 11;
+        const ringGrad = ctx.createRadialGradient(curHx - 3, curHy - 3, 2, curHx, curHy, ringR);
+        ringGrad.addColorStop(0, '#fffbeb');
+        ringGrad.addColorStop(0.6, '#fef3c7');
+        ringGrad.addColorStop(1, '#d97706');
+        ctx.fillStyle = ringGrad;
         ctx.strokeStyle = palette.border;
         ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.arc(curHx, curHy, isHovered ? 12.5 : 11, 0, Math.PI * 2);
+        ctx.arc(curHx, curHy, ringR, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
         ctx.strokeStyle = palette.main;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(curHx, curHy, isHovered ? 12.5 : 11, 0, Math.PI * 2);
+        ctx.arc(curHx, curHy, ringR, 0, Math.PI * 2);
         ctx.stroke();
+
+        // Inner keyhole bore on handle ring
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(curHx, curHy, 4.2, 0, Math.PI * 2);
+        ctx.fill();
 
         // Volcano timer tag on the timed pin!
         if (isTimed) {
@@ -2183,34 +2252,52 @@ export const PinGame: React.FC<PinGameProps> = ({
   };
 
   const hasGoldGoal = level.clusters.some((c) => c.kind === 'gold');
+  const curChapter = level.chapter ?? (level.id <= 12 ? 1 : level.id <= 22 ? 2 : 3);
+  const chapterLevels = PIN_LEVELS.map((lv, idx) => ({ lv, idx })).filter(
+    ({ lv }) => (lv.chapter ?? (lv.id <= 12 ? 1 : lv.id <= 22 ? 2 : 3)) === curChapter
+  );
 
   return (
     <div className="w-full max-w-2xl mx-auto flex flex-col items-center px-3 py-3">
       {/* Top Stage Header */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-slate-900/90 border border-amber-400/30 rounded-2xl px-3.5 py-2.5 shadow-lg">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 rounded-2xl px-3.5 py-2.5 shadow-xl">
         <button
           onClick={() => {
             sound.playClick();
             onBack();
           }}
-          className="flex items-center gap-1 text-sm font-bold text-slate-200 hover:text-amber-300 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+          className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-200 hover:text-amber-300 px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
-          返回大廳
+          返回選關
         </button>
 
         <div className="flex flex-col items-center">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
-              {challengeMode
-                ? `🏆 排名連戰 ${challengeMode.stageNum}/${challengeMode.totalStages}`
-                : endlessInfo
-                  ? `♾️ 無盡救援 第 ${endlessInfo.floor} 層（最高 ${endlessInfo.bestFloor} 層）`
-                  : `拔插銷救人 STAGE ${level.id}/${PIN_LEVELS.length}`}
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/35">
+              {challengeMode ? (
+                <>
+                  <Trophy className="w-3.5 h-3.5" />
+                  排名連戰 {challengeMode.stageNum}/{challengeMode.totalStages}
+                </>
+              ) : endlessInfo ? (
+                <>
+                  <InfinityIcon className="w-3.5 h-3.5" />
+                  無盡救援 第 {endlessInfo.floor} 層（最高 {endlessInfo.bestFloor} 層）
+                </>
+              ) : (
+                <>
+                  <Flame className="w-3 h-3" />
+                  STAGE <span className="font-num">{level.id}/{PIN_LEVELS.length}</span>
+                </>
+              )}
             </span>
-            <span className="text-xs text-slate-400 font-mono">⏱ {elapsedSec}s</span>
+            <span className="inline-flex items-center gap-1 text-xs text-slate-300 font-num font-bold">
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              {elapsedSec}s
+            </span>
           </div>
-          <h2 className="text-base sm:text-lg font-black text-white mt-0.5">{level.title}</h2>
+          <h2 className="text-base sm:text-lg font-black text-white mt-0.5 tracking-tight">{level.title}</h2>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -2224,7 +2311,7 @@ export const PinGame: React.FC<PinGameProps> = ({
               className={`flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl border transition cursor-pointer ${
                 showHint
                   ? 'bg-amber-400 text-slate-950 border-amber-300'
-                  : 'bg-slate-800 text-amber-300 border-amber-400/30 hover:bg-slate-700'
+                  : 'bg-slate-900/90 text-amber-300 border-amber-400/35 hover:bg-slate-800'
               }`}
             >
               <Lightbulb className="w-3.5 h-3.5" />
@@ -2238,7 +2325,7 @@ export const PinGame: React.FC<PinGameProps> = ({
               initLevel(level);
             }}
             title="重新開始 (R)"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-slate-700/80 transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             重試
@@ -2247,18 +2334,18 @@ export const PinGame: React.FC<PinGameProps> = ({
       </div>
 
       {/* Subtitle & Rescue Objective Status */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 mb-2 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2 rounded-xl text-xs">
         <span className="text-slate-300 truncate">{level.subtitle}</span>
         <div className="flex items-center gap-3 shrink-0">
           {volcanoFuseUi !== null && (
-            <span className="flex items-center gap-1 font-black text-orange-400 animate-pulse">
+            <span className="flex items-center gap-1 font-black text-orange-400 animate-pulse font-num">
               <Flame className="w-3.5 h-3.5" />
               熔岩倒數 {volcanoFuseUi}s
             </span>
           )}
           {totalHostagesUi > 0 && (
             <span
-              className={`flex items-center gap-1 font-extrabold ${
+              className={`flex items-center gap-1 font-extrabold font-num ${
                 rescuedCountUi >= totalHostagesUi ? 'text-emerald-400' : 'text-pink-400'
               }`}
             >
@@ -2267,19 +2354,25 @@ export const PinGame: React.FC<PinGameProps> = ({
             </span>
           )}
           {hasGoldGoal && (
-            <span className="font-extrabold text-amber-300">💰 {collectedPct}%</span>
+            <span className="inline-flex items-center gap-1 font-extrabold text-amber-300 font-num">
+              <Coins className="w-3.5 h-3.5" />
+              {collectedPct}%
+            </span>
           )}
         </div>
       </div>
 
       {showHint && !challengeMode && (
-        <div className="w-full mb-2.5 px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-400/50 text-amber-200 text-xs leading-relaxed">
-          💡 <strong>救援攻略：</strong>{level.hint}
+        <div className="steam-glass w-full mb-2.5 px-3.5 py-2 rounded-xl border-amber-400/45 text-amber-200 text-xs leading-relaxed flex items-start gap-2">
+          <Lightbulb className="w-4 h-4 shrink-0 text-amber-300 mt-0.5" />
+          <span>
+            <strong>救援攻略：</strong>{level.hint}
+          </span>
         </div>
       )}
 
       {/* Main Stage Canvas */}
-      <div className="relative w-full max-w-[460px] aspect-[480/580] rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_40px_rgba(15,23,42,0.9)] bg-amber-50">
+      <div className="relative w-full max-w-[460px] aspect-[480/580] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
@@ -2290,128 +2383,160 @@ export const PinGame: React.FC<PinGameProps> = ({
 
         {/* Win Overlay */}
         {status === 'won' && !challengeMode && (
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3.5 py-1 rounded-full bg-emerald-400/20 border-2 border-emerald-400 text-emerald-300 text-xs font-black tracking-widest mb-2 rotate-[-2deg]">
-              【CLEAR!! 完美救援成功！】
-            </div>
-            <h3 className="text-2xl font-black text-white mb-2">💖 火柴人平安獲救！</h3>
-            <div className="flex items-center gap-2.5 text-4xl my-2">
-              {[1, 2, 3].map((s) => (
-                <span
-                  key={s}
-                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
-                  className={
-                    s <= earnedStars
-                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
-                      : 'text-slate-600'
-                  }
-                >
-                  ★
-                </span>
-              ))}
-            </div>
-            <p className="text-sm text-amber-300 font-bold mb-5">
-              救援賞金 +{earnedCoins} 💰 · 耗時 {elapsedSec} 秒
-            </p>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  initLevel(level);
-                }}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
-              >
-                再玩一次
-              </button>
-              {endlessInfo ? (
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-sm w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-emerald-300 uppercase mb-1">
+                RESCUE COMPLETE
+              </div>
+              <h3 className="text-2xl font-black text-white mb-2">火柴人平安獲救</h3>
+              <div className="flex items-center gap-2.5 text-4xl my-2">
+                {[1, 2, 3].map((s) => (
+                  <span
+                    key={s}
+                    style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
+                    className={
+                      s <= earnedStars
+                        ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
+                        : 'text-slate-700'
+                    }
+                  >
+                    ★
+                  </span>
+                ))}
+              </div>
+              <p className="inline-flex items-center gap-1.5 text-sm text-amber-300 font-bold mb-5 font-num">
+                <Coins className="w-4 h-4" />
+                救援賞金 +{earnedCoins} 金幣 · 耗時 {elapsedSec} 秒
+              </p>
+              <div className="flex items-center gap-3">
                 <button
                   onClick={() => {
                     sound.playClick();
-                    endlessInfo.onNextFloor();
+                    initLevel(level);
                   }}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-500 text-slate-950 font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm cursor-pointer transition"
                 >
-                  邁向第 {endlessInfo.floor + 1} 層 <ChevronRight className="w-4 h-4" />
+                  再玩一次
                 </button>
-              ) : levelIndex < PIN_LEVELS.length - 1 && onSelectLevel ? (
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    onSelectLevel(levelIndex + 1);
-                  }}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
-                >
-                  下一關救援 <ChevronRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    onBack();
-                  }}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg cursor-pointer"
-                >
-                  <Trophy className="w-4 h-4" /> 全破返回大廳
-                </button>
-              )}
+                {endlessInfo ? (
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      endlessInfo.onNextFloor();
+                    }}
+                    className="steam-key flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-500 text-slate-950 font-black text-sm cursor-pointer"
+                  >
+                    邁向第 {endlessInfo.floor + 1} 層 <ChevronRight className="w-4 h-4" />
+                  </button>
+                ) : levelIndex < PIN_LEVELS.length - 1 && onSelectLevel ? (
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      onSelectLevel(levelIndex + 1);
+                    }}
+                    className="steam-key flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm cursor-pointer"
+                  >
+                    下一關救援 <ChevronRight className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      onBack();
+                    }}
+                    className="steam-key flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm cursor-pointer"
+                  >
+                    <Trophy className="w-4 h-4" /> 全破返回選關
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         )}
 
         {/* Lose Overlay */}
         {status === 'lost' && !challengeMode && (
-          <div className="absolute inset-0 bg-slate-950/82 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3.5 py-1 rounded-full bg-rose-500/20 border-2 border-rose-400 text-rose-300 text-xs font-black tracking-widest mb-2 rotate-[2deg]">
-              【MISS... 似曾相識的廣告慘劇！】
-            </div>
-            <h3 className="text-2xl font-black text-white mb-2">💀 救援失敗</h3>
-            <p className="text-sm text-slate-300 max-w-xs leading-relaxed mb-5">{failReason}</p>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  setShowHint(true);
-                  setRetryCount((c) => c + 1);
-                  initLevel(level);
-                }}
-                className="flex items-center gap-1 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/40 font-bold text-sm cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4" /> 看攻略重試
-              </button>
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  setRetryCount((c) => c + 1);
-                  initLevel(level);
-                }}
-                className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" /> 立即重試 (R)
-              </button>
+          <div className="absolute inset-0 bg-slate-950/82 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-sm w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-rose-400 uppercase mb-1">
+                MISSION FAILED
+              </div>
+              <h3 className="text-2xl font-black text-white mb-2">救援失敗</h3>
+              <p className="text-sm text-slate-300 max-w-xs leading-relaxed mb-5">{failReason}</p>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    setShowHint(true);
+                    setRetryCount((c) => c + 1);
+                    initLevel(level);
+                  }}
+                  className="flex items-center gap-1 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 border border-amber-400/40 font-bold text-sm cursor-pointer transition"
+                >
+                  <Sparkles className="w-4 h-4" /> 看攻略重試
+                </button>
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    setRetryCount((c) => c + 1);
+                    initLevel(level);
+                  }}
+                  className="steam-key flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-black text-sm cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" /> 立即重試 (R)
+                </button>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Level Quick-Select Strip (grouped cleanly by current chapter in campaign mode) */}
+      {/* Single-Row Current Chapter Quick-Select Strip (zero orphan rows!) */}
       {!challengeMode && !endlessInfo && onSelectLevel && (
-        <div className="w-full max-w-[460px] flex items-center justify-center flex-wrap gap-1.5 mt-3">
-          {PIN_LEVELS.map((lv, idx) => (
-            <button
-              key={lv.id}
-              onClick={() => {
-                sound.playClick();
-                onSelectLevel(idx);
-              }}
-              className={`w-7 h-7 rounded-lg text-[11px] font-black transition cursor-pointer ${
-                idx === levelIndex
-                  ? 'bg-amber-400 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.6)]'
-                  : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 border border-slate-700'
-              }`}
-            >
-              {lv.id}
-            </button>
-          ))}
+        <div className="steam-glass w-full max-w-[460px] flex items-center justify-between gap-1.5 mt-3 px-2.5 py-1.5 rounded-xl">
+          <button
+            disabled={levelIndex <= 0}
+            onClick={() => {
+              sound.playClick();
+              onSelectLevel(Math.max(0, levelIndex - 1));
+            }}
+            className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 disabled:opacity-30 text-slate-300 border border-slate-700/80 cursor-pointer transition"
+            title="上一關"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+          <div className="flex items-center justify-center gap-1 overflow-x-auto no-scrollbar">
+            <span className="text-[10px] font-bold text-amber-300/80 px-1.5 font-serif-title tracking-wider shrink-0">
+              CH.{curChapter}
+            </span>
+            {chapterLevels.map(({ lv, idx }) => (
+              <button
+                key={lv.id}
+                onClick={() => {
+                  sound.playClick();
+                  onSelectLevel(idx);
+                }}
+                className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg text-[11px] font-num font-black transition cursor-pointer shrink-0 ${
+                  idx === levelIndex
+                    ? 'bg-amber-400 text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.55)]'
+                    : 'bg-slate-900/90 text-slate-300 hover:bg-slate-800 border border-slate-700/80'
+                }`}
+              >
+                {lv.id}
+              </button>
+            ))}
+          </div>
+          <button
+            disabled={levelIndex >= PIN_LEVELS.length - 1}
+            onClick={() => {
+              sound.playClick();
+              onSelectLevel(Math.min(PIN_LEVELS.length - 1, levelIndex + 1));
+            }}
+            className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 disabled:opacity-30 text-slate-300 border border-slate-700/80 cursor-pointer transition"
+            title="下一關"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </div>

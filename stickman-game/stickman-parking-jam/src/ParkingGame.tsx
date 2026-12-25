@@ -1,6 +1,18 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
-import { RotateCcw, Undo2, Lightbulb, ChevronLeft, ChevronRight, Trophy, Heart } from 'lucide-react';
+import {
+  RotateCcw,
+  Undo2,
+  Lightbulb,
+  ChevronLeft,
+  ChevronRight,
+  Trophy,
+  Heart,
+  Car,
+  Clock,
+  Coins,
+  Infinity as InfinityIcon,
+} from 'lucide-react';
 import {
   PARKING_LEVELS,
   ParkingLevelDef,
@@ -1554,44 +1566,61 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
     }
   };
 
+  const curChapter = level.chapter ?? (level.id <= 10 ? 1 : level.id <= 20 ? 2 : 3);
+  const chapterLevels = PARKING_LEVELS.map((lv, idx) => ({ lv, idx })).filter(
+    ({ lv }) => (lv.chapter ?? (lv.id <= 10 ? 1 : lv.id <= 20 ? 2 : 3)) === curChapter
+  );
+
   return (
     <div className="w-full max-w-2xl mx-auto flex flex-col items-center px-3 py-3">
       {/* Top Header */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-slate-900/90 border border-sky-400/30 rounded-2xl px-3.5 py-2.5 shadow-lg">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 rounded-2xl px-3.5 py-2.5 shadow-xl">
         <button
           onClick={() => {
             sound.playClick();
             onBack();
           }}
-          className="flex items-center gap-1 text-sm font-bold text-slate-200 hover:text-sky-300 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+          className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-200 hover:text-amber-300 px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
-          返回大廳
+          返回選關
         </button>
 
         <div className="flex flex-col items-center">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold px-2 py-0.5 rounded-full bg-sky-400/20 text-sky-300 border border-sky-400/40">
-              {challengeMode
-                ? `🏆 排名連戰 ${challengeMode.stageNum}/${challengeMode.totalStages}`
-                : endlessInfo
-                  ? `♾️ 無盡移車 第 ${endlessInfo.floor} 層（最高 ${endlessInfo.bestFloor} 層）`
-                  : `移車出庫 STAGE ${level.id}/${PARKING_LEVELS.length}`}
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/35">
+              {challengeMode ? (
+                <>
+                  <Trophy className="w-3.5 h-3.5" />
+                  排名連戰 {challengeMode.stageNum}/{challengeMode.totalStages}
+                </>
+              ) : endlessInfo ? (
+                <>
+                  <InfinityIcon className="w-3.5 h-3.5" />
+                  無盡移車 第 {endlessInfo.floor} 層（最高 {endlessInfo.bestFloor} 層）
+                </>
+              ) : (
+                <>
+                  <Car className="w-3.5 h-3.5" />
+                  STAGE <span className="font-num">{level.id}/{PARKING_LEVELS.length}</span>
+                </>
+              )}
             </span>
-            <span className="text-xs text-slate-400 font-mono">
+            <span className="inline-flex items-center gap-1 text-xs text-slate-300 font-num font-bold">
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
               {level.moveLimit ? (
                 <span className={level.moveLimit - moves <= 3 ? 'text-rose-400 font-black animate-pulse' : 'text-amber-300 font-extrabold'}>
-                  ⏱ 剩餘 {Math.max(0, level.moveLimit - moves)}/{level.moveLimit} 步
+                  剩餘 {Math.max(0, level.moveLimit - moves)}/{level.moveLimit} 步
                 </span>
               ) : (
-                <>步數 {moves} · ⏱ {elapsedSec}s</>
+                <>步數 {moves} · {elapsedSec}s</>
               )}
             </span>
           </div>
           <div className="flex items-center gap-2 mt-0.5">
-            <h2 className="text-base sm:text-lg font-black text-white">{level.title}</h2>
+            <h2 className="text-base sm:text-lg font-black text-white tracking-tight">{level.title}</h2>
             {level.ruleBadge && (
-              <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-400/45">
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-200 border border-amber-400/40">
                 {level.ruleBadge}
               </span>
             )}
@@ -1603,7 +1632,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             <button
               onClick={handleHint}
               title="BFS 最佳下一步提示"
-              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-400/30 transition cursor-pointer"
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-cyan-300 border border-cyan-400/35 transition cursor-pointer"
             >
               <Lightbulb className="w-3.5 h-3.5" />
               提示
@@ -1613,7 +1642,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
             onClick={handleUndo}
             disabled={history.length === 0}
             title="復原上一步"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 border border-slate-600 transition cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 disabled:opacity-40 text-slate-100 border border-slate-700/80 transition cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
             復原
@@ -1624,7 +1653,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
               resetLevel(level);
             }}
             title="重新開始 (R)"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition cursor-pointer"
+            className="p-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-slate-700/80 transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -1632,7 +1661,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       </div>
 
       {/* Subtitle + Remaining Cars & Safety Hearts */}
-      <div className="w-full flex items-center justify-between gap-2 px-3 py-1.5 mb-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
+      <div className="steam-glass w-full flex items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl text-xs">
         <span className="text-slate-300 truncate">{level.subtitle}</span>
         <div className="flex items-center gap-3 shrink-0">
           {level.pedestrians.length > 0 && (
@@ -1645,14 +1674,15 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
               ))}
             </span>
           )}
-          <span className="font-extrabold text-sky-300">
-            🚗 剩餘：{cars.length}/{level.cars.length}
+          <span className="inline-flex items-center gap-1 font-extrabold text-sky-300 font-num">
+            <Car className="w-3.5 h-3.5" />
+            剩餘 {cars.length}/{level.cars.length}
           </span>
         </div>
       </div>
 
       {/* Square Parking Stage Canvas */}
-      <div className="relative w-full max-w-[490px] aspect-square rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_40px_rgba(15,23,42,0.9)] bg-slate-900">
+      <div className="relative w-full max-w-[490px] aspect-square rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
@@ -1666,114 +1696,146 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
 
         {/* Win Overlay */}
         {status === 'won' && !challengeMode && (
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3 py-1 rounded-full bg-sky-400/20 border border-sky-400/50 text-sky-300 text-xs font-black tracking-wider mb-2">
-              PARKING CLEAR!! 全員華麗出庫！
-            </div>
-            <h3 className="text-2xl font-black text-white mb-2">🏎️ 停車場清空完畢！</h3>
-            <div className="flex items-center gap-2.5 text-4xl my-2">
-              {[1, 2, 3].map((s) => (
-                <span
-                  key={s}
-                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
-                  className={
-                    s <= earnedStars
-                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
-                      : 'text-slate-600'
-                  }
-                >
-                  ★
-                </span>
-              ))}
-            </div>
-            <p className="text-sm text-amber-300 font-bold mb-5">
-              獲得賞金 +{earnedCoins} 💰 · 共 {moves} 步 · 耗時 {elapsedSec} 秒
-            </p>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  resetLevel(level);
-                }}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
-              >
-                再玩一次
-              </button>
-              {endlessInfo ? (
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-sm w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-sky-300 uppercase mb-1">
+                PARKING CLEAR
+              </div>
+              <h3 className="text-2xl font-black text-white mb-2">停車場清空完畢</h3>
+              <div className="flex items-center gap-2.5 text-4xl my-2">
+                {[1, 2, 3].map((s) => (
+                  <span
+                    key={s}
+                    style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
+                    className={
+                      s <= earnedStars
+                        ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
+                        : 'text-slate-700'
+                    }
+                  >
+                    ★
+                  </span>
+                ))}
+              </div>
+              <p className="inline-flex items-center gap-1.5 text-sm text-amber-300 font-bold mb-5 font-num">
+                <Coins className="w-4 h-4" />
+                +{earnedCoins} 金幣 · {moves} 步 · {elapsedSec} 秒
+              </p>
+              <div className="flex items-center gap-3">
                 <button
                   onClick={() => {
                     sound.playClick();
-                    endlessInfo.onNextFloor();
+                    resetLevel(level);
                   }}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-500 text-slate-950 font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm cursor-pointer transition"
                 >
-                  邁向第 {endlessInfo.floor + 1} 層 <ChevronRight className="w-4 h-4" />
+                  再玩一次
                 </button>
-              ) : levelIndex < PARKING_LEVELS.length - 1 && onSelectLevel ? (
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    onSelectLevel(levelIndex + 1);
-                  }}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 text-slate-950 font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
-                >
-                  下一關 <ChevronRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    onBack();
-                  }}
-                  className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm shadow-lg cursor-pointer"
-                >
-                  <Trophy className="w-4 h-4" /> 返回大廳領獎
-                </button>
-              )}
+                {endlessInfo ? (
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      endlessInfo.onNextFloor();
+                    }}
+                    className="steam-key flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-500 text-slate-950 font-black text-sm cursor-pointer"
+                  >
+                    邁向第 {endlessInfo.floor + 1} 層 <ChevronRight className="w-4 h-4" />
+                  </button>
+                ) : levelIndex < PARKING_LEVELS.length - 1 && onSelectLevel ? (
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      onSelectLevel(levelIndex + 1);
+                    }}
+                    className="steam-key flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 text-slate-950 font-black text-sm cursor-pointer"
+                  >
+                    下一關 <ChevronRight className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      onBack();
+                    }}
+                    className="steam-key flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm cursor-pointer"
+                  >
+                    <Trophy className="w-4 h-4" /> 返回選關領獎
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         )}
 
         {/* Lose Overlay */}
         {status === 'lost' && !challengeMode && (
-          <div className="absolute inset-0 bg-slate-950/82 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 text-xs font-black tracking-wider mb-2">
-              LICENSE REVOKED!! 廣告三寶重現！
+          <div className="absolute inset-0 bg-slate-950/82 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-sm w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-rose-400 uppercase mb-1">
+                LICENSE REVOKED
+              </div>
+              <h3 className="text-2xl font-black text-white mb-2">駕照吊銷</h3>
+              <p className="text-sm text-slate-300 max-w-xs leading-relaxed mb-5">{failReason}</p>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  resetLevel(level);
+                }}
+                className="steam-key flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-black text-sm cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" /> 重新挑戰 (R)
+              </button>
             </div>
-            <h3 className="text-2xl font-black text-white mb-2">💥 駕照吊銷啦！</h3>
-            <p className="text-sm text-slate-300 max-w-xs leading-relaxed mb-5">{failReason}</p>
-            <button
-              onClick={() => {
-                sound.playClick();
-                resetLevel(level);
-              }}
-              className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white font-black text-sm shadow-lg hover:brightness-110 cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" /> 重新考照挑戰 (R)
-            </button>
           </div>
         )}
       </div>
 
-      {/* Level Quick-Select Strip */}
+      {/* Single-Row Current Chapter Quick-Select Strip */}
       {!challengeMode && !endlessInfo && onSelectLevel && (
-        <div className="w-full max-w-[490px] flex items-center justify-center flex-wrap gap-1.5 mt-3">
-          {PARKING_LEVELS.map((lv, idx) => (
-            <button
-              key={lv.id}
-              onClick={() => {
-                sound.playClick();
-                onSelectLevel(idx);
-              }}
-              className={`w-7 h-7 rounded-lg text-[11px] font-black transition cursor-pointer ${
-                idx === levelIndex
-                  ? 'bg-sky-400 text-slate-950 shadow-[0_0_12px_rgba(56,189,248,0.6)]'
-                  : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 border border-slate-700'
-              }`}
-            >
-              {lv.id}
-            </button>
-          ))}
+        <div className="steam-glass w-full max-w-[490px] flex items-center justify-between gap-1.5 mt-3 px-2.5 py-1.5 rounded-xl">
+          <button
+            disabled={levelIndex <= 0}
+            onClick={() => {
+              sound.playClick();
+              onSelectLevel(Math.max(0, levelIndex - 1));
+            }}
+            className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 disabled:opacity-30 text-slate-300 border border-slate-700/80 cursor-pointer transition"
+            title="上一關"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+          <div className="flex items-center justify-center gap-1 overflow-x-auto no-scrollbar">
+            <span className="text-[10px] font-bold text-sky-300/85 px-1.5 font-serif-title tracking-wider shrink-0">
+              CH.{curChapter}
+            </span>
+            {chapterLevels.map(({ lv, idx }) => (
+              <button
+                key={lv.id}
+                onClick={() => {
+                  sound.playClick();
+                  onSelectLevel(idx);
+                }}
+                className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg text-[11px] font-num font-black transition cursor-pointer shrink-0 ${
+                  idx === levelIndex
+                    ? 'bg-sky-400 text-slate-950 shadow-[0_0_12px_rgba(56,189,248,0.55)]'
+                    : 'bg-slate-900/90 text-slate-300 hover:bg-slate-800 border border-slate-700/80'
+                }`}
+              >
+                {lv.id}
+              </button>
+            ))}
+          </div>
+          <button
+            disabled={levelIndex >= PARKING_LEVELS.length - 1}
+            onClick={() => {
+              sound.playClick();
+              onSelectLevel(Math.min(PARKING_LEVELS.length - 1, levelIndex + 1));
+            }}
+            className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 disabled:opacity-30 text-slate-300 border border-slate-700/80 cursor-pointer transition"
+            title="下一關"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </div>

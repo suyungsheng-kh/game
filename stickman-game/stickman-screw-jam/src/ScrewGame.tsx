@@ -1,6 +1,22 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
-import { ChevronLeft, ChevronRight, Lightbulb, PlusCircle, RotateCcw, Undo2 } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Coins,
+  Infinity as InfinityIcon,
+  Lightbulb,
+  PlusCircle,
+  RotateCcw,
+  Shuffle,
+  Sparkles,
+  Trophy,
+  Undo2,
+  Volume2,
+  VolumeX,
+  Wrench,
+} from 'lucide-react';
 import {
   applyScrewMove,
   canMoveScrew,
@@ -115,8 +131,16 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
   const [earnedStars, setEarnedStars] = useState(3);
   const [earnedCoins, setEarnedCoins] = useState(0);
   const [goldenBoltId, setGoldenBoltId] = useState<number | null>(null);
+  const [muted, setMuted] = useState<boolean>(() => sound.muted || arcadeBgm.isMuted());
   const goldenBoltRef = useRef<number | null>(null);
   goldenBoltRef.current = goldenBoltId;
+
+  const handleToggleMute = () => {
+    const next = !muted;
+    sound.muted = next;
+    if (arcadeBgm.isMuted() !== next) arcadeBgm.toggleMute();
+    setMuted(next);
+  };
 
   const stateRef = useRef(simState);
   stateRef.current = simState;
@@ -542,13 +566,13 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
         ctx.fill();
       }
 
-      // 2.5D Drop shadow for main structural beam
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+      // 2.5D Layered Drop Shadow for main structural beam
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.52)';
       ctx.beginPath();
-      ctx.roundRect(-24, -thickness / 2 + 5, len + 48, thickness, 16);
+      ctx.roundRect(-24, -thickness / 2 + 6, len + 48, thickness, 16);
       ctx.fill();
 
-      // Main beveled metallic/wood bar
+      // Main beveled metallic/wood bar with brushed specular finish
       ctx.fillStyle = grad;
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 3;
@@ -557,19 +581,48 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
       ctx.fill();
       ctx.stroke();
 
-      // Top glossy specular bevel highlight
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      // Clipped brushed-metal diagonal sheen + crisp top/bottom bevel rims
+      ctx.save();
       ctx.beginPath();
-      ctx.roundRect(-18, -thickness / 2 + 4, len + 36, 7, 4);
-      ctx.fill();
-
-      // Subtle industrial rivet studs along long beams
-      if (len > 90) {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.roundRect(-22, -thickness / 2 + 1.5, len + 44, thickness - 3, 13);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      for (let bx = -12; bx < len + 30; bx += 34) {
         ctx.beginPath();
-        ctx.arc(len * 0.5, -10, 2.5, 0, Math.PI * 2);
-        ctx.arc(len * 0.5, 10, 2.5, 0, Math.PI * 2);
+        ctx.moveTo(bx, -thickness / 2);
+        ctx.lineTo(bx + 12, -thickness / 2);
+        ctx.lineTo(bx - 4, thickness / 2);
+        ctx.lineTo(bx - 16, thickness / 2);
+        ctx.closePath();
         ctx.fill();
+      }
+      // Top glossy specular bevel highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.fillRect(-20, -thickness / 2 + 3, len + 40, 5.5);
+      // Bottom deep metallic shadow lip
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.32)';
+      ctx.fillRect(-20, thickness / 2 - 5.5, len + 40, 5.5);
+      ctx.restore();
+
+      // Subtle machined washers & industrial rivet studs along beams
+      for (const rx of [0, len]) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(rx, 0, 15.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (len > 90) {
+        for (const ry of [-10, 10]) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+          ctx.beginPath();
+          ctx.arc(len * 0.5, ry + 1, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+          ctx.beginPath();
+          ctx.arc(len * 0.5 - 0.8, ry - 0.6, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       ctx.restore();
@@ -628,20 +681,94 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
           }
 
           const chapter: ArcadeChapter = level.chapter;
-          drawChapterBackdrop(ctx, WORLD_W, WORLD_H, chapter, nowSec, WORLD_H * 0.85, false);
+          drawChapterBackdrop(ctx, WORLD_W, WORLD_H, chapter, nowSec, WORLD_H * 0.85, false, true);
 
-          // Steampunk Workshop Wooden Pegboard Backing Panel!
+          // Crafted Semi-Translucent Dark-Walnut & Forged-Brass Steampunk Pegboard!
+          // Lets the hand-painted workshop wall breathe around its beveled brass frame.
           ctx.save();
-          const boardGrad = ctx.createLinearGradient(156, 36, 720, 474);
-          boardGrad.addColorStop(0, 'rgba(30, 41, 59, 0.86)');
-          boardGrad.addColorStop(1, 'rgba(15, 23, 42, 0.92)');
-          ctx.fillStyle = boardGrad;
-          ctx.strokeStyle = chapter === 3 ? '#facc15' : '#b45309';
-          ctx.lineWidth = 4;
+          const bx = 160;
+          const by = 38;
+          const bw = 566;
+          const bh = 438;
+          // Deep recessed drop shadow on workshop wall
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.58)';
           ctx.beginPath();
-          ctx.roundRect(156, 36, 574, 444, 24);
+          ctx.roundRect(bx + 4, by + 8, bw, bh, 22);
           ctx.fill();
+
+          const boardGrad = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+          boardGrad.addColorStop(0, 'rgba(32, 24, 20, 0.72)');
+          boardGrad.addColorStop(0.5, 'rgba(19, 17, 22, 0.78)');
+          boardGrad.addColorStop(1, 'rgba(12, 13, 21, 0.84)');
+          ctx.fillStyle = boardGrad;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, bw, bh, 22);
+          ctx.fill();
+
+          // Subtle horizontal brushed-walnut & iron grain lines inside pegboard
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(bx + 2, by + 2, bw - 4, bh - 4, 20);
+          ctx.clip();
+          ctx.strokeStyle = 'rgba(254, 243, 199, 0.038)';
+          ctx.lineWidth = 1;
+          for (let gy = by + 16; gy < by + bh; gy += 18) {
+            ctx.beginPath();
+            ctx.moveTo(bx, gy);
+            ctx.lineTo(bx + bw, gy);
+            ctx.stroke();
+          }
+          // Subtle inner depth shadow along top & sides
+          const innerSh = ctx.createLinearGradient(bx, by, bx, by + 28);
+          innerSh.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
+          innerSh.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = innerSh;
+          ctx.fillRect(bx, by, bw, 28);
+          ctx.restore();
+
+          // Double-bevel forged brass outer frame
+          ctx.strokeStyle = '#0c0a09';
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, bw, bh, 22);
           ctx.stroke();
+
+          const brassRim = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+          brassRim.addColorStop(0, chapter === 3 ? '#fef08a' : '#f5b942');
+          brassRim.addColorStop(0.5, chapter === 3 ? '#d97706' : '#92400e');
+          brassRim.addColorStop(1, chapter === 3 ? '#fde047' : '#d97706');
+          ctx.strokeStyle = brassRim;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, bw, bh, 22);
+          ctx.stroke();
+
+          // Fine inner antique-gold hairline
+          ctx.strokeStyle = 'rgba(254, 243, 199, 0.2)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(bx + 7, by + 7, bw - 14, bh - 14, 16);
+          ctx.stroke();
+
+          // 4 Riveted Forged-Brass Corner Studs
+          for (const [rx, ry] of [
+            [bx + 18, by + 18],
+            [bx + bw - 18, by + 18],
+            [bx + 18, by + bh - 18],
+            [bx + bw - 18, by + bh - 18],
+          ] as const) {
+            ctx.fillStyle = '#78350f';
+            ctx.strokeStyle = '#f5b942';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(rx, ry, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#fef9c3';
+            ctx.beginPath();
+            ctx.arc(rx - 1.5, ry - 1.5, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
 
           // Chapter 3 Rotating Brass Steampunk Gears in Workshop Corners!
           if (chapter === 3) {
@@ -683,26 +810,26 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
             timeSec: nowSec,
           });
           if (statusRef.current === 'won') {
-            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 126, '🏆 全拆空啦!!', 'cheer');
+            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 126, '全拆空啦!!', 'cheer');
           } else if (fx.cheerTimer > 0) {
-            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 126, '哐噹！超解壓!! ✨', 'cheer');
+            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 126, '哐噹！超解壓!!', 'cheer');
           } else if (anyDangling) {
-            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 126, '搖晃中！快掉啦 🔩', 'idle');
+            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 126, '搖晃中！快掉啦', 'idle');
           }
           ctx.save();
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-          ctx.strokeStyle = '#f59e0b';
-          ctx.lineWidth = 1.8;
+          ctx.fillStyle = 'rgba(12, 16, 28, 0.88)';
+          ctx.strokeStyle = 'rgba(245, 185, 66, 0.72)';
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.roundRect(22, WORLD_H - 44, 116, 24, 999);
+          ctx.roundRect(24, WORLD_H - 44, 112, 24, 999);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = '#fde047';
-          ctx.font = '900 11px "Noto Sans TC", sans-serif';
+          ctx.fillStyle = '#fde68a';
+          ctx.font = '800 11px "Noto Sans TC", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(
-            statusRef.current === 'won' ? '🏆 全部拆空!' : fx.cheerTimer > 0 ? '🔩 哐噹掉板!' : '🔧 工坊火柴人',
+            statusRef.current === 'won' ? '全部拆空!' : fx.cheerTimer > 0 ? '哐噹掉板!' : '工坊技師',
             80,
             WORLD_H - 32
           );
@@ -1031,32 +1158,45 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
 
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col items-center px-3 py-3">
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-slate-900/90 border border-amber-400/35 rounded-2xl px-3.5 py-2.5 shadow-lg">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 rounded-2xl px-3.5 py-2.5 shadow-xl">
         <button
           onClick={() => {
             sound.playClick();
             onBack();
           }}
-          className="flex items-center gap-1 text-sm font-bold text-slate-200 hover:text-amber-300 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+          className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-200 hover:text-amber-300 px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
           返回選關
         </button>
 
         <div className="flex flex-col items-center">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
-              {challengeMode
-                ? `🏆 極速拆栓賽 第 ${challengeMode.stageIdx + 1}/${challengeMode.totalStages} 關 · ⏱️ ${challengeMode.elapsedSec.toFixed(1)}s`
-                : endlessInfo
-                  ? `♾️ 無盡工坊 第 ${endlessInfo.floor} 層（最高 ${endlessInfo.bestFloor} 層）`
-                  : `拔螺絲拆鐵板 STAGE ${level.id}/${SCREW_LEVELS.length}`}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/35">
+              {challengeMode ? (
+                <>
+                  <Trophy className="w-3.5 h-3.5" />
+                  極速拆栓賽 {challengeMode.stageIdx + 1}/{challengeMode.totalStages} ·{' '}
+                  <Clock className="w-3 h-3" />
+                  <span className="font-num">{challengeMode.elapsedSec.toFixed(1)}s</span>
+                </>
+              ) : endlessInfo ? (
+                <>
+                  <InfinityIcon className="w-3.5 h-3.5" />
+                  無盡工坊 第 {endlessInfo.floor} 層（最高 {endlessInfo.bestFloor} 層）
+                </>
+              ) : (
+                <>
+                  <Wrench className="w-3 h-3" />
+                  STAGE <span className="font-num">{level.id}/{SCREW_LEVELS.length}</span>
+                </>
+              )}
             </span>
-            <span className="text-xs text-slate-300 font-mono font-bold">
-              步數 {simState.moves} · 剩餘鐵板 {remPlates}/{level.plates.length}
+            <span className="text-xs text-slate-300 font-num font-bold">
+              步數 {simState.moves} · 剩餘板塊 {remPlates}/{level.plates.length}
             </span>
           </div>
-          <h2 className="text-base sm:text-lg font-black text-white mt-0.5">{level.title}</h2>
+          <h2 className="text-base sm:text-lg font-black text-white mt-0.5 tracking-tight">{level.title}</h2>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -1064,7 +1204,7 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
             onClick={handleUndo}
             disabled={history.length === 0}
             title="悔棋 (Z)"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 border border-slate-600 transition cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 disabled:opacity-40 text-slate-100 border border-slate-700/80 transition cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
             悔棋
@@ -1073,7 +1213,7 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
             onClick={handleExtraHole}
             disabled={simState.extraHoles.length > 0}
             title="鑽出 1 個額外備用螺絲孔（每關限 1 次）"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-emerald-900/70 hover:bg-emerald-800 disabled:opacity-40 text-emerald-200 border border-emerald-400/40 transition cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-900/80 disabled:opacity-40 text-emerald-200 border border-emerald-400/35 transition cursor-pointer"
           >
             <PlusCircle className="w-3.5 h-3.5" />
             +1 孔位
@@ -1081,7 +1221,7 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
           <button
             onClick={handleHint}
             title="BFS 求解器提示下一步"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-400/35 transition cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-cyan-300 border border-cyan-400/35 transition cursor-pointer"
           >
             <Lightbulb className="w-3.5 h-3.5" />
             提示
@@ -1092,45 +1232,55 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
                 sound.playClick();
                 onRemixLevel();
               }}
-              title="即時隨機生成一盤 BFS 驗證保證可解的新鋼構！"
-              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-amber-900/70 hover:bg-amber-800 text-amber-200 border border-amber-400/40 transition cursor-pointer"
+              title="即時隨機生成一盤 BFS 驗證保證可解的新板構！"
+              className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/35 transition cursor-pointer"
             >
-              🎲 換題
+              <Shuffle className="w-3.5 h-3.5" />
+              換題
             </button>
           )}
+          <button
+            onClick={handleToggleMute}
+            title={muted ? '開啟音效與音樂' : '靜音'}
+            className="p-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition cursor-pointer"
+          >
+            {muted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-400" />}
+          </button>
           <button
             onClick={() => {
               sound.playClick();
               resetStage(level);
             }}
             title="重新開始 (R)"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition cursor-pointer"
+            className="p-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-slate-700/80 transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl text-xs">
         <span className="text-slate-300">{level.subtitle}</span>
         <div className="flex items-center gap-2 shrink-0">
           {activeMutatorBadge && (
-            <span className="rounded-full bg-amber-500/20 border border-amber-400/50 px-2 py-0.5 text-[11px] font-black text-amber-200">
+            <span className="rounded-full bg-amber-500/15 border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
               {activeMutatorBadge}
             </span>
           )}
           {goldenBoltId !== null && (
-            <span className="rounded-full bg-yellow-500/20 border border-yellow-400/50 px-2 py-0.5 text-[11px] font-black text-yellow-200 animate-pulse">
-              ✨ 奇遇：拆下閃光金螺絲 +60💰
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/45 px-2.5 py-0.5 text-[11px] font-bold text-amber-200 animate-pulse">
+              <Sparkles className="w-3 h-3" />
+              奇遇：拆下閃光金螺絲 +60 金幣
             </span>
           )}
-          <span className="font-black text-amber-300">
-            {selectedHole !== null ? '🔩 點擊亮藍色空洞旋入螺絲' : '🔧 點擊任一顆銀色螺絲卸下'}
+          <span className="inline-flex items-center gap-1 font-bold text-amber-300">
+            <Wrench className="w-3.5 h-3.5" />
+            {selectedHole !== null ? '點擊亮藍色空洞旋入螺絲' : '點擊任一顆銀色螺絲卸下'}
           </span>
         </div>
       </div>
 
-      <div className="relative w-full aspect-[760/510] rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_45px_rgba(245,158,11,0.3)] bg-slate-950">
+      <div className="relative w-full aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerDown={handleCanvasDown}
@@ -1138,74 +1288,79 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
         />
 
         {status === 'won' && (
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3.5 py-1 rounded-full bg-amber-400/20 border-2 border-amber-400 text-amber-300 text-xs font-black tracking-widest mb-2 rotate-[-2deg]">
-              【UNBOLTED!! 全鋼板拆解完畢！】
-            </div>
-            <h3 className="text-2xl font-black text-white mb-1">🔩 工坊拆栓大成功！</h3>
-            <p className="text-sm font-black text-amber-300 mb-1">總步數：{simState.moves} 步</p>
-            <div className="flex items-center gap-2.5 text-4xl my-2">
-              {[1, 2, 3].map((s) => (
-                <span
-                  key={s}
-                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
-                  className={
-                    s <= earnedStars
-                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
-                      : 'text-slate-700'
-                  }
-                >
-                  ★
-                </span>
-              ))}
-            </div>
-            <p className="text-sm font-bold text-amber-300 mb-5">💰 獲得 +{earnedCoins} 金幣</p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  resetStage(level);
-                }}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
-              >
-                再拆一次
-              </button>
-              {challengeMode ? (
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-md w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-amber-300 uppercase mb-1">
+                WORKSHOP UNBOLTED
+              </div>
+              <h3 className="text-2xl font-black text-white mb-1">工坊拆栓大成功</h3>
+              <p className="text-xs font-num font-bold text-slate-300 mb-2">總步數：{simState.moves} 步</p>
+              <div className="flex items-center gap-2.5 text-4xl my-2">
+                {[1, 2, 3].map((s) => (
+                  <span
+                    key={s}
+                    style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
+                    className={
+                      s <= earnedStars
+                        ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
+                        : 'text-slate-700'
+                    }
+                  >
+                    ★
+                  </span>
+                ))}
+              </div>
+              <p className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-300 mb-5 font-num">
+                <Coins className="w-4 h-4" />
+                獲得 +{earnedCoins} 金幣
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
                 <button
                   onClick={() => {
                     sound.playClick();
-                    challengeMode.onNextChallenge();
+                    resetStage(level);
                   }}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm cursor-pointer transition"
                 >
-                  {challengeMode.stageIdx + 1 < challengeMode.totalStages
-                    ? `極速下一關 (${challengeMode.stageIdx + 2}/${challengeMode.totalStages})`
-                    : '🏆 完成極速拆栓領 +250 💰'}{' '}
-                  <ChevronRight className="w-4 h-4" />
+                  再拆一次
                 </button>
-              ) : endlessInfo ? (
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    endlessInfo.onNextEndless();
-                  }}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
-                >
-                  挑戰第 {endlessInfo.floor + 1} 層 <ChevronRight className="w-4 h-4" />
-                </button>
-              ) : (
-                onNextLevel && (
+                {challengeMode ? (
                   <button
                     onClick={() => {
                       sound.playClick();
-                      onNextLevel();
+                      challengeMode.onNextChallenge();
                     }}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
+                    className="steam-key px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm flex items-center gap-1.5 cursor-pointer"
                   >
-                    下一關 <ChevronRight className="w-4 h-4" />
+                    {challengeMode.stageIdx + 1 < challengeMode.totalStages
+                      ? `極速下一關 (${challengeMode.stageIdx + 2}/${challengeMode.totalStages})`
+                      : '完成極速拆栓領 +250 金幣'}
+                    <ChevronRight className="w-4 h-4" />
                   </button>
-                )
-              )}
+                ) : endlessInfo ? (
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      endlessInfo.onNextEndless();
+                    }}
+                    className="steam-key px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm flex items-center gap-1.5 cursor-pointer"
+                  >
+                    挑戰第 {endlessInfo.floor + 1} 層 <ChevronRight className="w-4 h-4" />
+                  </button>
+                ) : (
+                  onNextLevel && (
+                    <button
+                      onClick={() => {
+                        sound.playClick();
+                        onNextLevel();
+                      }}
+                      className="steam-key px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm flex items-center gap-1.5 cursor-pointer"
+                    >
+                      下一關 <ChevronRight className="w-4 h-4" />
+                    </button>
+                  )
+                )}
+              </div>
             </div>
           </div>
         )}

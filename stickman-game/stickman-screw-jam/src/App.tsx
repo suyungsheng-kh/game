@@ -187,7 +187,16 @@ export function App() {
     const nextIdx = SCREW_LEVELS.findIndex((l) => l.id === activeLevel.id) + 1;
     const nextLevel = endlessFloor === null && nextIdx > 0 && nextIdx < SCREW_LEVELS.length ? SCREW_LEVELS[nextIdx] : null;
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100">
+      <div
+        className="min-h-screen bg-slate-950 text-slate-100"
+        style={{
+          backgroundImage:
+            "radial-gradient(ellipse at 50% 25%, rgba(7,10,20,0.84) 0%, rgba(7,10,20,0.96) 100%), url('./art/stage-bg.jpg')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundAttachment: 'fixed',
+        }}
+      >
         <ScrewGame
           level={activeLevel}
           onBack={() => {

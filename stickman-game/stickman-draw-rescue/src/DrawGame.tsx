@@ -8,6 +8,9 @@ import {
   Trophy,
   Pencil,
   ShieldCheck,
+  Clock,
+  Coins,
+  Infinity as InfinityIcon,
 } from 'lucide-react';
 import {
   WORLD_W,
@@ -1086,13 +1089,13 @@ export const DrawGame: React.FC<DrawGameProps> = ({
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col items-center px-3 py-3">
       {/* Top Header */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 bg-slate-900/90 border border-emerald-400/35 rounded-2xl px-3.5 py-2.5 shadow-lg">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 mb-2.5 rounded-2xl px-3.5 py-2.5 shadow-xl">
         <button
           onClick={() => {
             sound.playClick();
             onBack();
           }}
-          className="flex items-center gap-1 text-sm font-bold text-slate-200 hover:text-emerald-300 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+          className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-200 hover:text-amber-300 px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
           返回選關
@@ -1100,18 +1103,39 @@ export const DrawGame: React.FC<DrawGameProps> = ({
 
         <div className="flex flex-col items-center">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
-              {challengeMode
-                ? `🏆 極速神筆 ${challengeMode.stageNum}/${challengeMode.totalStages}`
-                : endlessInfo
-                  ? `♾️ 無盡救援 第 ${endlessInfo.floor} 關（最高 ${endlessInfo.bestFloor} 關）`
-                  : `一筆畫救援 STAGE ${level.id}/${DRAW_LEVELS.length}`}
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
+              {challengeMode ? (
+                <>
+                  <Trophy className="w-3.5 h-3.5" />
+                  極速神筆 {challengeMode.stageNum}/{challengeMode.totalStages}
+                </>
+              ) : endlessInfo ? (
+                <>
+                  <InfinityIcon className="w-3.5 h-3.5" />
+                  無盡救援 第 {endlessInfo.floor} 關（最高 {endlessInfo.bestFloor} 關）
+                </>
+              ) : (
+                <>
+                  <Pencil className="w-3 h-3" />
+                  STAGE <span className="font-num">{level.id}/{DRAW_LEVELS.length}</span>
+                </>
+              )}
             </span>
-            <span className="text-xs text-slate-400 font-mono">
-              {phase === 'drawing' ? '✏️ 畫線中' : `⏳ ${timeLeft.toFixed(1)}s`}
+            <span className="inline-flex items-center gap-1 text-xs text-slate-300 font-num font-bold">
+              {phase === 'drawing' ? (
+                <>
+                  <Pencil className="w-3.5 h-3.5 text-emerald-300" />
+                  畫線中
+                </>
+              ) : (
+                <>
+                  <Clock className="w-3.5 h-3.5 text-amber-300" />
+                  {timeLeft.toFixed(1)}s
+                </>
+              )}
             </span>
           </div>
-          <h2 className="text-base sm:text-lg font-black text-white mt-0.5">{level.title}</h2>
+          <h2 className="text-base sm:text-lg font-black text-white mt-0.5 tracking-tight">{level.title}</h2>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -1127,7 +1151,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
               className={`flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl border transition cursor-pointer ${
                 showHint
                   ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400'
-                  : 'bg-slate-800 hover:bg-slate-700 text-cyan-300 border-cyan-400/35'
+                  : 'bg-slate-900/90 hover:bg-slate-800 text-cyan-300 border-cyan-400/35'
               }`}
             >
               <Lightbulb className="w-3.5 h-3.5" />
@@ -1140,7 +1164,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
               resetStage(level);
             }}
             title="重畫整關 (R)"
-            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-100 border border-slate-700/80 transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             重畫
@@ -1149,13 +1173,13 @@ export const DrawGame: React.FC<DrawGameProps> = ({
       </div>
 
       {/* Subtitle + Live Ink Meter with 3-Star Thresholds */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 mb-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
+      <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 mb-2.5 rounded-xl text-xs">
         <span className="text-slate-300">{level.subtitle}</span>
         <div className="flex items-center gap-2.5 shrink-0">
-          <span className="flex items-center gap-1 font-black text-emerald-300">
+          <span className="flex items-center gap-1 font-black text-emerald-300 font-num">
             <Pencil className="w-3.5 h-3.5" /> 剩餘墨水 {inkPct}%
           </span>
-          <div className="relative w-44 h-4 rounded-full bg-slate-800 border border-slate-700 overflow-visible">
+          <div className="relative w-44 h-4 rounded-full bg-slate-900 border border-slate-700 overflow-visible">
             <div className="absolute inset-0 rounded-full overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-75 ${
@@ -1204,7 +1228,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
       </div>
 
       {/* Main Interactive Drawing + Physics Canvas */}
-      <div className="relative w-full aspect-[760/510] rounded-3xl overflow-hidden border-4 border-slate-800 shadow-[0_0_45px_rgba(6,78,59,0.55)] bg-slate-950">
+      <div className="relative w-full aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
@@ -1216,128 +1240,136 @@ export const DrawGame: React.FC<DrawGameProps> = ({
 
         {/* Subtle Drawing Hint Pill on Bottom */}
         {phase === 'drawing' && inkUsed === 0 && (
-          <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-slate-950/80 border border-emerald-400/45 text-emerald-200 text-xs font-black tracking-wide animate-pulse">
-            ✏️ 按住拖曳畫出「一筆防護罩」，放開即啟動 5 秒物理考驗！
+          <div className="steam-glass pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full text-emerald-200 text-xs font-bold tracking-wide inline-flex items-center gap-1.5 animate-pulse">
+            <Pencil className="w-3.5 h-3.5 text-emerald-300" />
+            按住拖曳畫出「一筆防護罩」，放開即啟動 5 秒物理考驗
           </div>
         )}
 
         {/* Win Overlay (delayed 0.78s so player enjoys smug sunglasses + dizzy falling bees!) */}
         {phase === 'won' && winOverlayReady && !challengeMode && (
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3.5 py-1 rounded-full bg-emerald-400/20 border-2 border-emerald-400 text-emerald-300 text-xs font-black tracking-widest mb-2 rotate-[-2deg]">
-              【RESCUE COMPLETE!! 完美守護 5 秒！】
-            </div>
-            <h3 className="text-2xl font-black text-white mb-1 flex items-center gap-2">
-              <ShieldCheck className="w-7 h-7 text-emerald-400" />
-              一筆畫救援成功！
-            </h3>
-            <p className="text-sm font-black text-emerald-300 mb-1">
-              剩餘墨水：{inkPct}% {usedHint ? '（使用提示上限 2 星）' : ''}
-            </p>
-            <div className="flex items-center gap-2.5 text-4xl my-2">
-              {[1, 2, 3].map((s) => (
-                <span
-                  key={s}
-                  style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
-                  className={
-                    s <= earnedStars
-                      ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
-                      : 'text-slate-700'
-                  }
-                >
-                  ★
-                </span>
-              ))}
-            </div>
-            <p className="text-sm font-bold text-amber-300 mb-5">💰 獲得 +{earnedCoins} 金幣</p>
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-md w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-emerald-300 uppercase mb-1">
+                SHIELD HELD · 5.0S
+              </div>
+              <h3 className="text-2xl font-black text-white mb-1 flex items-center gap-2">
+                <ShieldCheck className="w-6 h-6 text-emerald-400" />
+                一筆畫救援成功
+              </h3>
+              <p className="text-xs font-num font-bold text-slate-300 mb-1">
+                剩餘墨水：{inkPct}% {usedHint ? '（使用提示上限 2 星）' : ''}
+              </p>
+              <div className="flex items-center gap-2.5 text-4xl my-2">
+                {[1, 2, 3].map((s) => (
+                  <span
+                    key={s}
+                    style={s <= earnedStars ? { animationDelay: `${(s - 1) * 190 + 80}ms` } : undefined}
+                    className={
+                      s <= earnedStars
+                        ? 'arcade-star-pop text-amber-400 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]'
+                        : 'text-slate-700'
+                    }
+                  >
+                    ★
+                  </span>
+                ))}
+              </div>
+              <p className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-300 mb-5 font-num">
+                <Coins className="w-4 h-4" />
+                獲得 +{earnedCoins} 金幣
+              </p>
 
-            <div className="flex flex-wrap justify-center gap-3">
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  resetStage(level);
-                }}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
-              >
-                挑戰更省墨
-              </button>
-              {endlessInfo ? (
+              <div className="flex flex-wrap justify-center gap-3">
                 <button
                   onClick={() => {
                     sound.playClick();
-                    endlessInfo.onNextEndless();
+                    resetStage(level);
                   }}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm cursor-pointer transition"
                 >
-                  前進第 {endlessInfo.floor + 1} 關 <ChevronRight className="w-4 h-4" />
+                  挑戰更省墨
                 </button>
-              ) : (
-                onSelectLevel &&
-                levelIndex + 1 < DRAW_LEVELS.length && (
+                {endlessInfo ? (
                   <button
                     onClick={() => {
                       sound.playClick();
-                      onSelectLevel(levelIndex + 1);
+                      endlessInfo.onNextEndless();
                     }}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm flex items-center gap-1 shadow-lg hover:brightness-110 cursor-pointer"
+                    className="steam-key px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm flex items-center gap-1 cursor-pointer"
                   >
-                    下一關 <ChevronRight className="w-4 h-4" />
+                    前進第 {endlessInfo.floor + 1} 關 <ChevronRight className="w-4 h-4" />
                   </button>
-                )
-              )}
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  onBack();
-                }}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer"
-              >
-                返回大廳
-              </button>
+                ) : (
+                  onSelectLevel &&
+                  levelIndex + 1 < DRAW_LEVELS.length && (
+                    <button
+                      onClick={() => {
+                        sound.playClick();
+                        onSelectLevel(levelIndex + 1);
+                      }}
+                      className="steam-key px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm flex items-center gap-1 cursor-pointer"
+                    >
+                      下一關 <ChevronRight className="w-4 h-4" />
+                    </button>
+                  )
+                )}
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    onBack();
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm cursor-pointer transition"
+                >
+                  返回選關
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {/* Fail Overlay */}
         {phase === 'lost' && !challengeMode && (
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-            <div className="px-3.5 py-1 rounded-full bg-rose-500/20 border-2 border-rose-500 text-rose-300 text-xs font-black tracking-widest mb-2 rotate-[2deg]">
-              【RESCUE FAILED!! 救援失敗】
-            </div>
-            <h3 className="text-2xl font-black text-white mb-2">😱 差一點就撐住了！</h3>
-            <p className="text-sm text-rose-200 max-w-md mb-5">{failReason}</p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  resetStage(level);
-                }}
-                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm flex items-center gap-1.5 shadow-lg hover:brightness-110 cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" /> 立刻重畫 (R)
-              </button>
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  resetStage(level);
-                  setShowHint(true);
-                  setUsedHint(true);
-                  usedHintRef.current = true;
-                }}
-                className="px-4 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 font-bold text-sm flex items-center gap-1 cursor-pointer"
-              >
-                <Lightbulb className="w-4 h-4" /> 看參考線重畫
-              </button>
+          <div className="absolute inset-0 bg-slate-950/82 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+            <div className="steam-glass max-w-md w-full rounded-2xl px-6 py-6 flex flex-col items-center shadow-2xl">
+              <div className="font-serif-title text-[11px] tracking-[0.22em] text-rose-400 uppercase mb-1">
+                RESCUE FAILED
+              </div>
+              <h3 className="text-2xl font-black text-white mb-2">差一點就撐住了</h3>
+              <p className="text-sm text-rose-200 max-w-md mb-5">{failReason}</p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    resetStage(level);
+                  }}
+                  className="steam-key px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-sm flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" /> 立刻重畫 (R)
+                </button>
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    resetStage(level);
+                    setShowHint(true);
+                    setUsedHint(true);
+                    usedHintRef.current = true;
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-400/45 text-cyan-200 font-bold text-sm flex items-center gap-1 cursor-pointer transition"
+                >
+                  <Lightbulb className="w-4 h-4" /> 看參考線重畫
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {/* Challenge Banner Overlay */}
         {challengeMode && (phase === 'won' || phase === 'lost') && (
-          <div className="absolute inset-0 bg-slate-950/75 flex flex-col items-center justify-center text-center p-6">
+          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center text-center p-6">
             <Trophy className="w-12 h-12 text-amber-400 mb-2 animate-bounce" />
             <h3 className="text-2xl font-black text-white">
-              {phase === 'won' ? '✨ 完美撐過 5 秒！準備進入下一關…' : '💥 護罩失守！結算排名成績中…'}
+              {phase === 'won' ? '完美撐過 5 秒！準備進入下一關…' : '護罩失守！結算排名成績中…'}
             </h3>
           </div>
         )}

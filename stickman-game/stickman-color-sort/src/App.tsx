@@ -218,7 +218,16 @@ export function App() {
     const nextIdx = SORT_LEVELS.findIndex((l) => l.id === activeLevel.id) + 1;
     const nextLevel = !challengeRun && endlessFloor === null && nextIdx > 0 && nextIdx < SORT_LEVELS.length ? SORT_LEVELS[nextIdx] : null;
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100">
+      <div
+        className="min-h-screen bg-slate-950 text-slate-100"
+        style={{
+          backgroundImage:
+            "radial-gradient(ellipse at 50% 25%, rgba(7,10,20,0.84) 0%, rgba(7,10,20,0.96) 100%), url('./art/stage-bg.jpg')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundAttachment: 'fixed',
+        }}
+      >
         <SortGame
           level={activeLevel}
           onBack={() => {

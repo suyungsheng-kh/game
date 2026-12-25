@@ -1,5 +1,5 @@
 import { sound } from './audio';
-import { arcadeBgm, drawSharedParticle, getActiveSkinColors, haptic, playComboChime } from './arcadeJuice';
+import { arcadeBgm, drawSharedParticle, getActiveSkinColors, getSharedImage, haptic, playComboChime } from './arcadeJuice';
 import { BarrageCampaignLevel } from './campaignLevels';
 import {
   Bullet,
@@ -2108,9 +2108,24 @@ export class NeonTerritoryEngine {
     const hpRatio = Math.max(0, Math.min(1, c.coreHp / Math.max(1, c.maxCoreHp)));
     const yellowPct = (this.yellowCells / Math.max(1, this.totalArenaCells)) * 100;
 
-    // 0. Auxiliary Stickman Flank Gunners when sideTurrets > 0!
+    // 0. Auxiliary Stickman Flank Gunners when sideTurrets > 0 (or Hand-Painted Tactical Escort Drones for Enemy!)
     if (c.sideTurrets > 0) {
       this.renderFlankStickmanCrew(ctx, c, isPlayer);
+    } else if (!isPlayer && ((this.mode === 'roguelike' && (this.wave - 1) % 5 === 4) || (this.mode === 'campaign' && this.campaignIsBoss))) {
+      // Hovering Audit Tactical Drones flanking Enemy Boss!
+      const droneImg = getSharedImage('assets/sprites/audit_drone.png');
+      if (droneImg) {
+        for (const sign of [-1, 1] as const) {
+          const dx = sign * 78;
+          const dy = 14 + Math.sin(this.animTime * 4.5 + sign) * 5;
+          ctx.save();
+          ctx.translate(dx, dy);
+          ctx.rotate(Math.sin(this.animTime * 3 + sign) * 0.08);
+          drawSharedParticle(ctx, 'glow', 0, 12, 34, 0.35, 0, true);
+          ctx.drawImage(droneImg, -22, -22, 44, 44);
+          ctx.restore();
+        }
+      }
     }
 
     // Pulsing Comeback Overdrive halo when player is in Last Stand (<28%)
@@ -2521,7 +2536,15 @@ export class NeonTerritoryEngine {
       ctx.stroke();
       ctx.restore();
 
-      // Cute mini Stickman Gunner helper!
+      // Cute mini Stickman Gunner helper (or Tactical Escort Drone for Enemy side turrets!)
+      const droneImg = !isPlayer ? getSharedImage('assets/sprites/audit_drone.png') : null;
+      if (droneImg) {
+        const hover = Math.sin(this.animTime * 5 + sign) * 3;
+        drawSharedParticle(ctx, 'glow', 0, 10 + hover, 28, 0.32, 0, true);
+        ctx.drawImage(droneImg, -18, -18 + hover, 36, 36);
+        ctx.restore();
+        continue;
+      }
       const bob = Math.sin(this.animTime * 7 + sign) * 1.2;
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 4.2;
