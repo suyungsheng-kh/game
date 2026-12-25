@@ -31,29 +31,85 @@ jobs:
           cache-dependency-path: "**/package-lock.json"
 
       - name: Build all game folders into _site
+        shell: bash
         run: |
+          set -euo pipefail
+          shopt -s nullglob
+
           mkdir -p _site
-          cp index.html _site/index.html
+          if [ -f "index.html" ]; then
+            cp index.html _site/index.html
+          fi
           if [ -f "manifest.webmanifest" ]; then
             cp manifest.webmanifest _site/manifest.webmanifest
           fi
           if [ -d "art" ]; then
             cp -r art _site/art
           fi
+
+          build_game_dir() {
+            local src="$1"
+            local dest="$2"
+            if [ -f "$src/package.json" ]; then
+              echo "=== Building Vite/Node game: $src ==="
+              (cd "$src" && npm ci && npm run build)
+              if [ -d "$src/dist" ]; then
+                mkdir -p "$(dirname "$dest")"
+                cp -r "$src/dist" "$dest"
+              fi
+            elif [ -f "$src/index.html" ]; then
+              echo "=== Copying static HTML game: $src ==="
+              mkdir -p "$(dirname "$dest")"
+              cp -r "$src" "$dest"
+            fi
+          }
+
           for dir in */ ; do
             dir="${dir%/}"
-            if [ "$dir" = "_site" ] || [ "$dir" = "node_modules" ]; then
+            case "$dir" in
+              _site|node_modules|.git|.github|.vite|art)
+                continue
+                ;;
+            esac
+
+            if [ -f "$dir/package.json" ]; then
+              build_game_dir "$dir" "_site/$dir"
               continue
             fi
-            if [ -f "$dir/package.json" ]; then
-              echo "=== Building Vite/Node game: $dir ==="
-              (cd "$dir" && npm ci && npm run build)
-              if [ -d "$dir/dist" ]; then
-                cp -r "$dir/dist" "_site/$dir"
+
+            # Check if this folder is a nested game series collection (e.g. stickman-game/)
+            has_nested=false
+            for sub in "$dir"/*/ ; do
+              sub="${sub%/}"
+              if [ -f "$sub/package.json" ] || [ -f "$sub/index.html" ]; then
+                has_nested=true
+                break
               fi
+            done
+
+            if [ "$has_nested" = true ]; then
+              echo "=== Building nested game series collection: $dir ==="
+              mkdir -p "_site/$dir"
+              for asset in index.html manifest.webmanifest favicon.svg favicon.ico; do
+                if [ -f "$dir/$asset" ]; then
+                  cp "$dir/$asset" "_site/$dir/$asset"
+                fi
+              done
+              if [ -d "$dir/art" ]; then
+                cp -r "$dir/art" "_site/$dir/art"
+              fi
+              for sub in "$dir"/*/ ; do
+                sub="${sub%/}"
+                subname="$(basename "$sub")"
+                case "$subname" in
+                  art|node_modules|_site|.vite)
+                    continue
+                    ;;
+                esac
+                build_game_dir "$sub" "_site/$dir/$subname"
+              done
             elif [ -f "$dir/index.html" ]; then
-              echo "=== Copying static HTML game: $dir ==="
-              cp -r "$dir" "_site/$dir"
+              build_game_dir "$dir" "_site/$dir"
             fi
           done
 
