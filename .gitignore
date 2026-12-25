@@ -26,3 +26,6 @@ Thumbs.db
 /scripts/
 /PLAN_11501_*.md
 /PLAN_11502_*.md
+
+# 付費上架的三款遊戲，不可公開（推送後會自動部署成網頁）
+/steam-games/

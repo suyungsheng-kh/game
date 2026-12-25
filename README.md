@@ -5,8 +5,21 @@
 
 個人原創網頁遊戲作品集倉庫。支援「獨立遊戲資料夾」與「多作合輯系列資料夾（如 `stickman-game/`）」兩層階層管理，並透過 GitHub Actions 自動編譯發布至 GitHub Pages。
 
-- 🌐 **作品集總入口**：https://suyungsheng-kh.github.io/game/
+- 🌐 **遊戲大廳（總入口）**：https://suyungsheng-kh.github.io/game/
 - 🔥 **火柴人經典神作遊樂場（9 作合輯）**：https://suyungsheng-kh.github.io/game/stickman-game/
+
+---
+
+## 🚪 遊戲大廳（`index.html`）
+
+最外層的 [`index.html`](./index.html) 是兩層式大廳：第一層選類別，第二層選遊戲。
+
+| 類別 | 資料夾 | 內容 | 是否放進本倉庫 |
+| :--- | :--- | :--- | :--- |
+| **Steam 遊戲** | `steam-games/` | 最後一格、破曉神域、奇觀紀元（準備上架中） | 否，已列入 `.gitignore`，只留在本機 |
+| **火柴人遊戲** | [`stickman-game/`](./stickman-game) | 9 款免費網頁小遊戲 | 是，推送後自動發布 |
+
+> ⚠️ 請勿移除 `.gitignore` 裡的 `/steam-games/`。自動部署會編譯並公開倉庫裡的每一款遊戲。
 
 ---
 
