@@ -546,7 +546,7 @@ export function App() {
                   onClick={startChallenge}
                   className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-600 text-slate-950 font-black text-sm shadow-lg hover:brightness-110 transition cursor-pointer"
                 >
-                  ⚡ 啟動 5 關極速出庫排名賽
+                  ⚡ 啟動 6 關極速出庫排名賽
                 </button>
               </div>
 

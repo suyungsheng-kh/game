@@ -16,10 +16,21 @@
 
 | 類別 | 資料夾 | 內容 | 是否放進本倉庫 |
 | :--- | :--- | :--- | :--- |
-| **Steam 遊戲** | `steam-games/` | 最後一格、破曉神域、奇觀紀元（準備上架中） | 否，已列入 `.gitignore`，只留在本機 |
+| **Steam 遊戲（完整原始碼）** | `steam-games/` | 最後一格、破曉神域、奇觀紀元（完整版專案與 Steam 打包檔） | 否，已列入 `.gitignore`，只留在本機 |
+| **Steam 遊戲（網頁試玩版）** | [`steam-demos/`](./steam-demos) | 三款作品以官方 `--mode demo` 編譯之靜態網頁試玩版（無 sourcemap、無完整版原始碼） | 是，推送後自動發布 |
 | **火柴人遊戲** | [`stickman-game/`](./stickman-game) | 9 款免費網頁小遊戲 | 是，推送後自動發布 |
 
-> ⚠️ 請勿移除 `.gitignore` 裡的 `/steam-games/`。自動部署會編譯並公開倉庫裡的每一款遊戲。
+> ⚠️ 請勿移除 `.gitignore` 裡的 `/steam-games/`。完整版原始碼保留在本機，公開倉庫只放 [`steam-demos/`](./steam-demos) 試玩版編譯產物。
+
+---
+
+## 🎮 Steam 遊戲網頁試玩版（`steam-demos/`）
+
+| 遊戲名稱 | 試玩版資料夾 | 試玩內容 | 線上試玩 |
+| :--- | :--- | :--- | :--- |
+| **🧳 最後一格**<br>*(One More Slot · Demo)* | [`steam-demos/one-more-slot/`](./steam-demos/one-more-slot) | 60 秒搶貨塞箱試玩版（第一期完整流程、連鎖遺物體驗，完整版含 4 禁區與三結局） | [免費試玩](https://suyungsheng-kh.github.io/game/steam-demos/one-more-slot/) |
+| **🏛️ 破曉神域**<br>*(Dawn of Myths · Demo)* | [`steam-demos/dawn-of-myths/`](./steam-demos/dawn-of-myths) | 等角 2.5D 城建塔防試玩版（第 1～2 章、3 位神話主角、3 場危機快打） | [免費試玩](https://suyungsheng-kh.github.io/game/steam-demos/dawn-of-myths/) |
+| **🌍 奇觀紀元**<br>*(Epoch of Wonders · Demo)* | [`steam-demos/epoch-of-wonders/`](./steam-demos/epoch-of-wonders) | 古文明城建策略試玩版（前三章戰役、基礎文明與地貌試玩） | [免費試玩](https://suyungsheng-kh.github.io/game/steam-demos/epoch-of-wonders/) |
 
 ---
 
