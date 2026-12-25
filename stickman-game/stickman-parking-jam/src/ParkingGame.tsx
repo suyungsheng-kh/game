@@ -1790,24 +1790,24 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
         )}
       </div>
 
-      {/* Single-Row Current Chapter Quick-Select Strip */}
+      {/* Single-Row Current Chapter Quick-Select Strip (zero overflow!) */}
       {!challengeMode && !endlessInfo && onSelectLevel && (
-        <div className="steam-glass w-full max-w-[490px] flex items-center justify-between gap-1.5 mt-3 px-2.5 py-1.5 rounded-xl">
+        <div className="steam-glass w-full max-w-[490px] flex items-center gap-1.5 mt-3 px-2 py-1.5 rounded-xl">
           <button
             disabled={levelIndex <= 0}
             onClick={() => {
               sound.playClick();
               onSelectLevel(Math.max(0, levelIndex - 1));
             }}
-            className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 disabled:opacity-30 text-slate-300 border border-slate-700/80 cursor-pointer transition"
+            className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 disabled:opacity-30 text-slate-300 border border-slate-700/80 cursor-pointer transition shrink-0"
             title="上一關"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
-          <div className="flex items-center justify-center gap-1 overflow-x-auto no-scrollbar">
-            <span className="text-[10px] font-bold text-sky-300/85 px-1.5 font-serif-title tracking-wider shrink-0">
-              CH.{curChapter}
-            </span>
+          <span className="text-[10px] font-bold text-sky-300/85 px-1 font-serif-title tracking-wider shrink-0">
+            CH.{curChapter}
+          </span>
+          <div className="flex-1 min-w-0 grid gap-1" style={{ gridTemplateColumns: `repeat(${chapterLevels.length}, minmax(0, 1fr))` }}>
             {chapterLevels.map(({ lv, idx }) => (
               <button
                 key={lv.id}
@@ -1815,7 +1815,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
                   sound.playClick();
                   onSelectLevel(idx);
                 }}
-                className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg text-[11px] font-num font-black transition cursor-pointer shrink-0 ${
+                className={`h-6 sm:h-7 rounded-md text-[11px] font-num font-black transition cursor-pointer ${
                   idx === levelIndex
                     ? 'bg-sky-400 text-slate-950 shadow-[0_0_12px_rgba(56,189,248,0.55)]'
                     : 'bg-slate-900/90 text-slate-300 hover:bg-slate-800 border border-slate-700/80'
@@ -1831,7 +1831,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
               sound.playClick();
               onSelectLevel(Math.min(PARKING_LEVELS.length - 1, levelIndex + 1));
             }}
-            className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 disabled:opacity-30 text-slate-300 border border-slate-700/80 cursor-pointer transition"
+            className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 disabled:opacity-30 text-slate-300 border border-slate-700/80 cursor-pointer transition shrink-0"
             title="下一關"
           >
             <ChevronRight className="w-3.5 h-3.5" />
