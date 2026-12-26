@@ -1457,26 +1457,45 @@ export const PinGame: React.FC<PinGameProps> = ({
         ctx.fill();
       }
 
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
-      ctx.lineWidth = 1;
-      for (let gx = 0; gx < PIN_STAGE_W; gx += 32) {
-        ctx.beginPath();
-        ctx.moveTo(gx, 0);
-        ctx.lineTo(gx, PIN_STAGE_H);
-        ctx.stroke();
-      }
-      for (let gy = 0; gy < PIN_STAGE_H; gy += 32) {
-        ctx.beginPath();
-        ctx.moveTo(0, gy);
-        ctx.lineTo(PIN_STAGE_W, gy);
-        ctx.stroke();
-      }
+      // Subtle glowing cavern crystals & ambient waterfall mist (replaces old engineering grid!)
+      ctx.save();
+      const mistGrad = ctx.createLinearGradient(0, PIN_STAGE_H * 0.45, 0, PIN_STAGE_H);
+      mistGrad.addColorStop(0, 'rgba(15, 23, 42, 0)');
+      mistGrad.addColorStop(1, ch === 3 ? 'rgba(69, 10, 26, 0.28)' : 'rgba(7, 16, 34, 0.28)');
+      ctx.fillStyle = mistGrad;
+      ctx.fillRect(0, PIN_STAGE_H * 0.45, PIN_STAGE_W, PIN_STAGE_H * 0.55);
+      ctx.restore();
 
+      // Clean vector-badged cavern labels (strips raw system emoji prefixes!)
       level.decorLabels?.forEach((dl) => {
-        ctx.fillStyle = dl.color ?? '#64748b';
-        ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(dl.text, dl.x, dl.y);
+        const cleanText = dl.text.replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u, '').trim() || dl.text;
+        const isLavaLbl = dl.text.includes('🔥') || dl.text.includes('熔') || dl.text.includes('排廢');
+        const isWaterLbl = dl.text.includes('💧') || dl.text.includes('泉') || dl.text.includes('水');
+        const isAcidLbl = dl.text.includes('☠') || dl.text.includes('酸') || dl.text.includes('毒');
+        const accent = isLavaLbl ? '#fb923c' : isWaterLbl ? '#38bdf8' : isAcidLbl ? '#a3e635' : (dl.color ?? '#94a3b8');
+        ctx.save();
+        ctx.font = '800 11px "Noto Sans TC", sans-serif';
+        const tw = ctx.measureText(cleanText).width;
+        const padX = 11;
+        const dotGap = 8;
+        const totalW = tw + padX * 2 + dotGap;
+        ctx.fillStyle = 'rgba(7, 10, 20, 0.72)';
+        ctx.strokeStyle = 'rgba(245, 185, 66, 0.28)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(dl.x - totalW * 0.5, dl.y - 10, totalW, 19, 999);
+        ctx.fill();
+        ctx.stroke();
+        // Crisp glowing indicator dot
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.arc(dl.x - totalW * 0.5 + 9, dl.y - 0.5, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cleanText, dl.x - totalW * 0.5 + 16, dl.y);
+        ctx.restore();
       });
 
       const timeSec = now / 1000;
@@ -1573,18 +1592,26 @@ export const PinGame: React.FC<PinGameProps> = ({
           const bx = h.x;
           const by = h.y - 86 + bob;
           ctx.save();
-          ctx.fillStyle = '#fff1f2';
-          ctx.strokeStyle = '#e11d48';
-          ctx.lineWidth = 2;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          ctx.strokeStyle = '#f43f5e';
+          ctx.lineWidth = 1.8;
           ctx.beginPath();
-          ctx.roundRect(bx - 28, by - 11, 56, 20, 999);
+          ctx.roundRect(bx - 30, by - 11, 60, 21, 999);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = '#be123c';
-          ctx.font = '900 10.5px "Noto Sans TC", sans-serif';
+          // Crisp vector crimson exclamation badge
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.arc(bx - 19, by - 0.5, 6.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 9px system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('🆘 救命!', bx, by);
+          ctx.fillText('!', bx - 19, by);
+          ctx.fillStyle = '#ffe4e6';
+          ctx.font = '900 10.5px "Noto Sans TC", sans-serif';
+          ctx.fillText('救命!', bx + 7, by);
           ctx.restore();
         }
       });
@@ -1667,40 +1694,73 @@ export const PinGame: React.FC<PinGameProps> = ({
         ctx.font = '900 10.5px "Noto Sans TC", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(isDanger ? '💦 危險!' : '✨ 寶藏!', bx, by - 0.5);
+        ctx.fillText(isDanger ? '危險!' : '寶藏!', bx, by - 0.5);
         ctx.restore();
       }
 
-      // Draw Beads & Special Items
+      // Pseudo-Metaball Merged Fluid Rendering (turns discrete physics beads into cohesive flowing lava / water / acid!)
+      const renderFluidLayer = (
+        kind: 'lava' | 'water' | 'acid',
+        outerCol: string,
+        bodyCol: string,
+        coreCol: string,
+        bubbleCol: string
+      ) => {
+        const list = sim.beads.filter((b) => b.alive && b.kind === kind);
+        if (list.length === 0) return;
+        ctx.save();
+        // Pass 1: Soft outer rim / glow envelope so adjacent droplets fuse cleanly!
+        ctx.fillStyle = outerCol;
+        ctx.beginPath();
+        for (const b of list) {
+          const r = b.r * 1.62;
+          ctx.moveTo(b.x + r, b.y);
+          ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        // Pass 2: Cohesive liquid body (overlapping 1.28x fills bead gaps completely!)
+        ctx.fillStyle = bodyCol;
+        ctx.beginPath();
+        for (const b of list) {
+          const r = b.r * 1.28;
+          ctx.moveTo(b.x + r, b.y);
+          ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        // Pass 3: Bright flowing inner sheen
+        ctx.fillStyle = coreCol;
+        ctx.beginPath();
+        for (let i = 0; i < list.length; i++) {
+          const b = list[i];
+          const shimmer = Math.sin(timeSec * 5.2 + i * 1.1) * 0.9;
+          const r = b.r * 0.72;
+          ctx.moveTo(b.x - 1 + shimmer + r, b.y - 1.2);
+          ctx.arc(b.x - 1 + shimmer, b.y - 1.2, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        // Pass 4: Specular bubbles / incandescent hot spots
+        ctx.fillStyle = bubbleCol;
+        ctx.beginPath();
+        for (let i = 0; i < list.length; i += 2) {
+          const b = list[i];
+          const bob = Math.sin(timeSec * 6.5 + i * 1.7) * 1.5;
+          const r = Math.max(1.6, b.r * 0.34);
+          ctx.moveTo(b.x - 1.8 + r, b.y - 2 + bob);
+          ctx.arc(b.x - 1.8, b.y - 2 + bob, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.restore();
+      };
+
+      renderFluidLayer('water', 'rgba(14, 165, 233, 0.32)', '#0284c7', '#38bdf8', 'rgba(224, 242, 254, 0.85)');
+      renderFluidLayer('acid', 'rgba(132, 204, 22, 0.34)', '#4d7c0f', '#84cc16', 'rgba(236, 252, 203, 0.88)');
+      renderFluidLayer('lava', 'rgba(239, 68, 68, 0.36)', '#dc2626', '#f97316', 'rgba(254, 240, 138, 0.92)');
+
+      // Draw Solid Beads & Special Items
       for (const b of sim.beads) {
         if (!b.alive) continue;
-        if (b.kind === 'lava') {
-          ctx.fillStyle = '#ea580c';
-          ctx.beginPath();
-          ctx.arc(b.x, b.y, b.r + 0.3, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#facc15';
-          ctx.beginPath();
-          ctx.arc(b.x - 1.5, b.y - 1.5, b.r * 0.5, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (b.kind === 'acid') {
-          ctx.fillStyle = '#65a30d';
-          ctx.beginPath();
-          ctx.arc(b.x, b.y, b.r + 0.3, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#d9f99d';
-          ctx.beginPath();
-          ctx.arc(b.x - 1.6, b.y - 1.6, b.r * 0.46, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (b.kind === 'water') {
-          ctx.fillStyle = '#0ea5e9';
-          ctx.beginPath();
-          ctx.arc(b.x, b.y, b.r + 0.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#bae6fd';
-          ctx.beginPath();
-          ctx.arc(b.x - 1.8, b.y - 1.8, b.r * 0.42, 0, Math.PI * 2);
-          ctx.fill();
+        if (b.kind === 'lava' || b.kind === 'acid' || b.kind === 'water') {
+          continue;
         } else if (b.kind === 'stone') {
           ctx.fillStyle = '#475569';
           ctx.strokeStyle = '#1e293b';
@@ -2064,7 +2124,7 @@ export const PinGame: React.FC<PinGameProps> = ({
         ctx.arc(curHx, curHy, 4.2, 0, Math.PI * 2);
         ctx.fill();
 
-        // Volcano timer tag on the timed pin!
+        // Volcano timer tag on the timed pin (clean vector flame dot + countdown!)
         if (isTimed) {
           const rem = Math.max(
             0,
@@ -2077,11 +2137,15 @@ export const PinGame: React.FC<PinGameProps> = ({
           ctx.roundRect(curHx - 22, curHy - 31, 44, 17, 999);
           ctx.fill();
           ctx.stroke();
+          ctx.fillStyle = '#fb923c';
+          ctx.beginPath();
+          ctx.arc(curHx - 12, curHy - 22.5, 3.2, 0, Math.PI * 2);
+          ctx.fill();
           ctx.fillStyle = '#fef08a';
-          ctx.font = '900 10px sans-serif';
+          ctx.font = '900 10px "JetBrains Mono", monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(`🌋${rem}s`, curHx, curHy - 22);
+          ctx.fillText(`${rem}s`, curHx + 4, curHy - 22);
         }
 
         // Stage 1 Zero-Text Interactive Gesture Hand on first drain pin!

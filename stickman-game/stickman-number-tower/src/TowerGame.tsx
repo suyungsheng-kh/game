@@ -912,12 +912,21 @@ export const TowerGame: React.FC<TowerGameProps> = ({
           ctx.textAlign = 'center';
           ctx.fillText('勇者起點', hbx + hbw / 2, layout.groundY + 22);
 
-          // 3. Enemy Castle Towers & Rooms
+          // 3. Enemy Castle Towers & Rooms (Stone Masonry Texture, Beveled Battlements & Flickering Roof Braziers!)
           for (const tf of layout.towerFrames) {
             const unlocked = isTowerUnlocked(level, st, tf.tIdx);
 
-            // Outer Stone Tower Frame
-            ctx.fillStyle = unlocked ? '#1e293b' : '#111827';
+            // Outer Stone Tower Frame with subtle 3D stone depth gradient
+            const towerGrad = ctx.createLinearGradient(tf.x, tf.y, tf.x + tf.w, tf.y);
+            if (unlocked) {
+              towerGrad.addColorStop(0, '#273549');
+              towerGrad.addColorStop(0.5, '#1e293b');
+              towerGrad.addColorStop(1, '#111827');
+            } else {
+              towerGrad.addColorStop(0, '#161f30');
+              towerGrad.addColorStop(1, '#0c111d');
+            }
+            ctx.fillStyle = towerGrad;
             ctx.strokeStyle = unlocked ? '#64748b' : '#334155';
             ctx.lineWidth = 3;
             ctx.beginPath();
@@ -925,12 +934,55 @@ export const TowerGame: React.FC<TowerGameProps> = ({
             ctx.fill();
             ctx.stroke();
 
-            // Castle Battlements on Roof
+            // Subtle stone brick course seams on tower rim
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+            ctx.lineWidth = 1;
+            for (let by = tf.y + 12; by < tf.y + tf.h; by += 18) {
+              ctx.beginPath();
+              ctx.moveTo(tf.x + 2, by);
+              ctx.lineTo(tf.x + tf.w - 2, by);
+              ctx.stroke();
+            }
+            ctx.restore();
+
+            // Chiseled Castle Battlements (Crenellations) with top bevel highlight
             const merlons = Math.max(3, Math.floor(tf.w / 34));
             const stepM = tf.w / merlons;
             for (let m = 0; m < merlons; m++) {
+              const mx = tf.x + m * stepM + 5;
+              const mw = stepM - 10;
               ctx.fillStyle = unlocked ? '#475569' : '#1f2937';
-              ctx.fillRect(tf.x + m * stepM + 5, tf.y - 17, stepM - 10, 12);
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.roundRect(mx, tf.y - 18, mw, 13, [3, 3, 0, 0]);
+              ctx.fill();
+              ctx.stroke();
+              if (unlocked) {
+                ctx.fillStyle = 'rgba(226, 232, 240, 0.22)';
+                ctx.fillRect(mx + 2, tf.y - 16, mw - 4, 2.5);
+              }
+            }
+
+            // Flickering Castle Roof Braziers on unlocked towers!
+            if (unlocked) {
+              const flick = 0.78 + Math.sin(nowSec * 14 + tf.tIdx * 2.1) * 0.22;
+              for (const tx of [tf.x + 8, tf.x + tf.w - 8]) {
+                const ty = tf.y - 19;
+                const tg = ctx.createRadialGradient(tx, ty, 1, tx, ty, 16 * flick);
+                tg.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+                tg.addColorStop(0.5, 'rgba(249, 115, 22, 0.35)');
+                tg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+                ctx.fillStyle = tg;
+                ctx.beginPath();
+                ctx.arc(tx, ty, 16 * flick, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.arc(tx, ty, 2.6 * flick, 0, Math.PI * 2);
+                ctx.fill();
+              }
             }
 
             // Tower Name Footer
@@ -994,6 +1046,17 @@ export const TowerGame: React.FC<TowerGameProps> = ({
             ctx.roundRect(box.x, box.y, box.w, box.h, 8);
             ctx.fill();
             ctx.stroke();
+
+            // Subtle Gothic Arched Castle Window Silhouette inside active stone chambers
+            if (!isCleared) {
+              ctx.fillStyle = room.kind === 'boss' ? 'rgba(239, 68, 68, 0.14)' : 'rgba(148, 163, 184, 0.08)';
+              ctx.beginPath();
+              ctx.arc(box.x + box.w * 0.5, box.y + box.h * 0.42, 12, Math.PI, 0);
+              ctx.lineTo(box.x + box.w * 0.5 + 12, box.y + box.h * 0.72);
+              ctx.lineTo(box.x + box.w * 0.5 - 12, box.y + box.h * 0.72);
+              ctx.closePath();
+              ctx.fill();
+            }
 
             // Barrel Hover Cross-Blast Preview Outline!
             if (isBarrelTarget) {
@@ -1135,7 +1198,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                 drawPowerPill(ctx, midX, box.y + 15, '十字敵÷2', '#7c2d12', '#fed7aa', '#f97316');
               }
 
-              // Key Drop Badge inside room!
+              // Key Drop Badge inside room (clean vector label!)
               if (room.grantsKey) {
                 ctx.fillStyle = room.grantsKey === 'red' ? '#ef4444' : '#06b6d4';
                 ctx.strokeStyle = '#0f172a';
@@ -1148,7 +1211,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                 ctx.font = '900 10px "Noto Sans TC", sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(room.grantsKey === 'red' ? '🔑紅' : '🔑藍', box.x + 25, box.y + box.h - 14);
+                ctx.fillText(room.grantsKey === 'red' ? '紅鑰' : '藍鑰', box.x + 25, box.y + box.h - 14);
               }
 
               // Locked / Upper-Floor Dim Overlay!
@@ -1163,7 +1226,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                   ctx,
                   midX,
                   box.y + box.h - 15,
-                  isRed ? '🔒 需紅鑰' : '🔒 需藍鑰',
+                  isRed ? '需紅鑰' : '需藍鑰',
                   isRed ? '#7f1d1d' : '#164e63',
                   isRed ? '#fecaca' : '#cffafe',
                   isRed ? '#ef4444' : '#06b6d4'

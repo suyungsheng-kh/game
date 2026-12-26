@@ -1001,7 +1001,7 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
               ctx.fillStyle = '#fef08a';
               ctx.font = '900 10px "Noto Sans TC", sans-serif';
               ctx.textAlign = 'center';
-              ctx.fillText('✨+60', 0, -19);
+              ctx.fillText('+60 金幣', 0, -19);
               ctx.restore();
             }
             ctx.fillStyle = sg;
@@ -1013,11 +1013,20 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
             ctx.stroke();
 
             if (sc.locked) {
+              // Crisp vector forged padlock icon directly on golden bolt!
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(0, -1.8, 3.6, Math.PI, 0);
+              ctx.stroke();
               ctx.fillStyle = '#0f172a';
-              ctx.font = '900 12px system-ui, sans-serif';
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText('🔒', 0, 1);
+              ctx.beginPath();
+              ctx.roundRect(-5, -1.6, 10, 7.6, 1.8);
+              ctx.fill();
+              ctx.fillStyle = '#fde047';
+              ctx.beginPath();
+              ctx.arc(0, 2.2, 1.4, 0, Math.PI * 2);
+              ctx.fill();
             } else {
               // Spinning Phillips cross slot when selected!
               ctx.rotate(isSel ? nowSec * 9 : 0.4);

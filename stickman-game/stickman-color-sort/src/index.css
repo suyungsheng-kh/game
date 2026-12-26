@@ -143,3 +143,45 @@ button:focus-visible, a:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .arcade-star-pop, .steam-rise { animation-duration: 0.01s !important; }
 }
+
+/* Unified Steam Finisher Modal Pop + Diagonal Antique-Gold Sweep (Item 8) */
+@keyframes steamModalPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes steamGoldSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.backdrop-blur-md > .steam-glass {
+  position: relative;
+  overflow: hidden;
+  animation: steamModalPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.backdrop-blur-md > .steam-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(254, 240, 138, 0), rgba(254, 240, 138, 0.18), rgba(254, 240, 138, 0));
+  animation: steamGoldSweep 0.95s 0.12s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

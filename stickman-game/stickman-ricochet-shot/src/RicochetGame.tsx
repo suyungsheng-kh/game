@@ -127,6 +127,7 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
   const sparksRef = useRef<Spark[]>([]);
   const calloutsRef = useRef<Callout[]>([]);
   const ragdollsRef = useRef<FlyingRagdoll[]>([]);
+  const scorchMarksRef = useRef<{ x: number; y: number; age: number }[]>([]);
   const hitStopRef = useRef(0);
   const flashAlphaRef = useRef(0);
   const shakeRef = useRef(0);
@@ -153,6 +154,7 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
     sparksRef.current = [];
     calloutsRef.current = [];
     ragdollsRef.current = [];
+    scorchMarksRef.current = [];
     hitStopRef.current = 0;
     flashAlphaRef.current = 0;
     shakeRef.current = 0;
@@ -303,6 +305,8 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
           sound.playBounce(ev.bounces ?? 1);
           playSharedSfx('metal', 0.32);
           spawnSparks(ev.x, ev.y, '#fde047', 8);
+          scorchMarksRef.current.push({ x: ev.x, y: ev.y, age: 0 });
+          if (scorchMarksRef.current.length > 28) scorchMarksRef.current.shift();
           if ((ev.bounces ?? 0) >= 2) {
             calloutsRef.current.push({
               x: ev.x,
@@ -336,10 +340,10 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
             y: ev.y - 18,
             text:
               ev.type === 'crate_crush'
-                ? '📦 BONK!! 鐵箱壓殺！'
+                ? 'BONK!! 鐵箱壓殺！'
                 : killComboRef.current >= 2
-                  ? `🎯 連鎖擊殺 ×${killComboRef.current}!`
-                  : '🎯 K.O.!',
+                  ? `連鎖擊殺 ×${killComboRef.current}!`
+                  : 'K.O.!',
             color: '#fde047',
             life: 0,
             maxLife: 0.95,
@@ -350,7 +354,7 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
           calloutsRef.current.push({
             x: ev.x,
             y: ev.y - 10,
-            text: '✂️ 斷繩墜落!',
+            text: '斷繩墜落!',
             color: '#38bdf8',
             life: 0,
             maxLife: 0.75,
@@ -365,7 +369,7 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
           calloutsRef.current.push({
             x: ev.x,
             y: ev.y - 24,
-            text: '💥 BOOM!!',
+            text: 'BOOM!!',
             color: '#fb923c',
             life: 0,
             maxLife: 1.0,
@@ -404,6 +408,7 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
 
       if (shakeRef.current > 0) shakeRef.current = Math.max(0, shakeRef.current - dt * 28);
       if (flashAlphaRef.current > 0) flashAlphaRef.current = Math.max(0, flashAlphaRef.current - dt * 2.5);
+      for (const sm of scorchMarksRef.current) sm.age += dt;
       for (let i = ragdollsRef.current.length - 1; i >= 0; i--) {
         const rg = ragdollsRef.current[i];
         rg.x += rg.vx * dt;
@@ -489,6 +494,31 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
               ctx.arc(w.x + w.w - 8, w.y + w.h - 8, 2.2, 0, Math.PI * 2);
               ctx.fill();
             }
+          }
+
+          // Persistent Glowing-Hot -> Cooling Bullet Scorch Marks on Walls!
+          for (const sm of scorchMarksRef.current) {
+            const heat = Math.max(0, 1 - sm.age / 1.1);
+            ctx.save();
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+            ctx.beginPath();
+            ctx.arc(sm.x, sm.y, 7.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+            ctx.beginPath();
+            ctx.arc(sm.x, sm.y, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+            if (heat > 0.02) {
+              ctx.fillStyle = `rgba(249, 115, 22, ${(heat * 0.78).toFixed(2)})`;
+              ctx.beginPath();
+              ctx.arc(sm.x, sm.y, 5.5 + heat * 3.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = `rgba(254, 240, 138, ${heat.toFixed(2)})`;
+              ctx.beginPath();
+              ctx.arc(sm.x, sm.y, 2.6 * heat + 1, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
           }
 
           // Chapter 3 Teleport Portals!
@@ -692,22 +722,31 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
               headScale: 1.15,
             });
             if (hostageAimedAt) {
-              drawStickmanSpeechBubble(ctx, tg.x, tg.y - 66, '喂！槍口偏一點啦 💦', 'panic');
+              drawStickmanSpeechBubble(ctx, tg.x, tg.y - 66, '喂！槍口偏一點啦', 'panic');
             } else if (underFallingCrate) {
-              drawStickmanSpeechBubble(ctx, tg.x, tg.y - 66, '不要砸我啊啊!! 😱', 'panic');
+              drawStickmanSpeechBubble(ctx, tg.x, tg.y - 66, '不要砸我啊啊!!', 'panic');
             } else if (isHostage && !saved) {
-              ctx.fillStyle = '#fff1f2';
-              ctx.strokeStyle = '#e11d48';
-              ctx.lineWidth = 2;
+              ctx.save();
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+              ctx.strokeStyle = '#f43f5e';
+              ctx.lineWidth = 1.8;
               ctx.beginPath();
-              ctx.roundRect(tg.x - 24, tg.y - 86, 48, 18, 999);
+              ctx.roundRect(tg.x - 27, tg.y - 87, 54, 19, 999);
               ctx.fill();
               ctx.stroke();
-              ctx.fillStyle = '#be123c';
-              ctx.font = '900 10px "Noto Sans TC", sans-serif';
+              ctx.fillStyle = '#f43f5e';
+              ctx.beginPath();
+              ctx.arc(tg.x - 16, tg.y - 77.5, 5.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '900 8.5px system-ui, sans-serif';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText('🆘 別射!', tg.x, tg.y - 77);
+              ctx.fillText('!', tg.x - 16, tg.y - 77);
+              ctx.fillStyle = '#ffe4e6';
+              ctx.font = '900 10px "Noto Sans TC", sans-serif';
+              ctx.fillText('別射!', tg.x + 6, tg.y - 77);
+              ctx.restore();
             }
           }
 

@@ -392,6 +392,8 @@ export const DrawGame: React.FC<DrawGameProps> = ({
       if (pts.length < 2) return;
       const skinColors = getActiveSkinColors(nowSec);
       const useSkinInk = skinColors.skin.id !== 'classic';
+      const usedLen = measureStrokeLength(pts);
+      const lowInk = !isSettled && usedLen / Math.max(1, level.maxInk) > 0.8;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -404,22 +406,47 @@ export const DrawGame: React.FC<DrawGameProps> = ({
         }
       };
 
-      // Outer dark casing
+      // Luminous Magic Ink outer aura glow (pulses amber-red when remaining ink < 20%!)
       trace();
-      ctx.strokeStyle = useSkinInk ? '#0f172a' : '#064e3b';
-      ctx.lineWidth = INK_RADIUS * 2 + 2.4;
+      ctx.strokeStyle = lowInk
+        ? `rgba(251, 113, 133, ${(0.32 + Math.sin(nowSec * 18) * 0.16).toFixed(2)})`
+        : useSkinInk
+          ? 'rgba(250, 204, 21, 0.28)'
+          : 'rgba(52, 211, 153, 0.30)';
+      ctx.lineWidth = INK_RADIUS * 2 + 10;
       ctx.stroke();
 
-      // Core vibrant ink (matches equipped skin when customized!)
+      // Outer dark casing for crisp physics edge readability
       trace();
-      ctx.strokeStyle = useSkinInk ? skinColors.limbColor : isSettled ? '#10b981' : '#34d399';
+      ctx.strokeStyle = useSkinInk ? '#0f172a' : '#064e3b';
+      ctx.lineWidth = INK_RADIUS * 2 + 2.8;
+      ctx.stroke();
+
+      // Core vibrant magic-ink energy cord
+      trace();
+      ctx.strokeStyle = lowInk
+        ? '#fb7185'
+        : useSkinInk
+          ? skinColors.limbColor
+          : isSettled
+            ? '#10b981'
+            : '#34d399';
       ctx.lineWidth = INK_RADIUS * 2 - 1.5;
       ctx.stroke();
 
-      // Glossy top highlight
+      // Braided energy shimmer dashes inside cord
       trace();
-      ctx.strokeStyle = useSkinInk ? 'rgba(255, 255, 255, 0.72)' : 'rgba(209, 250, 229, 0.72)';
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
+      ctx.lineWidth = 4.2;
+      ctx.setLineDash([7, 9]);
+      ctx.lineDashOffset = -nowSec * (isSettled ? 18 : 34);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Glossy top specular ridge highlight
+      trace();
+      ctx.strokeStyle = useSkinInk ? 'rgba(255, 255, 255, 0.82)' : 'rgba(220, 252, 231, 0.85)';
+      ctx.lineWidth = 2.4;
       ctx.stroke();
 
       ctx.restore();
@@ -1065,10 +1092,24 @@ export const DrawGame: React.FC<DrawGameProps> = ({
             ctx.fill();
             ctx.stroke();
             ctx.fillStyle = rem <= 1.2 ? '#6ee7b7' : isFinal2s ? '#fda4af' : '#fef08a';
-            ctx.font = '900 18px system-ui, sans-serif';
+            ctx.font = '900 18px "JetBrains Mono", system-ui, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(`🛡️ ${rem.toFixed(1)}s`, 0, 1);
+            // Crisp mini vector shield emblem beside timer (0 raw emoji!)
+            ctx.save();
+            ctx.translate(-34, 0);
+            ctx.fillStyle = rem <= 1.2 ? '#34d399' : isFinal2s ? '#fb7185' : '#fbbf24';
+            ctx.beginPath();
+            ctx.moveTo(0, -8);
+            ctx.lineTo(7, -5);
+            ctx.lineTo(6, 3);
+            ctx.lineTo(0, 8);
+            ctx.lineTo(-6, 3);
+            ctx.lineTo(-7, -5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+            ctx.fillText(`${rem.toFixed(1)}s`, 10, 1);
             ctx.restore();
           }
 

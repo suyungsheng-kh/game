@@ -6,6 +6,7 @@ import {
   Trophy,
   Sparkles,
   Award,
+  Shuffle,
   Play,
   Home,
   Gift,
@@ -337,9 +338,8 @@ export function App() {
               className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border border-sky-400/40 shadow-sm transition cursor-pointer group"
             >
               <span
-                className={`w-6 h-6 rounded-full bg-gradient-to-br ${nameplateInfo.badge.bgClass} flex items-center justify-center text-sm shadow`}
-              >
-                {nameplateInfo.badge.emoji}
+                className={`w-6 h-6 rounded-full bg-gradient-to-br ${nameplateInfo.badge.bgClass} flex items-center justify-center shadow`}>
+                <Award className="w-3.5 h-3.5 text-slate-950" />
               </span>
               <span className="text-xs sm:text-sm font-black text-sky-200 group-hover:text-sky-300 truncate max-w-[165px] sm:max-w-none">
                 {nameplateInfo.fullText}
@@ -612,9 +612,9 @@ export function App() {
                   });
                   setRemixKey((k) => k + 1);
                 }}
-                className="rounded-xl border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/25 px-3 py-1 font-black text-sky-200 cursor-pointer"
-              >
-                🎲 隨機換車陣（BFS 可解）
+                className="steam-glass inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 hover:border-amber-300/60 px-3 py-1.5 font-bold text-amber-200 hover:text-amber-100 cursor-pointer transition">
+                <Shuffle className="w-3.5 h-3.5 text-amber-300" />
+                隨機換車陣（BFS 可解）
               </button>
             </div>
             <ParkingGame
@@ -649,9 +649,9 @@ export function App() {
                   setRemixLevel(generateEndlessParkingLevel(screen.floor + Math.floor(Math.random() * 300) + 10));
                   setRemixKey((k) => k + 1);
                 }}
-                className="rounded-xl border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/25 px-3 py-1 font-black text-sky-200 cursor-pointer"
-              >
-                🎲 重骰本層車陣
+                className="steam-glass inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 hover:border-amber-300/60 px-3 py-1.5 font-bold text-amber-200 hover:text-amber-100 cursor-pointer transition">
+                <Shuffle className="w-3.5 h-3.5 text-amber-300" />
+                重骰本層車陣
               </button>
             </div>
             <ParkingGame

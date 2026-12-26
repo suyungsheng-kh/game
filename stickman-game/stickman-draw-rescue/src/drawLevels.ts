@@ -213,7 +213,7 @@ const RAW_DRAW_LEVELS: DrawLevelDef[] = [
     subtitle: '火柴人站在光滑的斜冰坡上，快滑進岩漿了！一筆擋滑又防蜂！',
     maxInk: 560,
     star3Ink: 320,
-    star2Ink: 430,
+    star2Ink: 465,
     surviveSec: 5.0,
     stickmen: [{ x: 255, y: 274 }],
     blocks: [
@@ -403,7 +403,7 @@ const RAW_DRAW_LEVELS: DrawLevelDef[] = [
     subtitle: '上升強風與側風交錯！同時勾住兩顆鐵釘把火柴人穩穩護在石台上！',
     maxInk: 560,
     star3Ink: 310,
-    star2Ink: 430,
+    star2Ink: 530,
     surviveSec: 5.0,
     stickmen: [{ x: 380, y: 374 }],
     blocks: [{ x: 380, y: 444, w: 126, h: 106, kind: 'stone' }],
@@ -464,7 +464,7 @@ const RAW_DRAW_LEVELS: DrawLevelDef[] = [
     subtitle: '兩人被岩漿河隔在兩岸！一筆畫出跨河連體雙屋頂，誰也不能放棄！',
     maxInk: 740,
     star3Ink: 520,
-    star2Ink: 640,
+    star2Ink: 715,
     surviveSec: 5.0,
     stickmen: [
       { x: 215, y: 384 },
@@ -665,7 +665,7 @@ const RAW_DRAW_LEVELS: DrawLevelDef[] = [
     subtitle: '腳下石台窄到像針尖！把保護籃同時掛在上方雙釘上，下面蜜蜂也鑽不進！',
     maxInk: 720,
     star3Ink: 520,
-    star2Ink: 630,
+    star2Ink: 685,
     surviveSec: 5.0,
     stickmen: [{ x: 380, y: 314 }],
     blocks: [{ x: 380, y: 342, w: 46, h: 16, kind: 'wood' }],
@@ -723,7 +723,7 @@ const RAW_DRAW_LEVELS: DrawLevelDef[] = [
     subtitle: '兩位火柴人正沿著對稱斜冰坡滑向中央岩漿坑！一筆同時擋滑又防蜂！',
     maxInk: 820,
     star3Ink: 560,
-    star2Ink: 700,
+    star2Ink: 770,
     surviveSec: 5.0,
     stickmen: [
       { x: 210, y: 294 },
@@ -786,7 +786,7 @@ const RAW_DRAW_LEVELS: DrawLevelDef[] = [
     subtitle: '勇者在二樓、人質在一樓，兩座蜂巢同時進攻！用一筆「S」或雙層包圍全數守護！',
     maxInk: 700,
     star3Ink: 460,
-    star2Ink: 580,
+    star2Ink: 675,
     surviveSec: 5.0,
     stickmen: [
       { x: 380, y: 244 },
@@ -815,7 +815,7 @@ const RAW_DRAW_LEVELS: DrawLevelDef[] = [
     subtitle: '巨岩＋炸彈＋強風尖刺＋雙蜂巢五重夾擊！借石柱架起高空斜屋頂才守得住！',
     maxInk: 560,
     star3Ink: 310,
-    star2Ink: 430,
+    star2Ink: 490,
     surviveSec: 5.0,
     stickmen: [{ x: 380, y: 400 }],
     blocks: [

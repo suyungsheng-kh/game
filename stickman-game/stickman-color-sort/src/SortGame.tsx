@@ -839,11 +839,11 @@ export const SortGame: React.FC<SortGameProps> = ({
               ctx.fillStyle = '#fde047';
               ctx.font = '900 10px "Noto Sans TC", sans-serif';
               ctx.textAlign = 'center';
-              ctx.fillText('✨+70', 0, -hh - 14 - Math.sin(nowSec * 7) * 2.5);
+              ctx.fillText('+70 金幣', 0, -hh - 14 - Math.sin(nowSec * 7) * 2.5);
               ctx.restore();
             }
 
-            // Locked Cork Seal (Chapter 3!)
+            // Locked Cork Seal (Chapter 3 — crisp hand-drawn vector padlock!)
             if (isLocked) {
               ctx.fillStyle = '#92400e';
               ctx.strokeStyle = '#0f172a';
@@ -852,11 +852,23 @@ export const SortGame: React.FC<SortGameProps> = ({
               ctx.roundRect(-hw * 0.65, -hh - 14, hw * 1.3, 18, 4);
               ctx.fill();
               ctx.stroke();
-              ctx.fillStyle = '#fde047';
-              ctx.font = '900 13px system-ui, sans-serif';
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText('🔒', 0, 0);
+              // Vector brass padlock in center of tube
+              ctx.strokeStyle = '#e2e8f0';
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.arc(0, -3, 5.5, Math.PI, 0);
+              ctx.stroke();
+              ctx.fillStyle = '#f59e0b';
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.roundRect(-8, -3, 16, 13, 3);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = '#0f172a';
+              ctx.beginPath();
+              ctx.arc(0, 3, 2, 0, Math.PI * 2);
+              ctx.fill();
             }
 
             ctx.restore();

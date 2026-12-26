@@ -647,24 +647,28 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
           ctx.fillStyle = sea;
           ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
 
-          // Dynamic High-Speed Anime Edge Speed Lines while running!
-          if (!readyRef.current && world.phase === 'running') {
+          // Dynamic High-Speed Anime Edge Speed Lines (intensifies during FEVER / Boss Charge!)
+          if (!readyRef.current && (world.phase === 'running' || world.phase === 'boss')) {
+            const isFever = feverTimerRef.current > 0;
+            const lineCount = isFever ? 18 : 10;
             ctx.save();
-            ctx.strokeStyle =
-              chapter === 3
-                ? 'rgba(251, 113, 133, 0.22)'
+            ctx.strokeStyle = isFever
+              ? 'rgba(253, 224, 71, 0.34)'
+              : chapter === 3
+                ? 'rgba(251, 113, 133, 0.24)'
                 : chapter === 2
-                  ? 'rgba(251, 191, 36, 0.22)'
-                  : 'rgba(125, 211, 252, 0.22)';
-            ctx.lineWidth = 2;
-            for (let sl = 0; sl < 8; sl++) {
+                  ? 'rgba(251, 191, 36, 0.24)'
+                  : 'rgba(125, 211, 252, 0.24)';
+            ctx.lineWidth = isFever ? 2.6 : 2;
+            for (let sl = 0; sl < lineCount; sl++) {
               const side = sl % 2 === 0 ? -1 : 1;
-              const prog = (nowSec * 3.4 + sl * 0.37) % 1;
-              const x0 = CANVAS_W * 0.5 + side * (160 + sl * 18);
-              const y0 = HORIZON_Y + prog * 360;
+              const prog = (nowSec * (isFever ? 5.2 : 3.6) + sl * 0.23) % 1;
+              const spread = 135 + (sl % 6) * 32;
+              const x0 = CANVAS_W * 0.5 + side * spread;
+              const y0 = HORIZON_Y - 12 + prog * 390;
               ctx.beginPath();
               ctx.moveTo(x0, y0);
-              ctx.lineTo(x0 + side * 26, y0 + 52);
+              ctx.lineTo(x0 + side * (isFever ? 42 : 28), y0 + (isFever ? 78 : 54));
               ctx.stroke();
             }
             ctx.restore();
@@ -714,8 +718,10 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             ctx.stroke();
           }
 
-          // Glowing Chapter-Themed Neon Bridge Guard Rails
-          ctx.strokeStyle = chapter === 3 ? '#fb7185' : chapter === 2 ? '#fbbf24' : '#38bdf8';
+          // Glowing Chapter-Themed Neon Bridge Guard Rails + Scrolling 3D Perspective Streetlamp Posts!
+          const railCol = chapter === 3 ? '#fb7185' : chapter === 2 ? '#fbbf24' : '#38bdf8';
+          ctx.save();
+          ctx.strokeStyle = railCol;
           ctx.lineWidth = 4.5;
           ctx.beginPath();
           ctx.moveTo(farL.sx, farL.sy);
@@ -723,6 +729,37 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
           ctx.moveTo(farR.sx, farR.sy);
           ctx.lineTo(nearR.sx, nearR.sy);
           ctx.stroke();
+
+          // Scrolling 3D perspective neon streetlamp pylons zooming past along bridge edges!
+          const postStep = 280;
+          const firstPost = Math.floor(world.playerZ / postStep) * postStep;
+          for (let pz = firstPost; pz < world.playerZ + DRAW_MAX_DZ; pz += postStep) {
+            const dz = pz - world.playerZ;
+            if (dz < -40) continue;
+            for (const side of [-1, 1] as const) {
+              const base = project(side * 1.12, dz);
+              const postH = 74 * base.scale;
+              if (postH < 5) continue;
+              ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+              ctx.lineWidth = Math.max(1.2, 4 * base.scale);
+              ctx.beginPath();
+              ctx.moveTo(base.sx, base.sy);
+              ctx.lineTo(base.sx, base.sy - postH);
+              ctx.lineTo(base.sx - side * 14 * base.scale, base.sy - postH + 4 * base.scale);
+              ctx.stroke();
+              const lx = base.sx - side * 14 * base.scale;
+              const ly = base.sy - postH + 4 * base.scale;
+              ctx.fillStyle = chapter === 3 ? 'rgba(251, 113, 133, 0.25)' : chapter === 2 ? 'rgba(251, 191, 36, 0.25)' : 'rgba(56, 189, 248, 0.25)';
+              ctx.beginPath();
+              ctx.arc(lx, ly, Math.max(3, 12 * base.scale), 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#fef9c3';
+              ctx.beginPath();
+              ctx.arc(lx, ly, Math.max(1.4, 3.6 * base.scale), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
 
           // 3. Draw Pits directly onto bridge deck (back to front)
           for (const obj of world.objects) {
@@ -822,7 +859,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
                 ctx,
                 bp.sx,
                 bp.sy - 188 * bp.scale,
-                `👑 ${level.bossName} · ${world.bossHp}`,
+                `BOSS ${level.bossName} · ${world.bossHp}`,
                 'rgba(127, 29, 29, 0.92)',
                 '#fef08a',
                 '#ef4444',
@@ -1017,7 +1054,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
                 if (side.shootable && !obj.triggered && p1.scale > 0.28) {
                   ctx.fillStyle = '#fef08a';
                   ctx.font = `900 ${Math.max(8, Math.round(11 * p1.scale))}px "Noto Sans TC", sans-serif`;
-                  ctx.fillText('🎯 可射擊升級', gx + w * 0.5, gy + h * 0.18);
+                  ctx.fillText('可射擊升級', gx + w * 0.5, gy + h * 0.18);
                 }
                 ctx.restore();
               };
@@ -1290,7 +1327,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
           ctx.font = '900 10px "Noto Sans TC", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(feverActive ? '🔥 FEVER 狂熱連射!' : '⚡ FEVER 能量槽', 100, 21.5);
+          ctx.fillText(feverActive ? 'FEVER 狂熱連射!' : 'FEVER 能量槽', 100, 21.5);
           if (feverActive) {
             ctx.strokeStyle = `rgba(250, 204, 21, ${(0.45 + Math.sin(nowSec * 18) * 0.25).toFixed(2)})`;
             ctx.lineWidth = 8;
@@ -1363,7 +1400,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
                 });
               }
             }
-            drawComicCallout(ctx, CANVAS_W * 0.5, 58, `🪜 戰利品階梯 ×${reachedInt}!!`, '#fde047', 26, 1);
+            drawComicCallout(ctx, CANVAS_W * 0.5, 58, `戰利品階梯 ×${reachedInt}!!`, '#fde047', 26, 1);
             ctx.restore();
           }
 

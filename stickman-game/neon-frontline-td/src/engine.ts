@@ -612,12 +612,16 @@ export class NeonTerritoryEngine {
 
     // Build distinct enemy wave archetype with smooth progression (no difficulty cliff!)
     const arch = this.buildEnemyArchetype(mode, wave);
-    // Adaptive difficulty: enemy scales with player's accumulated roguelike level so late waves stay tense
+    // Adaptive difficulty: enemy scales with player's level, synergies & late waves so Wave 4+ stays tense!
     if (mode === 'roguelike') {
       const lvBonus = Math.max(0, this.level - 1);
-      arch.fireRate *= 1 + lvBonus * 0.035;
-      arch.multishot = Math.min(12, arch.multishot + Math.floor(lvBonus / 5));
-      arch.coreHp = Math.round(arch.coreHp * (1 + lvBonus * 0.05));
+      const synCount = this.activeSynergies.length;
+      const lateWave = Math.max(0, wave - 3);
+      arch.fireRate *= 1 + lvBonus * 0.05 + lateWave * 0.08 + synCount * 0.14;
+      arch.multishot = Math.min(16, arch.multishot + Math.floor(lvBonus / 4) + Math.floor(lateWave * 0.7) + synCount);
+      arch.coreHp = Math.round(arch.coreHp * (1 + lvBonus * 0.1 + lateWave * 0.25 + synCount * 0.45));
+      arch.pierce = Math.min(4, arch.pierce + (wave >= 5 ? 1 : 0));
+      arch.sideTurrets = Math.max(arch.sideTurrets, wave >= 4 ? 1 : 0, wave >= 7 ? 2 : 0);
     }
     this.enemyTitle = arch.title;
     this.enemyBurstTimer = arch.burstInterval;
@@ -638,15 +642,16 @@ export class NeonTerritoryEngine {
       bulletSpeed: arch.bulletSpeed,
       maxBounces: arch.maxBounces,
       pierce: arch.pierce,
-      splashRadius: 0,
+      splashRadius: mode === 'roguelike' && wave >= 6 ? 1 : 0,
       chargePower: 1 + (wave - 1) * 0.1,
       sideTurrets: arch.sideTurrets,
     };
 
-    // Scale enemy base wall values gently with wave without touching player's upgrades
+    // Scale enemy base wall values gently with wave & player synergies without touching player's upgrades
     if (mode === 'roguelike') {
+      const lateBoost = Math.max(0, wave - 3) * 2.5 + this.activeSynergies.length * 4;
       for (const b of this.boxes) {
-        b.enemyBaseValue = Math.min(18, (b.side === 'right' ? 3 : 1) + Math.floor(wave * 0.8));
+        b.enemyBaseValue = Math.min(42, Math.round((b.side === 'right' ? 3 : 1) + wave * 1.1 + lateBoost));
       }
     }
 
@@ -2499,7 +2504,7 @@ export class NeonTerritoryEngine {
     ctx.font = '900 10px "Noto Sans TC", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(feverActive ? '🔥 FEVER 狂熱彈幕!' : '⚡ FEVER 能量槽', 90, CANVAS_H - 25.5);
+    ctx.fillText(feverActive ? 'FEVER 狂熱彈幕!' : 'FEVER 能量槽', 90, CANVAS_H - 25.5);
     if (feverActive) {
       ctx.strokeStyle = `rgba(250, 204, 21, ${(0.45 + Math.sin(this.animTime * 18) * 0.25).toFixed(2)})`;
       ctx.lineWidth = 7;
