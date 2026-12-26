@@ -1,5 +1,6 @@
 import { sound } from './audio';
 import { arcadeBgm, drawSharedParticle, getActiveSkinColors, getSharedImage, haptic, playComboChime } from './arcadeJuice';
+import { drawCharacterHead } from './stickmanCharacter';
 import { BarrageCampaignLevel } from './campaignLevels';
 import {
   Bullet,
@@ -52,6 +53,7 @@ const TOP_CANNON_Y = 30;
 const BOT_CANNON_X = 288;
 const BOT_CANNON_Y = 834;
 const CANNON_BASE_R = 40;
+const SIM_STEP = 1 / 60;
 
 interface WallSeg {
   x1: number;
@@ -106,6 +108,8 @@ export class NeonTerritoryEngine {
   public campaignTitle = '';
   public ruleBadge = '';
   private campaignIsBoss = false;
+  /** 自動擺頭時的主砲火力倍率；戰役第 2、3 章低於 1，親手瞄準才有全火力 */
+  public autoSweepPower = 1;
   public lastStandActive = false;
   public feverCharge = 0; // 0..100
   public feverTimer = 0; // >0 while 4s FEVER active
@@ -115,6 +119,7 @@ export class NeonTerritoryEngine {
   private boxCombo = 0;
   private flashAlpha = 0;
   private animTime = 0;
+  private stepDebt = 0;
 
   public sandbox: SandboxConfig = {
     yellowAutoAim: true,
@@ -403,6 +408,7 @@ export class NeonTerritoryEngine {
     this.campaignTitle = lvl.title;
     this.ruleBadge = lvl.ruleBadge;
     this.campaignIsBoss = lvl.rule === 'twin_boss';
+    this.autoSweepPower = lvl.autoSweepPower;
     this.outcome = 'playing';
     this.paused = false;
     this.bullets = [];
@@ -545,6 +551,7 @@ export class NeonTerritoryEngine {
 
   public startGame(mode: GameMode, wave = 1, fullReset = true) {
     this.mode = mode;
+    this.autoSweepPower = 1;
     this.wave = wave;
     this.outcome = 'playing';
     this.paused = false;
@@ -910,11 +917,19 @@ export class NeonTerritoryEngine {
     if (this.paused || this.outcome !== 'playing') return;
     if ((this.mode === 'roguelike' || this.mode === 'campaign') && this.pendingLevelUps > 0) return;
 
-    const clampedDt = Math.min(0.033, dt);
-    const steps = this.speedMultiplier;
-    for (let s = 0; s < steps; s++) {
-      this.stepSingle(clampedDt);
-      if (this.outcome !== 'playing') break;
+    // 固定以 1/60 秒推進：射速會受步長影響，否則同一關在快慢不同的電腦上難度不一樣
+    const frameDt = Math.min(0.034, dt);
+    this.stepDebt += Math.abs(frameDt - SIM_STEP) < 0.002 ? SIM_STEP : frameDt;
+    while (this.stepDebt >= SIM_STEP - 1e-6) {
+      this.stepDebt -= SIM_STEP;
+      for (let s = 0; s < this.speedMultiplier; s++) {
+        this.stepSingle(SIM_STEP);
+        if (this.outcome !== 'playing' || this.pendingLevelUps > 0) break;
+      }
+      if (this.outcome !== 'playing' || this.pendingLevelUps > 0) {
+        this.stepDebt = 0;
+        break;
+      }
     }
   }
 
@@ -1014,8 +1029,9 @@ export class NeonTerritoryEngine {
 
     // Normal volley firing (with Comeback Overdrive +45% and FEVER +50% fire rate!)
     const feverBoost = isPlayer && this.feverTimer > 0 ? 1.5 : 1.0;
+    const autoPower = isPlayer && this.autoSweep && !this.pointerActive ? this.autoSweepPower : 1;
     const effectiveFireRate =
-      (isPlayer && this.lastStandActive ? c.fireRate * 1.45 : c.fireRate) * feverBoost;
+      (isPlayer && this.lastStandActive ? c.fireRate * 1.45 : c.fireRate) * feverBoost * autoPower;
     c.fireCooldown -= dt;
     if (c.fireCooldown <= 0) {
       c.fireCooldown = 1 / Math.max(0.5, effectiveFireRate);
@@ -1508,6 +1524,7 @@ export class NeonTerritoryEngine {
       paused: this.paused,
       speedMultiplier: this.speedMultiplier,
       autoSweep: this.autoSweep,
+      autoSweepPower: this.autoSweepPower,
       muted: sound.muted,
       yellowRatio,
       blueRatio: 100 - yellowRatio,
@@ -2223,288 +2240,92 @@ export class NeonTerritoryEngine {
     isCheering: boolean,
     isPanicking: boolean
   ) {
+    // 大頭砲手：頭放大到駕駛艙的一半，雙手握著會跟砲管轉動的把手
     ctx.save();
-    const kickOffset = c.recoil * (isPlayer ? 2.8 : -2.8);
-    const bodyY = (isPlayer ? 6 : -6) + kickOffset;
-    const headY = bodyY + (isPlayer ? -8 : 8);
-    const headR = 11;
-    const outline = '#0f172a';
-    const limbColor = isPlayer ? '#fef3c7' : '#e0f2fe';
-
-    // Stickman torso & arms gripping the rotating turret handles!
-    const gripDist = 20 - c.recoil * 3;
-    const leftGripX = Math.cos(c.angle - 0.52) * gripDist;
-    const leftGripY = Math.sin(c.angle - 0.52) * gripDist;
-    const rightGripX = Math.cos(c.angle + 0.52) * gripDist;
-    const rightGripY = Math.sin(c.angle + 0.52) * gripDist;
-
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Dark outer stroke for crisp contrast
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 6.2;
-    ctx.beginPath();
-    ctx.moveTo(0, bodyY + (isPlayer ? 13 : -13));
-    ctx.lineTo(0, bodyY);
-    ctx.moveTo(-4, bodyY);
-    ctx.lineTo(leftGripX, leftGripY);
-    ctx.moveTo(4, bodyY);
-    ctx.lineTo(rightGripX, rightGripY);
-    ctx.stroke();
-
-    // Inner bright stickman limbs
-    ctx.strokeStyle = limbColor;
-    ctx.lineWidth = 3.2;
-    ctx.stroke();
-
-    // 2.5D cylindrical top-left specular rim highlight on limbs & torso
-    ctx.save();
-    ctx.translate(-0.75, -0.75);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
-    ctx.lineWidth = 1.25;
-    ctx.stroke();
-    ctx.restore();
-
-    // Fluttering hero headband tails & Cape (Player with Cross-Game Wearable Skins!)
-    const playerSkin = isPlayer ? getActiveSkinColors(this.animTime) : null;
-    if (isPlayer && playerSkin) {
-      if (playerSkin.skin.hasCape) {
-        const cw = Math.sin(this.animTime * 9) * 4;
-        ctx.save();
-        ctx.fillStyle = playerSkin.skin.id === 'emperor' ? '#facc15' : '#dc2626';
-        ctx.strokeStyle = outline;
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(-6, bodyY - 2);
-        ctx.quadraticCurveTo(-18, bodyY + 10 + cw, -14, bodyY + 26 + cw);
-        ctx.lineTo(14, bodyY + 26 - cw * 0.5);
-        ctx.quadraticCurveTo(18, bodyY + 10, 6, bodyY - 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      }
-      const wave1 = Math.sin(this.animTime * 9) * 3;
-      const wave2 = Math.cos(this.animTime * 11) * 3;
-      ctx.strokeStyle = playerSkin.headbandColor;
-      ctx.lineWidth = 3.4;
-      ctx.beginPath();
-      ctx.moveTo(-headR + 1, headY - 2);
-      ctx.lineTo(-headR - 11, headY - 6 + wave1);
-      ctx.moveTo(-headR + 1, headY);
-      ctx.lineTo(-headR - 10, headY + 4 + wave2);
-      ctx.stroke();
-    }
-
-    // 2.5D Volumetric Cel-Shaded Sphere Stickman Head (matches stickmanDraw.ts & arcadeArt.ts family!)
-    const shakeX = isPanicking ? Math.sin(this.animTime * 36) * 1.6 : 0;
-    const hx = shakeX;
-    const hy = headY;
-
-    // Subtle chin-to-neck ambient occlusion shadow
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(hx, hy + (isPlayer ? headR * 0.86 : -headR * 0.86), headR * 0.48, 2.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-
+    const t = this.animTime;
+    const dir = isPlayer ? 1 : -1;
     const isEnemyBoss =
       !isPlayer &&
       ((this.mode === 'roguelike' && (this.wave - 1) % 5 === 4) ||
         (this.mode === 'campaign' && this.campaignIsBoss));
-    const headGrad = ctx.createRadialGradient(
-      hx - headR * 0.36,
-      hy - headR * 0.38,
-      headR * 0.12,
-      hx + headR * 0.14,
-      hy + headR * 0.18,
-      headR * 1.15
-    );
-    if (isPlayer) {
-      headGrad.addColorStop(0, '#ffffff');
-      headGrad.addColorStop(0.58, '#f1f5f9');
-      headGrad.addColorStop(1, '#cbd5e1');
-    } else if (isEnemyBoss) {
-      headGrad.addColorStop(0, '#fff1f2');
-      headGrad.addColorStop(0.58, '#ffe4e6');
-      headGrad.addColorStop(1, '#fda4af');
-    } else {
-      headGrad.addColorStop(0, '#ffffff');
-      headGrad.addColorStop(0.58, '#e2e8f0');
-      headGrad.addColorStop(1, '#94a3b8');
+    const cycle = this.mode === 'roguelike' ? (this.wave - 1) % 5 : 0;
+    const skinInfo = isPlayer ? getActiveSkinColors(t) : null;
+    const limbColor = skinInfo
+      ? skinInfo.skin.id === 'classic'
+        ? '#fef3c7'
+        : skinInfo.limbColor
+      : isEnemyBoss
+        ? '#fca5a5'
+        : '#bae6fd';
+
+    // 後座力沿著砲管反方向推，歡呼時上下跳、慌張時發抖
+    const kick = c.recoil * 3.2;
+    const hx = -Math.cos(c.angle) * kick + (isPanicking ? Math.sin(t * 36) * 1.6 : 0);
+    const hy =
+      2 * dir - Math.sin(c.angle) * kick + (isCheering ? -Math.abs(Math.sin(t * 9)) * 4 : Math.sin(t * 3.4) * 0.9);
+
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (skinInfo?.skin.hasCape) {
+      const cw = Math.sin(t * 9) * 4;
+      ctx.fillStyle = skinInfo.skin.id === 'emperor' ? '#facc15' : '#dc2626';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(hx - 9, hy + 10);
+      ctx.quadraticCurveTo(hx - 25, hy + 20 + cw * 0.5, hx - 19, hy + 33 + cw);
+      ctx.lineTo(hx + 19, hy + 33 - cw * 0.5);
+      ctx.quadraticCurveTo(hx + 25, hy + 20, hx + 9, hy + 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     }
 
-    ctx.fillStyle = headGrad;
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 3.4;
+    // 手臂：從頭後面伸向砲管兩側的把手，手掌握住弧形操縱桿
+    const grip = 31 - c.recoil * 4;
     ctx.beginPath();
-    ctx.arc(hx, hy, headR, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(0, 0, grip, c.angle - 1, c.angle + 1);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 8;
     ctx.stroke();
-
-    // Glossy forehead specular highlight bean
-    ctx.save();
-    ctx.translate(hx - headR * 0.36, hy - headR * 0.38);
-    ctx.rotate(-0.55);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    const hands = [-0.95, 0.95].map((d) => [Math.cos(c.angle + d) * grip, Math.sin(c.angle + d) * grip]);
     ctx.beginPath();
-    ctx.ellipse(0, 0, headR * 0.28, headR * 0.14, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Headgear per faction, wearable skin & wave archetype!
-    if (isPlayer && playerSkin) {
-      // Hero tactical headband across forehead (colored by equipped skin!)
-      ctx.strokeStyle = playerSkin.headbandColor;
-      ctx.lineWidth = 3.6;
-      ctx.beginPath();
-      ctx.arc(hx, hy, headR - 1.2, Math.PI * 1.12, Math.PI * 1.88);
-      ctx.stroke();
-      // Subtle specular glint along headband top
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(hx, hy, headR - 2.1, Math.PI * 1.22, Math.PI * 1.56);
-      ctx.stroke();
-      ctx.fillStyle = playerSkin.accentColor;
-      ctx.beginPath();
-      ctx.arc(hx, hy - headR + 2.2, 2.6, 0, Math.PI * 2);
-      ctx.fill();
-      if (playerSkin.skin.hasCrown) {
-        ctx.fillStyle = '#facc15';
-        ctx.strokeStyle = outline;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(hx - 6, hy - headR + 1);
-        ctx.lineTo(hx - 7, hy - headR - 8);
-        ctx.lineTo(hx - 2, hy - headR - 4);
-        ctx.lineTo(hx, hy - headR - 10);
-        ctx.lineTo(hx + 2, hy - headR - 4);
-        ctx.lineTo(hx + 7, hy - headR - 8);
-        ctx.lineTo(hx + 6, hy - headR + 1);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-      if (playerSkin.skin.hasVisor) {
-        ctx.fillStyle = '#22d3ee';
-        ctx.strokeStyle = outline;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.roundRect(hx - 7, hy - 3.5, 14, 5, 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      if (playerSkin.skin.hasScarf) {
-        ctx.strokeStyle = '#f43f5e';
-        ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.moveTo(hx - 6, bodyY - 2);
-        ctx.lineTo(hx + 6, bodyY - 2);
-        ctx.stroke();
-      }
-    } else {
-      // Enemy Boss Archetype headgear
-      const cycle = this.mode === 'roguelike' ? (this.wave - 1) % 5 : 0;
-      if (cycle === 4 || (this.mode === 'campaign' && this.campaignIsBoss)) {
-        // Boss Horns (Heavy General!)
-        ctx.fillStyle = '#e11d48';
-        ctx.strokeStyle = outline;
-        ctx.lineWidth = 1.6;
-        for (const s of [-1, 1]) {
-          ctx.beginPath();
-          ctx.moveTo(hx + s * 6, hy - 7);
-          ctx.lineTo(hx + s * 13, hy - 16);
-          ctx.lineTo(hx + s * 2, hy - 10);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-        }
-      } else if (cycle === 2 || cycle === 3) {
-        // Officer crest / dual tech antennas
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.moveTo(hx - 6, hy - 9);
-        ctx.lineTo(hx - 10, hy - 16);
-        ctx.moveTo(hx + 6, hy - 9);
-        ctx.lineTo(hx + 10, hy - 16);
-        ctx.stroke();
-      } else {
-        // Tactical blue visor band
-        ctx.strokeStyle = '#0284c7';
-        ctx.lineWidth = 3.4;
-        ctx.beginPath();
-        ctx.arc(hx, hy, headR - 1.2, Math.PI * 1.15, Math.PI * 1.85);
-        ctx.stroke();
-      }
+    for (const [gx, gy] of hands) {
+      ctx.moveTo(hx, hy);
+      ctx.lineTo(gx, gy);
     }
-
-    // Expressive Stickman Faces!
-    const lookX = Math.cos(c.angle) * 2.2;
-    const lookY = Math.sin(c.angle) * 1.5;
-    ctx.strokeStyle = outline;
-    ctx.fillStyle = outline;
-    ctx.lineWidth = 1.8;
-
-    if (isPanicking) {
-      // Wide O_O eyes + open O mouth + flying sweat drop!
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+    ctx.strokeStyle = limbColor;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.fillStyle = limbColor;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.2;
+    for (const [gx, gy] of hands) {
       ctx.beginPath();
-      ctx.arc(hx - 3.6, hy - 1, 1.9, 0, Math.PI * 2);
-      ctx.arc(hx + 3.6, hy - 1, 1.9, 0, Math.PI * 2);
+      ctx.arc(gx, gy, 5.6, 0, Math.PI * 2);
       ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(hx, hy + 4.2, 2.3, 3.0, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Animated cyan sweat drop
-      const dropOffset = (this.animTime * 20) % 7;
-      ctx.fillStyle = '#38bdf8';
-      ctx.beginPath();
-      ctx.arc(hx + 13, hy - 5 + dropOffset, 2.3, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (isCheering) {
-      // Fired-up happy ^ ^ eyes!
-      for (const ex of [-3.6, 3.6]) {
-        ctx.beginPath();
-        ctx.arc(hx + ex, hy - 0.5, 2.4, Math.PI * 1.1, Math.PI * 1.9);
-        ctx.stroke();
-      }
-      ctx.beginPath();
-      ctx.arc(hx, hy + 2.5, 3.5, 0, Math.PI);
-      ctx.stroke();
-    } else if (!isPlayer) {
-      // Rival angry eyebrows + smirk
-      ctx.beginPath();
-      ctx.moveTo(hx - 6 + lookX * 0.5, hy - 4);
-      ctx.lineTo(hx - 1.5 + lookX * 0.5, hy - 1.5);
-      ctx.moveTo(hx + 6 + lookX * 0.5, hy - 4);
-      ctx.lineTo(hx + 1.5 + lookX * 0.5, hy - 1.5);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(hx - 3.2 + lookX * 0.5, hy + 0.2 + lookY * 0.4, 1.5, 0, Math.PI * 2);
-      ctx.arc(hx + 3.2 + lookX * 0.5, hy + 0.2 + lookY * 0.4, 1.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(hx, hy + 4.2, 2.8, 0.15, Math.PI - 0.15);
-      ctx.stroke();
-    } else {
-      // Hero determined brows & focused eyes tracking aim
-      ctx.beginPath();
-      ctx.moveTo(hx - 5.5 + lookX * 0.4, hy - 3.6);
-      ctx.lineTo(hx - 1.5 + lookX * 0.4, hy - 2.1);
-      ctx.moveTo(hx + 5.5 + lookX * 0.4, hy - 3.6);
-      ctx.lineTo(hx + 1.5 + lookX * 0.4, hy - 2.1);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(hx - 3.2 + lookX * 0.5, hy - 0.2 + lookY * 0.5, 1.5, 0, Math.PI * 2);
-      ctx.arc(hx + 3.2 + lookX * 0.5, hy - 0.2 + lookY * 0.5, 1.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(hx + lookX * 0.3, hy + 3.5, 2.6, 0.15, Math.PI - 0.15);
       ctx.stroke();
     }
 
+    drawCharacterHead(ctx, {
+      x: hx,
+      y: hy,
+      r: 17,
+      role: isPlayer ? 'hero' : isEnemyBoss ? 'boss' : cycle === 2 || cycle === 3 ? 'knight' : 'civilian',
+      face: isPanicking ? 'scared' : isCheering ? 'happy' : c.recoil > 0.35 ? 'shout' : isPlayer ? 'determined' : 'angry',
+      timeSec: t,
+      front: true,
+      lookX: Math.cos(c.angle),
+      lookY: Math.sin(c.angle),
+      headbandColor: isPlayer || isEnemyBoss || cycle === 2 || cycle === 3 ? undefined : '#0284c7',
+    });
     ctx.restore();
   }
 
@@ -2546,50 +2367,30 @@ export class NeonTerritoryEngine {
         continue;
       }
       const bob = Math.sin(this.animTime * 7 + sign) * 1.2;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 4.2;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(0, 12);
-      ctx.lineTo(0, 2 + bob);
-      ctx.moveTo(0, 4 + bob);
-      ctx.lineTo(Math.cos(aimAng) * 10, Math.sin(aimAng) * 10);
-      ctx.stroke();
-
-      ctx.strokeStyle = isPlayer ? '#fde68a' : '#bae6fd';
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-
-      // Mini 2.5D Volumetric Sphere Stickman head
-      const mhGrad = ctx.createRadialGradient(-2.4, -6.5 + bob, 0.8, 0.8, -3.2 + bob, 7.8);
-      mhGrad.addColorStop(0, '#ffffff');
-      mhGrad.addColorStop(0.6, '#f1f5f9');
-      mhGrad.addColorStop(1, '#cbd5e1');
-      ctx.fillStyle = mhGrad;
+      ctx.moveTo(0, 14);
+      ctx.lineTo(0, 4 + bob);
+      ctx.lineTo(Math.cos(aimAng) * 15, Math.sin(aimAng) * 15);
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(0, -4 + bob, 7, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.lineWidth = 6.4;
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.88)';
-      ctx.beginPath();
-      ctx.ellipse(-2.4, -6.5 + bob, 2.0, 1.0, -0.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Little helmet band
-      ctx.strokeStyle = borderCore;
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(0, -4 + bob, 6, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.strokeStyle = isPlayer ? '#fde68a' : '#bae6fd';
+      ctx.lineWidth = 3.6;
       ctx.stroke();
-
-      // Cute dot eyes
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(-2.2, -3.5 + bob, 1.1, 0, Math.PI * 2);
-      ctx.arc(2.2, -3.5 + bob, 1.1, 0, Math.PI * 2);
-      ctx.fill();
+      drawCharacterHead(ctx, {
+        x: 0,
+        y: -2 + bob - c.recoil * 1.5,
+        r: 11,
+        role: 'civilian',
+        face: c.recoil > 0.35 ? 'shout' : 'determined',
+        timeSec: this.animTime,
+        seed: sign * 2,
+        front: true,
+        lookX: Math.cos(aimAng),
+        lookY: Math.sin(aimAng),
+        headbandColor: borderCore,
+      });
 
       ctx.restore();
     }

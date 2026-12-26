@@ -23,6 +23,8 @@ import {
 } from './parkingLevels';
 import { sound } from './audio';
 import { drawSharedParticle, getActiveSkinColors, getSharedImage, haptic, playComboChime, playSharedSfx, recordStreakLoss } from './arcadeJuice';
+import { useStageFit } from './useStageFit';
+import { drawCharacter, drawCharacterHead } from './stickmanCharacter';
 
 // Cached Nano Banana Top-Down Neon Twilight City Frame
 let parkingStageBgImg: HTMLImageElement | null = null;
@@ -107,6 +109,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
 }) => {
   const level: ParkingLevelDef = customLevel ?? (PARKING_LEVELS[levelIndex] || PARKING_LEVELS[0]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [stageRef, stageFit] = useStageFit(1);
 
   const [cars, setCars] = useState<CarDef[]>(() => structuredClone(level.cars));
   const [history, setHistory] = useState<CarDef[][]>([]);
@@ -556,68 +559,67 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
         ctx.restore();
       }
 
-      // Sunroof 2.5D Sphere-Shaded Stickman Driver Head!
+      // Sunroof Stickman Driver Head：放大並依狀況換表情，頭永遠保持正立
+      const driverLocked = Boolean(
+        level.lockPair &&
+          level.lockPair.lockedCarId === car.id &&
+          carsRef.current.some((x) => x.id === level.lockPair!.keyCarId)
+      );
+      const driverLeaving = angleRad !== 0;
+      const driverSliding = animRef.current.activeSlide?.car.id === car.id;
+      const seed = car.id.length * 3 + car.row * 1.7 + car.col * 2.3;
+      const nod = isRecoiling ? Math.sin(nowSec * 60) * 1.2 : Math.sin(nowSec * 3 + seed) * 0.5;
+      ctx.save();
+      ctx.rotate(-angleRad);
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.arc(0, 0, 10.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, 14.6, 0, Math.PI * 2);
       ctx.fill();
-
-      const drvGrad = ctx.createRadialGradient(-2.6, -3.6, 1.2, 0, -1, 8.4);
-      drvGrad.addColorStop(0, '#ffffff');
-      drvGrad.addColorStop(0.62, '#f1f5f9');
-      drvGrad.addColorStop(1, '#cbd5e1');
-      ctx.fillStyle = drvGrad;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(0, -1, 7.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.beginPath();
-      ctx.ellipse(-2.6, -4.0, 2.2, 1.2, -0.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Cute driver eyes
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(-2.5, -1.6, 1.35, 0, Math.PI * 2);
-      ctx.arc(2.5, -1.6, 1.35, 0, Math.PI * 2);
-      ctx.fill();
+      drawCharacterHead(ctx, {
+        x: car.axis === 'h' ? nod : 0,
+        y: (car.axis === 'v' ? nod : 0) - 1,
+        r: 12.4,
+        role: car.isVip ? 'hero' : 'civilian',
+        face: isRecoiling
+          ? 'hurt'
+          : driverLeaving
+            ? 'happy'
+            : driverSliding || isHinted
+              ? 'shout'
+              : driverLocked
+                ? 'worried'
+                : car.isVip
+                  ? 'determined'
+                  : 'calm',
+        timeSec: nowSec,
+        seed,
+        front: true,
+        lookX: driverLeaving || car.axis === 'v' ? 0 : Math.sin(nowSec * 0.9 + seed) * 0.8,
+        lookY: car.axis === 'v' ? Math.sin(nowSec * 0.9 + seed) * 0.8 : 0,
+      });
+      ctx.restore();
 
       if (car.isVip) {
-        // Unified Stickman Series + Cross-Game Wearable Skin on VIP Driver!
-        const skinInfo = getActiveSkinColors(nowSec);
-        const flutter = Math.sin(nowSec * 9) * 2;
-        ctx.strokeStyle = skinInfo.headbandColor;
-        ctx.lineWidth = 2.6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-7.2, -4.4);
-        ctx.lineTo(7.2, -4.4);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(-7, -4.4);
-        ctx.quadraticCurveTo(-11, -3 + flutter, -14, -5.5 + flutter);
-        ctx.stroke();
-        if (skinInfo.skin.hasVisor) {
-          ctx.fillStyle = '#22d3ee';
-          ctx.fillRect(-5.2, -3.2, 10.4, 3.2);
+        // Golden crown on VIP driver!（皇帝造型自己就有皇冠，不重複畫）
+        if (!getActiveSkinColors(nowSec).skin.hasCrown) {
+          ctx.save();
+          ctx.rotate(-angleRad);
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-7, -11.5);
+          ctx.lineTo(-8.4, -20);
+          ctx.lineTo(-3.2, -15.8);
+          ctx.lineTo(0, -21.5);
+          ctx.lineTo(3.2, -15.8);
+          ctx.lineTo(8.4, -20);
+          ctx.lineTo(7, -11.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
         }
-
-        // Tiny golden crown on VIP driver!
-        ctx.fillStyle = '#facc15';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(-6, -8);
-        ctx.lineTo(-4, -14);
-        ctx.lineTo(0, -10.5);
-        ctx.lineTo(4, -14);
-        ctx.lineTo(6, -8);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
 
         // Chapter 3 Finale Feature: VIP Emergency Red-Blue Siren Lightbar!
         if (chapter === 3) {
@@ -751,84 +753,21 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       angry: boolean,
       nowSec: number
     ) => {
-      ctx.save();
-      ctx.translate(x, y);
-      if (angry) {
-        ctx.translate(0, -Math.abs(Math.sin(nowSec * 22)) * 9);
-      }
-      ctx.scale(facing >= 0 ? 1 : -1, 1);
-
-      // Shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.3)';
-      ctx.beginPath();
-      ctx.ellipse(0, 12, 9, 3.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Legs walking (cel-shaded ink under-stroke + bright body)
-      const leg = angry ? 7 : Math.sin(nowSec * 10) * 5.5;
-      const strokeLimbs = () => {
-        ctx.beginPath();
-        ctx.moveTo(0, 2);
-        ctx.lineTo(-leg, 12);
-        ctx.moveTo(0, 2);
-        ctx.lineTo(leg, 12);
-        ctx.moveTo(0, 2);
-        ctx.lineTo(0, -10);
-        if (angry) {
-          ctx.moveTo(0, -7);
-          ctx.lineTo(-9, -16);
-          ctx.moveTo(0, -7);
-          ctx.lineTo(9, -16);
-        } else {
-          ctx.moveTo(0, -7);
-          ctx.lineTo(8, -3);
-        }
-        ctx.stroke();
-      };
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 5.4;
-      strokeLimbs();
-      ctx.strokeStyle = angry ? '#f87171' : '#f8fafc';
-      ctx.lineWidth = 2.8;
-      strokeLimbs();
-      ctx.save();
-      ctx.translate(-0.7, -0.7);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
-      ctx.lineWidth = 1.0;
-      strokeLimbs();
-      ctx.restore();
-
-      // Smartphone glow!
-      if (!angry) {
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(8, -7, 5, 8);
-      }
-
-      // 2.5D Sphere-Shaded Pedestrian Head
-      const pedGrad = ctx.createRadialGradient(-2.2, -18.5, 1, 0, -16, 7.5);
-      pedGrad.addColorStop(0, '#ffffff');
-      pedGrad.addColorStop(0.62, '#f1f5f9');
-      pedGrad.addColorStop(1, '#cbd5e1');
-      ctx.fillStyle = pedGrad;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.arc(0, -16, 6.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.beginPath();
-      ctx.ellipse(-2.2, -18.5, 2.0, 1.1, -0.55, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Eyes looking at phone
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(2.5, -15, 1.3, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.restore();
+      drawCharacter(ctx, {
+        x,
+        y,
+        scale: 0.94,
+        facing: facing >= 0 ? 1 : -1,
+        role: 'civilian',
+        color: angry ? '#f87171' : undefined,
+        headColor: angry ? '#fecaca' : undefined,
+        pose: angry ? 'angry' : 'phone',
+        face: angry ? 'shout' : 'calm',
+        item: angry ? 'none' : 'phone',
+        timeSec: nowSec,
+        seed: x * 0.01,
+        headScale: 1.12,
+      });
     };
 
     const tick = (now: number) => {
@@ -1370,7 +1309,9 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
               py = LOT_ORIGIN + cellPos * CELL_SIZE;
             }
             const isAngry = anim.pedAngryId === ped.id && anim.pedAngryTimer > 0;
-            drawPedestrian(ctx, px, py, dir, isAngry, nowSec);
+            // 換算成腳底位置：上方站在人行道、下方整個人留在停車格外，不擋到車
+            const footY = ped.side === 'top' ? py + 12 : ped.side === 'bottom' ? py + 36 : py + 25;
+            drawPedestrian(ctx, px, footY, dir, isAngry, nowSec);
           }
 
           // 7. Draw Comic Speech / Collision Bubbles
@@ -1682,7 +1623,7 @@ export const ParkingGame: React.FC<ParkingGameProps> = ({
       </div>
 
       {/* Square Parking Stage Canvas */}
-      <div className="relative w-full max-w-[490px] aspect-square rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
+      <div ref={stageRef} style={{ maxWidth: Math.min(490, Number(stageFit.maxWidth ?? 490)) }} className="relative w-full aspect-square rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}

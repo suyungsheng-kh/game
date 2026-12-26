@@ -181,31 +181,6 @@ export function drawChapterBackdrop(
     }
     ctx.restore();
   } else {
-    // Celestial Moon / Sun Halo
-    const moonX = w * 0.86;
-    const moonY = Math.min(72, horizonY * 0.45);
-    const haloCol =
-      chapter === 1
-        ? 'rgba(186, 230, 253, 0.16)'
-        : chapter === 2
-          ? 'rgba(251, 146, 60, 0.22)'
-          : 'rgba(244, 63, 94, 0.24)';
-    const moonCol = chapter === 1 ? '#fef9c3' : chapter === 2 ? '#fed7aa' : '#fda4af';
-    ctx.fillStyle = haloCol;
-    ctx.beginPath();
-    ctx.arc(moonX, moonY, 44, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = moonCol;
-    ctx.beginPath();
-    ctx.arc(moonX, moonY, 20, 0, Math.PI * 2);
-    ctx.fill();
-    if (chapter === 1) {
-      ctx.fillStyle = '#0c233a';
-      ctx.beginPath();
-      ctx.arc(moonX + 7, moonY - 4, 16, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
     // Twinkling Stars / Embers
     for (let i = 0; i < 24; i++) {
       const sx = (i * 97 + 29) % w;
@@ -242,49 +217,6 @@ export function drawChapterBackdrop(
       ctx.ellipse(cx + 28, cy - 6, 38, 12, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-
-    // Distant Mountain / Citadel Silhouette Layer
-    ctx.fillStyle = chapter === 1 ? '#0c2235' : chapter === 2 ? '#2c1220' : '#1b0714';
-    ctx.beginPath();
-    ctx.moveTo(0, h);
-    ctx.lineTo(0, horizonY - 12);
-    const peaks =
-      chapter === 1
-        ? [
-            [0.14, -36],
-            [0.3, -18],
-            [0.48, -48],
-            [0.68, -22],
-            [0.86, -42],
-            [1.0, -14],
-          ]
-        : chapter === 2
-          ? [
-              [0.12, -46],
-              [0.24, -46],
-              [0.32, -16],
-              [0.52, -52],
-              [0.64, -52],
-              [0.74, -20],
-              [0.9, -40],
-              [1.0, -16],
-            ]
-          : [
-              [0.1, -54],
-              [0.2, -24],
-              [0.35, -62],
-              [0.44, -30],
-              [0.6, -68],
-              [0.72, -26],
-              [0.88, -56],
-              [1.0, -20],
-            ];
-    for (const [px, py] of peaks) {
-      ctx.lineTo(w * px, horizonY + py);
-    }
-    ctx.lineTo(w, h);
-    ctx.closePath();
-    ctx.fill();
   }
 
     // Optional Subtle Drafting Dots (for Draw-to-Save clarity without looking sterile)

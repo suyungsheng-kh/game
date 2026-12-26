@@ -38,6 +38,8 @@ export interface BarrageCampaignLevel {
     burstInterval: number;
     enemyBoxCap: number;
   };
+  /** 自動擺頭時的主砲火力倍率（1 = 不打折） */
+  autoSweepPower: number;
 }
 
 export const BARRAGE_CHAPTERS = [
@@ -53,8 +55,13 @@ interface RuleBlueprint {
   rule: ArenaRuleId;
   ruleBadge: string;
   tip: string;
+  /** 第 2 章起改用的提示（規則有變時才需要） */
+  laterTip?: string;
   territorySplit: 'even' | 'dramatic' | 'enemy_adv';
-  build: (idx: number, tier: number) => Pick<BarrageCampaignLevel, 'leftBoxes' | 'rightBoxes' | 'playerLoadout' | 'enemy'>;
+  build: (
+    idx: number,
+    tier: number
+  ) => Pick<BarrageCampaignLevel, 'leftBoxes' | 'rightBoxes' | 'playerLoadout' | 'enemy'>;
 }
 
 const RULE_ROTATION: RuleBlueprint[] = [
@@ -165,17 +172,19 @@ const RULE_ROTATION: RuleBlueprint[] = [
     rule: 'fortress_siege',
     ruleBadge: '🛡️ 堡壘圍城戰',
     tip: '敵軍開局佔據 65% 領地！我方配置貫穿爆破彈，直轟中路破防並反搶側牆！',
+    laterTip: '敵軍開局佔據 65% 領地！先按住下方側牆充能站穩腳步，再逐格往上反攻！',
     territorySplit: 'enemy_adv',
     build: (id, ch) => ({
-      leftBoxes: [add(8 * ch), add(15 * ch), add(12 * ch), add(20 * ch)],
-      rightBoxes: [add(10 * ch), add(20 * ch), add(15 * ch), add(25 * ch)],
+      leftBoxes: [add(8), add(15), add(12), add(20)],
+      rightBoxes: [add(10), add(20), add(15), add(25)],
       playerLoadout: {
         fireRate: 4.5 + ch * 0.35,
         multishot: 3 + (ch === 3 ? 1 : 0),
         bulletSpeed: 435 + ch * 15,
         maxBounces: 5,
-        pierce: 2 + (ch === 3 ? 1 : 0),
-        splashRadius: 1,
+        // 貫穿與爆破加在一起會幾秒推平全場，第 2 章起要靠升級卡取得
+        pierce: ch === 1 ? 2 : 1,
+        splashRadius: ch === 1 ? 1 : 0,
         chargePower: 1.2,
         sideTurrets: ch >= 2 ? 1 : 0,
         bonusAmmo: 20,
@@ -235,15 +244,15 @@ const RULE_ROTATION: RuleBlueprint[] = [
     tip: '雙方啟動輔助側砲全面對決！鎖定高倍率紫晶牆壓制魔王反擊波次！',
     territorySplit: 'even',
     build: (id, ch) => ({
-      leftBoxes: [add(20 * ch), mul(2), add(30 * ch), add(50 * ch)],
-      rightBoxes: [add(50 * ch), add(30 * ch), mul(2), add(20 * ch)],
+      leftBoxes: [add(20), mul(2), add(30), add(50)],
+      rightBoxes: [add(50), add(30), mul(2), add(20)],
       playerLoadout: {
         fireRate: 4.8 + ch * 0.4,
         multishot: 3 + (ch === 3 ? 1 : 0),
         bulletSpeed: 445 + ch * 15,
         maxBounces: 6,
-        pierce: 2,
-        splashRadius: ch >= 2 ? 1 : 0,
+        pierce: ch === 1 ? 2 : 1,
+        splashRadius: 0,
         chargePower: 1.25,
         sideTurrets: ch >= 2 ? 2 : 1,
         bonusAmmo: 24,
@@ -255,7 +264,7 @@ const RULE_ROTATION: RuleBlueprint[] = [
         multishot: 3 + (ch === 3 ? 2 : 1),
         bulletSpeed: 415 + id * 3,
         maxBounces: 6,
-        pierce: ch >= 2 ? 2 : 1,
+        pierce: 1,
         sideTurrets: ch >= 2 ? 2 : 1,
         burstInterval: Math.max(4.8, 8.8 - id * 0.12),
         enemyBoxCap: 8 + ch * 4,
@@ -305,19 +314,39 @@ const RULE_INDICES: number[] = [
   2, 3, 4, 0, 1, 2, 3, 4, 0, 5,
 ];
 
+/** 第 2、3 章：放著自動擺頭只有六成火力，親手瞄準高倍率牆才有全火力 */
+const AUTO_SWEEP_POWER = 0.6;
+
+/**
+ * 第 2、3 章的藍軍火力倍率（第 1 章維持 1）。
+ * 射速與齊射各乘上平方根，側牆獎勵上限直接相乘。
+ */
+const STAGE_PRESSURE: Record<number, number> = {
+  11: 4, 12: 2.6, 13: 3.2, 14: 3, 15: 3.4, 16: 3.3, 17: 2.5, 18: 3.6, 19: 3, 20: 4,
+  21: 2.8, 22: 4.2, 23: 6.8, 24: 2.4, 25: 3.4, 26: 2.1, 27: 4.8, 28: 6.8, 29: 2.6, 30: 4.6,
+};
+
 export const BARRAGE_CAMPAIGN_LEVELS: BarrageCampaignLevel[] = Array.from({ length: 30 }, (_, idx) => {
   const id = idx + 1;
   const chapter: 1 | 2 | 3 = id <= 10 ? 1 : id <= 20 ? 2 : 3;
   const bp = RULE_ROTATION[RULE_INDICES[idx]];
   const built = bp.build(id, chapter);
+  const pressure = STAGE_PRESSURE[id] ?? 1;
   return {
     id,
     chapter,
     title: STAGE_TITLES[idx],
     rule: bp.rule,
     ruleBadge: bp.ruleBadge,
-    tip: bp.tip,
+    tip: (chapter >= 2 && bp.laterTip) || bp.tip,
     territorySplit: bp.territorySplit,
     ...built,
+    enemy: {
+      ...built.enemy,
+      fireRate: built.enemy.fireRate * Math.sqrt(pressure),
+      multishot: Math.round(built.enemy.multishot * Math.sqrt(pressure)),
+      enemyBoxCap: Math.round(built.enemy.enemyBoxCap * pressure),
+    },
+    autoSweepPower: chapter >= 2 ? AUTO_SWEEP_POWER : 1,
   };
 });

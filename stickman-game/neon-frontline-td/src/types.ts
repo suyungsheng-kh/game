@@ -130,6 +130,7 @@ export interface GameSnapshot {
   paused: boolean;
   speedMultiplier: 1 | 2 | 3;
   autoSweep: boolean;
+  autoSweepPower: number; // 自動擺頭時的火力倍率（1 = 不打折）
   muted: boolean;
   yellowRatio: number; // 0..100
   blueRatio: number; // 0..100

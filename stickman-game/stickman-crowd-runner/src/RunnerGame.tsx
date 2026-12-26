@@ -30,8 +30,16 @@ import {
   drawComicCallout,
   type ArcadeChapter,
 } from './arcadeArt';
+import {
+  drawRunnerCharacter,
+  squadCharacterScale,
+  visibleRunnerCount,
+  RUNNER_CHAR_HEIGHT,
+  type RunnerFace,
+} from './runnerCharacter';
 import { sound } from './audio';
-import { arcadeBgm, drawSharedParticle, getSharedImage, haptic, playComboChime, playSharedSfx, recordStreakLoss } from './arcadeJuice';
+import { arcadeBgm, drawSharedParticle, getActiveSkinColors, getSharedImage, haptic, playComboChime, playSharedSfx, recordStreakLoss } from './arcadeJuice';
+import { useStageFit } from './useStageFit';
 
 const CANVAS_W = 760;
 const CANVAS_H = 510;
@@ -75,6 +83,55 @@ interface BurstParticle {
   vrot?: number;
 }
 
+/** 被打飛的火柴人（純畫面效果） */
+interface FallenRunner {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rot: number;
+  vrot: number;
+  scale: number;
+  life: number;
+  maxLife: number;
+  enemy: boolean;
+}
+
+/** 角色演出狀態：只影響畫面，不回寫 RunnerSimWorld */
+interface SquadFx {
+  lastCrowd: number;
+  hurt: number;
+  joy: number;
+  recoil: number;
+  joinFrom: number;
+  joinAge: number;
+  lastX: number;
+  lean: number;
+  facing: 1 | -1;
+  charScale: number;
+  offsets: { x: number; dz: number }[];
+  fallen: FallenRunner[];
+  bossDrop: number;
+}
+
+function createSquadFx(count: number): SquadFx {
+  return {
+    lastCrowd: count,
+    hurt: 0,
+    joy: 0,
+    recoil: 0,
+    joinFrom: 9999,
+    joinAge: 1,
+    lastX: 0,
+    lean: 0,
+    facing: 1,
+    charScale: squadCharacterScale(count),
+    offsets: [],
+    fallen: [],
+    bossDrop: 0,
+  };
+}
+
 function project(trackX: number, dz: number): { sx: number; sy: number; scale: number } {
   const depth = Math.max(35, dz + CAM_FOCAL);
   const scale = CAM_FOCAL / depth;
@@ -96,6 +153,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
 }) => {
   const level: RunnerLevelDef = customLevel ?? (RUNNER_LEVELS[levelIndex] || RUNNER_LEVELS[0]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [stageRef, stageFit] = useStageFit(760 / 510);
 
   const [phase, setPhase] = useState<'ready' | 'running' | 'boss' | 'won' | 'lost'>('ready');
   const [hudCrowd, setHudCrowd] = useState(level.startCount);
@@ -113,6 +171,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
   const keysRef = useRef({ left: false, right: false });
   const pointerDownRef = useRef(false);
   const particlesRef = useRef<BurstParticle[]>([]);
+  const squadFxRef = useRef<SquadFx>(createSquadFx(level.startCount));
   const shakeRef = useRef(0);
   const hitStopRef = useRef(0);
   const flashAlphaRef = useRef(0);
@@ -130,6 +189,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
     worldRef.current = createRunnerWorld(lvl);
     readyRef.current = !autoStart;
     particlesRef.current = [];
+    squadFxRef.current = createSquadFx(lvl.startCount);
     shakeRef.current = 0;
     hitStopRef.current = 0;
     flashAlphaRef.current = 0;
@@ -241,84 +301,87 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
     let lastTs = performance.now();
     let hudTimer = 0;
 
-    const drawRunnerStickman = (
-      ctx: CanvasRenderingContext2D,
-      sx: number,
-      sy: number,
-      scale: number,
-      color: string,
-      headband: string | null,
-      t: number,
-      seed: number,
-      isBoss = false,
-      isHero = false
-    ) => {
-      if (scale < 0.14) return;
-      if (isBoss || (isHero && scale >= 0.72)) {
-        drawBrandStickman(ctx, {
-          x: sx,
-          y: sy,
-          scale: isBoss ? scale * 2.15 : scale * 0.84,
-          facing: 1,
-          role: isBoss ? 'boss' : 'hero',
-          limbColor: color,
-          headbandColor: headband ?? undefined,
-          mood: isBoss ? 'fierce' : worldRef.current.phase === 'won' ? 'cool' : 'fierce',
-          timeSec: t + seed * 0.09,
-          stride: isBoss ? 0 : 1.15,
+    const spawnFallen = (sx: number, sy: number, scale: number, count: number, enemy: boolean) => {
+      const list = squadFxRef.current.fallen;
+      for (let i = 0; i < count && list.length < 26; i++) {
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        list.push({
+          x: sx + (Math.random() - 0.5) * 60 * scale,
+          y: sy - Math.random() * 16,
+          vx: dir * (90 + Math.random() * 230),
+          vy: -(230 + Math.random() * 240),
+          rot: 0,
+          vrot: dir * (6 + Math.random() * 9),
+          scale,
+          life: 0,
+          maxLife: 0.75 + Math.random() * 0.3,
+          enemy,
         });
-        return;
       }
+    };
 
-      const s = scale * 0.9;
-      ctx.save();
-      ctx.translate(sx, sy);
-      const stride = Math.sin(t * 16 + seed) * 6 * s;
-      const bounce = Math.abs(Math.sin(t * 16 + seed)) * 3 * s;
-      ctx.translate(0, -bounce);
+    const updateSquadFx = (world: RunnerSimWorld, dt: number) => {
+      const fx = squadFxRef.current;
+      fx.hurt = Math.max(0, fx.hurt - dt);
+      fx.joy = Math.max(0, fx.joy - dt);
+      fx.recoil = Math.max(0, fx.recoil - dt * 9);
+      fx.joinAge += dt;
+      fx.bossDrop = Math.max(0, fx.bossDrop - dt);
 
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 8 * s, 3 * s, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.lineCap = 'round';
-      for (const pass of [
-        { w: 5.0 * s, col: '#0f172a' },
-        { w: 2.8 * s, col: color },
-      ]) {
-        ctx.strokeStyle = pass.col;
-        ctx.lineWidth = Math.max(1, pass.w);
-        ctx.beginPath();
-        ctx.moveTo(0, -10 * s);
-        ctx.lineTo(-4.5 * s + stride * 0.45, -1 * s);
-        ctx.moveTo(0, -10 * s);
-        ctx.lineTo(4.5 * s - stride * 0.45, -1 * s);
-        ctx.moveTo(0, -10 * s);
-        ctx.lineTo(0, -21 * s);
-        ctx.moveTo(0, -19 * s);
-        ctx.lineTo(-7.5 * s, -15 * s + stride * 0.4);
-        ctx.moveTo(0, -19 * s);
-        ctx.lineTo(7.5 * s, -15 * s - stride * 0.4);
-        ctx.stroke();
+      const diff = world.crowd - fx.lastCrowd;
+      if (diff > 0) {
+        fx.joinFrom = visibleRunnerCount(fx.lastCrowd);
+        fx.joinAge = 0;
+        fx.joy = 0.62;
+      } else if (diff < 0) {
+        const at = project(world.playerX, 0);
+        if (world.phase === 'boss') {
+          if (fx.bossDrop <= 0) {
+            spawnFallen(at.sx, at.sy - 30, fx.charScale, 1, false);
+            fx.bossDrop = 0.07;
+          }
+        } else {
+          fx.hurt = 0.55;
+          fx.joy = 0;
+          spawnFallen(at.sx, at.sy - 10, fx.charScale, Math.min(8, -diff), false);
+        }
       }
+      fx.lastCrowd = world.crowd;
 
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = Math.max(1.2, 2.2 * s);
-      ctx.beginPath();
-      ctx.arc(0, -26 * s, 6.2 * s, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      if (headband) {
-        ctx.strokeStyle = headband;
-        ctx.lineWidth = Math.max(1.2, 2.4 * s);
-        ctx.beginPath();
-        ctx.arc(0, -26 * s, 5.4 * s, Math.PI * 1.12, Math.PI * 1.88);
-        ctx.stroke();
+      if (dt > 0) {
+        const vx = (world.playerX - fx.lastX) / dt;
+        fx.lastX = world.playerX;
+        const want = Math.max(-0.42, Math.min(0.42, vx * 0.2));
+        fx.lean += (want - fx.lean) * Math.min(1, dt * 12);
+        if (fx.lean > 0.09) fx.facing = 1;
+        else if (fx.lean < -0.09) fx.facing = -1;
       }
-      ctx.restore();
+      fx.charScale += (squadCharacterScale(world.crowd) - fx.charScale) * Math.min(1, dt * 6);
+
+      for (const f of fx.fallen) {
+        f.life += dt;
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        f.vy += 900 * dt;
+        f.rot += f.vrot * dt;
+      }
+      fx.fallen = fx.fallen.filter((f) => f.life < f.maxLife);
+    };
+
+    /** 前方 260 單位內，會不會撞上危險物？只用來決定表情 */
+    const isInDanger = (world: RunnerSimWorld, x: number): boolean => {
+      if (world.phase !== 'running') return false;
+      for (const obj of world.objects) {
+        const dz = obj.z - world.playerZ;
+        if (dz > 260 || dz < (obj.kind === 'pit' ? -obj.zLen : -10)) continue;
+        if (obj.kind === 'saw' && Math.abs(x - obj.x) < obj.radius + 0.16) return true;
+        if (obj.kind === 'pit' && x > obj.xMin - 0.06 && x < obj.xMax + 0.06) return true;
+        if (obj.kind === 'barrel' && !obj.broken && !obj.passed && dz < 170 && Math.abs(x - obj.x) < 0.28) return true;
+        if (obj.kind === 'gate_pair' && !obj.triggered && !isGatePositive(world.playerX < obj.divider ? obj.left : obj.right)) {
+          return true;
+        }
+      }
+      return false;
     };
 
     const drawPill = (
@@ -349,8 +412,10 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
       ctx.restore();
     };
 
+    const SIM_STEP = 1 / 60;
+    let stepDebt = 0;
     const loop = (now: number) => {
-      const dt = Math.min(0.033, (now - lastTs) / 1000);
+      const dt = Math.min(0.034, (now - lastTs) / 1000);
       lastTs = now;
       const nowSec = now / 1000;
       const world = worldRef.current;
@@ -371,7 +436,6 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
         // Advance FEVER Overdrive timer (rapid golden bonus shots while active!)
         if (feverTimerRef.current > 0) {
           feverTimerRef.current = Math.max(0, feverTimerRef.current - dt);
-          world.shootCooldown = Math.min(world.shootCooldown, 0.032);
           if (feverTimerRef.current === 0 && world.phase !== 'boss') {
             arcadeBgm.setIntense(false);
           }
@@ -401,10 +465,21 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
         };
 
         const prevPhase = world.phase;
-        stepRunnerWorld(world, dt);
+        // 固定以 1/60 秒推進模擬。射擊與紅門洗白的次數會受步長影響，
+        // 若直接用畫面更新時間，同一關在 30fps 的電腦會比 60fps 難很多。
+        stepDebt += Math.abs(dt - SIM_STEP) < 0.002 ? SIM_STEP : dt;
+        const stepEvents: RunnerSimWorld['events'] = [];
+        while (stepDebt >= SIM_STEP - 1e-6 && (world.phase === 'running' || world.phase === 'boss')) {
+          stepDebt -= SIM_STEP;
+          if (feverTimerRef.current > 0) world.shootCooldown = Math.min(world.shootCooldown, 0.032);
+          const prevCooldown = world.shootCooldown;
+          stepRunnerWorld(world, SIM_STEP);
+          if (world.shootCooldown > prevCooldown) squadFxRef.current.recoil = 1;
+          stepEvents.push(...world.events);
+        }
 
         // Handle sound & particles from simulation events
-        for (const ev of world.events) {
+        for (const ev of stepEvents) {
           const proj =
             ev.x !== undefined && ev.z !== undefined
               ? project(ev.x, ev.z - world.playerZ)
@@ -440,6 +515,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             spawnBurst(proj.sx, proj.sy - 18, '#fbbf24', 20, true);
           } else if (ev.type === 'clash') {
             sound.playClashPop();
+            spawnFallen(proj.sx, proj.sy - 12, Math.max(0.35, proj.scale * 1.1), 6, true);
             haptic('hit');
             shakeRef.current = Math.max(shakeRef.current, 9);
             spawnBurst(proj.sx, proj.sy - 20, '#f87171', 18, true);
@@ -517,6 +593,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
         }
       }
 
+      updateSquadFx(world, dt);
       if (shakeRef.current > 0) shakeRef.current = Math.max(0, shakeRef.current - dt * 28);
       if (flashAlphaRef.current > 0) flashAlphaRef.current = Math.max(0, flashAlphaRef.current - dt * 2.8);
       for (const p of particlesRef.current) {
@@ -553,19 +630,19 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
           // 1. Unified 3-Chapter Scenic Horizon Sky & Citadel Backdrop!
           const chapter: ArcadeChapter =
             level.chapter ?? (((Math.floor(((level.id - 1) % 30) / 10) % 3) + 1) as ArcadeChapter);
-          drawChapterBackdrop(ctx, CANVAS_W, HORIZON_Y + 34, chapter, nowSec, HORIZON_Y + 8);
+          drawChapterBackdrop(ctx, CANVAS_W, CANVAS_H, chapter, nowSec, HORIZON_Y + 8);
 
-          // Abyss Ocean / Lava Fog Backdrop below horizon
+          // Abyss Ocean / Lava Fog below horizon: fades in so the painted city stays visible
           const sea = ctx.createLinearGradient(0, HORIZON_Y, 0, CANVAS_H);
           if (chapter === 3) {
-            sea.addColorStop(0, '#2a0918');
-            sea.addColorStop(1, '#09040d');
+            sea.addColorStop(0, 'rgba(42, 9, 24, 0)');
+            sea.addColorStop(1, 'rgba(9, 4, 13, 0.88)');
           } else if (chapter === 2) {
-            sea.addColorStop(0, '#291522');
-            sea.addColorStop(1, '#0b0a14');
+            sea.addColorStop(0, 'rgba(41, 21, 34, 0)');
+            sea.addColorStop(1, 'rgba(11, 10, 20, 0.88)');
           } else {
-            sea.addColorStop(0, '#07162e');
-            sea.addColorStop(1, '#020617');
+            sea.addColorStop(0, 'rgba(7, 22, 46, 0)');
+            sea.addColorStop(1, 'rgba(2, 6, 23, 0.88)');
           }
           ctx.fillStyle = sea;
           ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
@@ -710,24 +787,33 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
                 ctx.stroke();
                 ctx.restore();
               }
-              drawRunnerStickman(
-                ctx,
-                bp.sx + bossPunch * 0.4,
-                bp.sy,
-                bp.scale,
-                '#ef4444',
-                null,
-                nowSec * 0.6,
-                0,
-                true
-              );
+              // 放大的魔王：蓄力抬高 → 重擊壓扁，血量見底時慌張
+              const inFight = world.phase === 'boss';
+              const slam = (nowSec * 2.3) % 1;
+              const lift = inFight ? (slam < 0.6 ? Math.sin((slam / 0.6) * Math.PI) * 20 : 0) : 0;
+              const bossSquash = inFight
+                ? slam < 0.6
+                  ? 1.08
+                  : 0.8 + ((slam - 0.6) / 0.4) * 0.2
+                : 1 + Math.sin(nowSec * 4) * 0.03;
+              drawBrandStickman(ctx, {
+                x: bp.sx + bossPunch * 0.6,
+                y: bp.sy - lift * bp.scale,
+                scale: bp.scale * 3.3,
+                facing: 1,
+                role: 'boss',
+                limbColor: inFight && Math.sin(nowSec * 40) > 0.4 ? '#fecaca' : '#ef4444',
+                mood: inFight && world.bossHp < world.bossMaxHp * 0.3 ? 'panic' : 'fierce',
+                timeSec: nowSec,
+                squashY: bossSquash,
+              });
               // Hovering Hand-Painted Escort Drones flanking the Giant Boss!
               const droneImg = getSharedImage('assets/sprites/audit_drone.png');
               if (droneImg && bp.scale > 0.22) {
                 const dSize = 48 * bp.scale;
                 for (const sgn of [-1, 1] as const) {
-                  const dx = bp.sx + sgn * 68 * bp.scale;
-                  const dy = bp.sy - 82 * bp.scale + Math.sin(nowSec * 5 + sgn) * 6 * bp.scale;
+                  const dx = bp.sx + sgn * 104 * bp.scale;
+                  const dy = bp.sy - 118 * bp.scale + Math.sin(nowSec * 5 + sgn) * 6 * bp.scale;
                   drawSharedParticle(ctx, 'glow', dx, dy + dSize * 0.25, dSize * 0.9, 0.32, 0, true);
                   ctx.drawImage(droneImg, dx - dSize * 0.5, dy - dSize * 0.5, dSize, dSize);
                 }
@@ -735,7 +821,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
               drawPill(
                 ctx,
                 bp.sx,
-                bp.sy - 135 * bp.scale,
+                bp.sy - 188 * bp.scale,
                 `👑 ${level.bossName} · ${world.bossHp}`,
                 'rgba(127, 29, 29, 0.92)',
                 '#fef08a',
@@ -845,26 +931,30 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
               const p = project(obj.x, dz);
               const showN = Math.min(28, Math.max(3, Math.ceil(obj.count * 0.45)));
               const spreadX = obj.width * 0.42;
-              for (let k = 0; k < showN; k++) {
-                const frac = showN === 1 ? 0 : (k / (showN - 1)) * 2 - 1;
-                const ex = obj.x + frac * spreadX * (0.65 + (k % 3) * 0.14);
-                const edz = dz + ((k % 3) - 1) * 18;
-                const ep = project(ex, edz);
-                drawRunnerStickman(
-                  ctx,
-                  ep.sx,
-                  ep.sy,
-                  ep.scale,
-                  obj.flash > 0 ? '#ffffff' : '#ef4444',
-                  '#991b1b',
-                  nowSec,
-                  k * 1.3
-                );
+              for (const row of [1, 0, -1]) {
+                for (let k = 0; k < showN; k++) {
+                  if ((k % 3) - 1 !== row) continue;
+                  const frac = showN === 1 ? 0 : (k / (showN - 1)) * 2 - 1;
+                  const ex = obj.x + frac * spreadX * (0.65 + (k % 3) * 0.14);
+                  const ep = project(ex, dz + row * 18);
+                  drawRunnerCharacter(ctx, {
+                    x: ep.sx,
+                    y: ep.sy,
+                    scale: ep.scale * 1.12,
+                    facing: -1,
+                    color: obj.flash > 0.5 ? '#ffffff' : '#ef4444',
+                    headband: '#991b1b',
+                    headColor: '#fee2e2',
+                    face: obj.flash > 0.35 && k % 2 === 0 ? 'hurt' : k % 3 === 0 ? 'shout' : 'angry',
+                    timeSec: nowSec,
+                    seed: k * 1.3,
+                  });
+                }
               }
               drawPill(
                 ctx,
                 p.sx,
-                p.sy - 46 * p.scale,
+                p.sy - 78 * p.scale,
                 `⚔️ ${obj.count}`,
                 'rgba(127, 29, 29, 0.92)',
                 '#fecaca',
@@ -942,7 +1032,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             const dz = b.z - world.playerZ;
             if (dz < -10 || dz > DRAW_MAX_DZ) continue;
             const p = project(b.x, dz);
-            const by = p.sy - 18 * p.scale;
+            const by = p.sy - 30 * p.scale;
             const r = Math.max(2, (b.tier >= 3 ? 5.2 : 4.0) * p.scale);
 
             // Crisp Muzzle Flash Star right as bullet leaves front shooters!
@@ -980,16 +1070,24 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
 
           // 7. Player Cyan Stickman Crowd Swarm!
           if (world.crowd > 0) {
-            const visibleCount = Math.min(95, world.crowd);
+            const visibleCount = visibleRunnerCount(world.crowd);
             const squadSpread = getSquadHalfWidth(world.crowd);
+            const fx = squadFxRef.current;
+            // 角色變大後把站位往內收，整隊外緣寬度與判定範圍維持原樣
+            const bodyGrow = (fx.charScale * 12 - 9) / ROAD_HALF_W;
+            const drawSpread = Math.max(squadSpread * 0.68, squadSpread - bodyGrow);
             const goldenAngle = 2.3999632;
+            const follow = Math.min(1, dt * 10);
             const list: { x: number; dz: number; idx: number }[] = [];
             for (let i = 0; i < visibleCount; i++) {
               const frac = Math.sqrt((i + 0.5) / visibleCount);
               const ang = i * goldenAngle;
-              const rx = world.playerX + Math.cos(ang) * frac * squadSpread;
-              const rdz = Math.sin(ang) * frac * 55;
-              list.push({ x: Math.max(-0.92, Math.min(0.92, rx)), dz: rdz, idx: i });
+              const wantX = Math.cos(ang) * frac * drawSpread;
+              const wantZ = 14 + Math.sin(ang) * frac * 58;
+              const off = (fx.offsets[i] ??= { x: wantX, dz: wantZ });
+              off.x += (wantX - off.x) * follow;
+              off.dz += (wantZ - off.dz) * follow;
+              list.push({ x: Math.max(-0.92, Math.min(0.92, world.playerX + off.x)), dz: off.dz, idx: i });
             }
             list.sort((a, b) => b.dz - a.dz);
 
@@ -1003,16 +1101,15 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
               ctx.fill();
             }
 
-            const limbColor =
-              world.firepower >= 3 ? '#e879f9' : world.firepower === 2 ? '#fbbf24' : '#38bdf8';
-            for (const m of list) {
-              const mp = project(m.x, m.dz);
-              drawRunnerStickman(ctx, mp.sx, mp.sy, mp.scale, limbColor, '#fde047', nowSec, m.idx * 0.7, false, true);
-            }
-
+            const skinInfo = getActiveSkinColors(nowSec);
+            const gunColor =
+              world.firepower >= 3 ? '#e879f9' : world.firepower === 2 ? '#fbbf24' : '#e2e8f0';
+            const fever = feverTimerRef.current > 0;
+            let crowdTop = PLAYER_Y;
             // Mob Control Giant Champion Stickman towering at front-center during FEVER!
             if (world.giantTimer > 0) {
-              const gp = project(world.playerX, 24);
+              // 王戰時站到側邊，才不會擋住魔王
+              const gp = project(world.phase === 'boss' ? world.playerX + 0.5 : world.playerX, 64);
               ctx.save();
               const pulse = 1 + Math.sin(nowSec * 12) * 0.08;
               ctx.fillStyle = 'rgba(250, 204, 21, 0.26)';
@@ -1023,16 +1120,52 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
               ctx.fill();
               ctx.stroke();
               ctx.restore();
-              drawBrandStickman(ctx, {
+              drawRunnerCharacter(ctx, {
                 x: gp.sx,
                 y: gp.sy + 2,
                 scale: 1.75,
-                facing: 1,
-                role: 'hero',
-                limbColor: '#38bdf8',
-                mood: 'fierce',
+                facing: fx.facing,
+                color: skinInfo.limbColor,
+                headband: skinInfo.headbandColor,
+                face: 'fever',
+                timeSec: nowSec * 0.8,
+                lean: fx.lean,
+                sword: true,
+                skin: skinInfo.skin,
+              });
+            }
+
+            for (const m of list) {
+              const mp = project(m.x, m.dz);
+              const seed = m.idx * 0.7;
+              let face: RunnerFace;
+              if (world.phase === 'won') face = 'cheer';
+              else if (fx.hurt > (m.idx % 5) * 0.05) face = 'hurt';
+              else if (isInDanger(world, m.x)) face = 'scared';
+              else if (fx.joy > (m.idx % 4) * 0.07) face = 'happy';
+              else if (fever) face = 'fever';
+              else face = m.idx % 3 === 0 ? 'shout' : m.idx % 3 === 1 ? 'determined' : 'grin';
+              // 新加入的隊員彈跳登場
+              const join = m.idx >= fx.joinFrom ? Math.min(1, fx.joinAge / 0.34) : 1;
+              const popIn = join < 1 ? join * (1 + Math.sin(join * Math.PI) * 0.45) : 1;
+              // 王戰時輪流往前撲
+              const lunge = world.phase === 'boss' ? Math.max(0, Math.sin(nowSec * 9 + seed * 3)) * 26 : 0;
+              const size = mp.scale * fx.charScale;
+              crowdTop = Math.min(crowdTop, mp.sy - RUNNER_CHAR_HEIGHT * size);
+              drawRunnerCharacter(ctx, {
+                x: mp.sx,
+                y: mp.sy - lunge,
+                scale: Math.max(0.13, size * popIn),
+                facing: fx.facing,
+                color: skinInfo.limbColor,
+                headband: skinInfo.headbandColor,
+                face,
                 timeSec: nowSec,
-                weaponTier: 4,
+                seed,
+                lean: fx.lean,
+                recoil: m.idx % 3 === 0 ? fx.recoil : undefined,
+                gunColor,
+                skin: skinInfo.skin,
               });
             }
 
@@ -1040,8 +1173,12 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             const hp = project(world.playerX, 0);
             drawPill(
               ctx,
-              hp.sx,
-              hp.sy - 62,
+              world.phase === 'boss'
+                ? hp.sx - 168
+                : world.giantTimer > 0
+                  ? hp.sx + (world.playerX > 0 ? -92 : 92) // 讓開巨人，也不擋前方閘門數字
+                  : hp.sx,
+              world.phase === 'boss' ? PLAYER_Y - 70 : Math.max(46, crowdTop - 16),
               `⚡ ${world.crowd}`,
               'rgba(8, 47, 73, 0.92)',
               '#fef08a',
@@ -1050,11 +1187,30 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
             );
           }
 
+          // 7.5 被打飛的火柴人
+          for (const f of squadFxRef.current.fallen) {
+            const skinInfo = getActiveSkinColors(nowSec);
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, (1 - f.life / f.maxLife) * 2.2);
+            drawRunnerCharacter(ctx, {
+              x: f.x,
+              y: f.y,
+              scale: f.scale,
+              color: f.enemy ? '#ef4444' : skinInfo.limbColor,
+              headband: f.enemy ? '#991b1b' : skinInfo.headbandColor,
+              headColor: f.enemy ? '#fee2e2' : undefined,
+              face: 'hurt',
+              timeSec: nowSec,
+              rotation: f.rot,
+            });
+            ctx.restore();
+          }
+
           // 8. Manga-Style Floating Combat Popups
           for (const pop of world.popups) {
             const p = project(pop.x, Math.max(-20, pop.z - world.playerZ));
             const alpha = Math.max(0, 1 - pop.age / pop.maxAge);
-            const py = p.sy - 54 - pop.age * 55;
+            const py = p.sy - 92 - pop.age * 55;
             drawComicCallout(ctx, p.sx, py, pop.text, pop.color, 22, alpha);
           }
 
@@ -1192,16 +1348,18 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
               const countInRow = pyramidRows - row;
               for (let c = 0; c < countInRow; c++) {
                 const px = CANVAS_W * 0.5 + (c - (countInRow - 1) / 2) * 32;
-                const py = pyY - row * 38;
-                drawBrandStickman(ctx, {
+                const py = pyY - row * 46;
+                const skinInfo = getActiveSkinColors(nowSec);
+                drawRunnerCharacter(ctx, {
                   x: px,
                   y: py,
-                  scale: 0.9,
-                  facing: 1,
-                  role: 'hero',
-                  limbColor: '#38bdf8',
-                  mood: 'cool',
-                  timeSec: nowSec + c,
+                  scale: 1,
+                  color: skinInfo.limbColor,
+                  headband: skinInfo.headbandColor,
+                  face: 'cheer',
+                  timeSec: nowSec,
+                  seed: row > 0 || pyramidRows > 1 ? 0 : c,
+                  skin: skinInfo.skin,
                 });
               }
             }
@@ -1290,7 +1448,7 @@ export const RunnerGame: React.FC<RunnerGameProps> = ({
       </div>
 
       {/* Main 3D Perspective Canvas */}
-      <div className="relative w-full aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
+      <div ref={stageRef} style={stageFit} className="relative w-full mx-auto aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}

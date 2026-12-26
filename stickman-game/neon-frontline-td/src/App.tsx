@@ -119,7 +119,7 @@ export default function App() {
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [engine]);
+  }, [engine, showTitleSplash]);
 
   // Spacebar triggers Active EMP Nova Ultimate!
   useEffect(() => {
@@ -581,7 +581,9 @@ export default function App() {
 
       {/* Main Arena Stage */}
       <main className="relative z-10 flex min-h-0 flex-1 items-center justify-center px-2 py-0.5">
-        <div className="relative flex h-full max-h-[calc(100dvh-124px)] aspect-[2/3] items-center justify-center rounded-2xl border border-amber-400/35 bg-black shadow-[0_24px_64px_rgba(2,5,14,0.88)] overflow-hidden">
+        <div
+          style={{ height: 'min(100%, calc(100dvh - 124px), calc((100vw - 16px) * 1.5))' }}
+          className="relative flex aspect-[2/3] items-center justify-center rounded-2xl border border-amber-400/35 bg-black shadow-[0_24px_64px_rgba(2,5,14,0.88)] overflow-hidden">
           <canvas
             ref={canvasRef}
             onPointerDown={handlePointerDown}
@@ -663,7 +665,7 @@ export default function App() {
           )}
 
           {/* Roguelike 3-Card Draft Modal */}
-          {snap.mode === 'roguelike' && draftCards.length > 0 && snap.outcome === 'playing' && (
+          {(snap.mode === 'roguelike' || snap.mode === 'campaign') && draftCards.length > 0 && snap.outcome === 'playing' && (
             <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/82 p-4 backdrop-blur-sm animate-fadeIn">
               <div className="mb-3 flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/15 px-3.5 py-1 text-xs font-extrabold text-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.25)]">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -748,7 +750,11 @@ export default function App() {
                 <input
                   type="checkbox"
                   checked={autoPickCards}
-                  onChange={(e) => setAutoPickCards(e.target.checked)}
+                  onChange={(e) => {
+                    setAutoPickCards(e.target.checked);
+                    // 勾選當下就替玩家選掉目前這組，否則畫面會停在選卡視窗
+                    if (e.target.checked) handlePickCard(draftCards[0].id);
+                  }}
                   className="accent-amber-400"
                 />
                 自動選擇強化晶片（沉浸觀戰彈幕爽感）
@@ -823,6 +829,13 @@ export default function App() {
                   {snap.mode === 'campaign' && ` · 第 ${snap.campaignLevelId} 關（${snap.ruleBadge}）`}
                   {snap.mode === 'roguelike' && ` · Wave ${snap.wave}（${snap.enemyTitle}）`}
                 </p>
+
+                {snap.outcome === 'defeat' && snap.mode === 'campaign' && (
+                  <p className="mt-3 rounded-xl border border-sky-400/30 bg-sky-500/10 px-3 py-2 text-left text-xs leading-relaxed text-sky-100">
+                    💡 {activeCampaignLvl.tip}
+                    {snap.autoSweepPower < 1 && ' 按住畫面瞄準數字大的側牆，火力才是 100%。'}
+                  </p>
+                )}
 
                 <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                   {snap.outcome === 'victory' && snap.mode === 'campaign' && campaignIdx + 1 < BARRAGE_CAMPAIGN_LEVELS.length && (
@@ -1018,7 +1031,11 @@ export default function App() {
             title="開啟自動擺頭時，按住畫面拖曳仍可隨時手動瞄準刷 +99 牆！"
           >
             <Crosshair className="h-3.5 w-3.5" />
-            {snap.autoSweep ? '自動擺頭（按住可瞄準）' : '滑鼠／觸控手動瞄準'}
+            {!snap.autoSweep
+              ? '滑鼠／觸控手動瞄準'
+              : snap.autoSweepPower < 1
+                ? `自動擺頭火力 ${Math.round(snap.autoSweepPower * 100)}%（按住瞄準 100%）`
+                : '自動擺頭（按住可瞄準）'}
           </button>
 
           <button

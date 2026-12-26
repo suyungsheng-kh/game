@@ -35,7 +35,6 @@ import {
   WORLD_W,
 } from './screwEngine';
 import {
-  drawBrandStickman,
   drawChapterBackdrop,
   drawComicCallout,
   drawStickmanSpeechBubble,
@@ -50,6 +49,8 @@ import {
   playSharedSfx,
   recordStreakLoss,
 } from './arcadeJuice';
+import { useStageFit } from './useStageFit';
+import { drawCharacter } from './stickmanCharacter';
 import { sound } from './audio';
 
 interface FallingPlateFx {
@@ -122,6 +123,7 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
   challengeMode,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [stageRef, stageFit] = useStageFit(760 / 510);
   const [simState, setSimState] = useState<ScrewSimState>(() => makeInitialScrewState(level));
   const [history, setHistory] = useState<ScrewSimState[]>([]);
   const [selectedHole, setSelectedHole] = useState<number | null>(null);
@@ -800,21 +802,25 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
           const anyDangling = level.plates.some(
             (p) => !stateRef.current.droppedPlates[p.id] && getPlateAttachedScrews(p, stateRef.current).length === 1
           );
-          drawBrandStickman(ctx, {
-            x: 80,
+          const mechanicCheer = statusRef.current === 'won' || fx.cheerTimer > 0;
+          const holdingScrew = selRef.current !== null;
+          drawCharacter(ctx, {
+            x: 70,
             y: WORLD_H - 56,
-            scale: 1.38,
-            facing: 1,
+            scale: 2,
             role: 'hero',
-            mood: statusRef.current === 'won' || fx.cheerTimer > 0 ? 'cool' : anyDangling ? 'fierce' : 'calm',
+            pose: mechanicCheer ? 'cheer' : holdingScrew ? 'work' : 'guard',
+            face: mechanicCheer ? 'happy' : anyDangling ? 'worried' : holdingScrew ? 'focus' : 'calm',
+            item: 'wrench',
             timeSec: nowSec,
+            headScale: 1.1,
           });
           if (statusRef.current === 'won') {
-            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 126, '全拆空啦!!', 'cheer');
+            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 186, '全拆空啦!!', 'cheer');
           } else if (fx.cheerTimer > 0) {
-            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 126, '哐噹！超解壓!!', 'cheer');
+            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 186, '哐噹！超解壓!!', 'cheer');
           } else if (anyDangling) {
-            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 126, '搖晃中！快掉啦', 'idle');
+            drawStickmanSpeechBubble(ctx, 80, WORLD_H - 172, '搖晃中！快掉啦', 'idle');
           }
           ctx.save();
           ctx.fillStyle = 'rgba(12, 16, 28, 0.88)';
@@ -1261,7 +1267,7 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
 
       <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl text-xs">
         <span className="text-slate-300">{level.subtitle}</span>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {activeMutatorBadge && (
             <span className="rounded-full bg-amber-500/15 border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
               {activeMutatorBadge}
@@ -1280,7 +1286,7 @@ export const ScrewGame: React.FC<ScrewGameProps> = ({
         </div>
       </div>
 
-      <div className="relative w-full aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
+      <div ref={stageRef} style={stageFit} className="relative w-full mx-auto aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerDown={handleCanvasDown}

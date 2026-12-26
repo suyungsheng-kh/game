@@ -33,7 +33,6 @@ import {
   TUBE_CAPACITY,
 } from './sortEngine';
 import {
-  drawBrandStickman,
   drawChapterBackdrop,
   drawComicCallout,
   drawStickmanSpeechBubble,
@@ -48,6 +47,8 @@ import {
   playSharedSfx,
   recordStreakLoss,
 } from './arcadeJuice';
+import { useStageFit } from './useStageFit';
+import { drawCharacter } from './stickmanCharacter';
 import { sound } from './audio';
 
 const CANVAS_W = 760;
@@ -154,6 +155,7 @@ export const SortGame: React.FC<SortGameProps> = ({
   challengeMode,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [stageRef, stageFit] = useStageFit(760 / 510);
   const [simState, setSimState] = useState<SortSimState>(() => makeInitialSortState(level));
   const [history, setHistory] = useState<SortSimState[]>([]);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
@@ -581,29 +583,26 @@ export const SortGame: React.FC<SortGameProps> = ({
           ctx.globalAlpha = 1;
 
           // 2.5D Volumetric Stickman Alchemist standing on the left workbench!
-          const chemistMood =
-            statusRef.current === 'won' || rt.cheerTimer > 0
-              ? 'cool'
-              : rt.pour
-                ? 'fierce'
-                : 'calm';
-          drawBrandStickman(ctx, {
-            x: 78,
+          const cheering = statusRef.current === 'won' || rt.cheerTimer > 0;
+          drawCharacter(ctx, {
+            x: 74,
             y: CANVAS_H - 52,
-            scale: 1.38,
-            facing: 1,
+            scale: 2.1,
             role: 'hero',
-            mood: chemistMood,
+            pose: cheering ? 'cheer' : rt.pour ? 'pour' : 'hold',
+            face: cheering ? 'happy' : rt.pour ? 'focus' : 'calm',
+            item: 'flask',
+            itemColor: rt.pour ? POTION_PALETTES[rt.pour.color].top : '#a855f7',
             timeSec: nowSec,
-            squashY: rt.cheerTimer > 0 ? 1 + Math.sin(nowSec * 16) * 0.08 : 1,
+            headScale: 1.1,
           });
           // Living Reactive Chemist Speech Bubble!
           if (statusRef.current === 'won') {
-            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 122, '完美調合！', 'cheer');
+            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 186, '完美調合！', 'cheer');
           } else if (rt.cheerTimer > 0) {
-            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 122, '完美純化!!', 'cheer');
+            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 186, '完美純化!!', 'cheer');
           } else if (rt.pour) {
-            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 122, '這杯特調真香', 'idle');
+            drawStickmanSpeechBubble(ctx, 78, CANVAS_H - 172, '這杯特調真香', 'idle');
           }
           // Chemist mini potion nameplate
           ctx.save();
@@ -1079,7 +1078,7 @@ export const SortGame: React.FC<SortGameProps> = ({
       {/* Subtitle Bar */}
       <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl text-xs">
         <span className="text-slate-300">{level.subtitle}</span>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {activeMutatorBadge && (
             <span className="rounded-full bg-amber-500/15 border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
               {activeMutatorBadge}
@@ -1103,7 +1102,7 @@ export const SortGame: React.FC<SortGameProps> = ({
       </div>
 
       {/* Main Canvas */}
-      <div className="relative w-full aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
+      <div ref={stageRef} style={stageFit} className="relative w-full mx-auto aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerDown={handleCanvasClick}

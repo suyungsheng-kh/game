@@ -20,7 +20,7 @@
 
 | 操作 | 功能 |
 | --- | --- |
-| 按住畫面拖曳 | 瞄準 |
+| 按住畫面拖曳 | 瞄準（戰役第 2、3 章放著自動擺頭只有 60% 火力，按住瞄準才有 100%） |
 | `空白鍵` | 施放 EMP 清屏（集滿 100% 時） |
 
 ## 🧩 全系列共用系統
@@ -45,8 +45,9 @@ npm run build   # TypeScript 檢查與打包輸出至 dist/
 | 檔案 | 內容 |
 | --- | --- |
 | `src/engine.ts` | 彈幕、反彈與倍率計算 |
-| `src/campaignLevels.ts` | 30 關戰役與六種規則 |
+| `src/campaignLevels.ts` | 30 關戰役與六種規則；第 2、3 章難度調 `STAGE_PRESSURE`（數字越大藍軍越強） |
 | `src/upgrades.ts` | 12 種戰術晶片 |
+| `src/stickmanCharacter.ts` | 火柴人的外觀、動作與表情（只影響畫面）；除倍增跑酷外八款各有一份，內容相同 |
 | `src/arcadeJuice.ts`、`src/ArcadeMetaBar.tsx` | 全系列共用系統，九款各有一份，修改時要一起更新 |
 
 進度存在瀏覽器的 `localStorage`（`stickman_barrage_save_v1`），清除瀏覽器資料會遺失。

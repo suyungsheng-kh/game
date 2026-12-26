@@ -43,6 +43,7 @@ npm run build   # TypeScript 檢查與打包輸出至 dist/
 | `src/DrawGame.tsx` | 遊戲畫面與操作 |
 | `src/drawEngine.ts` | 2D 剛體物理 |
 | `src/drawLevels.ts` | 30 關戰役與無限模式 |
+| `src/useStageFit.ts` | 舞台依視窗高度自動縮放，八款內容相同，修改時要一起更新 |
 | `src/arcadeJuice.ts`、`src/ArcadeMetaBar.tsx` | 全系列共用系統，九款各有一份，修改時要一起更新 |
 
 進度存在瀏覽器的 `localStorage`（`stickman_draw_rescue_save_v1`），清除瀏覽器資料會遺失。

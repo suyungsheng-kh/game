@@ -32,7 +32,6 @@ import {
 } from './towerLevels';
 import {
   drawChapterBackdrop,
-  drawBrandStickman,
   drawVectorSword,
   drawVectorShield,
   drawVectorCurse,
@@ -43,6 +42,9 @@ import {
 } from './arcadeArt';
 import { sound } from './audio';
 import { arcadeBgm, drawSharedParticle, getSharedImage, haptic, playComboChime, recordStreakLoss } from './arcadeJuice';
+import { useStageFit } from './useStageFit';
+import { drawCharacter } from './stickmanCharacter';
+import type { CharacterFace, CharacterPose } from './stickmanCharacter';
 
 const CANVAS_W = 760;
 const CANVAS_H = 510;
@@ -147,6 +149,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
 }) => {
   const level: TowerLevelDef = customLevel ?? (TOWER_LEVELS[levelIndex] || TOWER_LEVELS[0]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [stageRef, stageFit] = useStageFit(760 / 510);
 
   const [simState, setSimState] = useState<TowerSimState>(() => makeInitialTowerState(level));
   const [history, setHistory] = useState<{ state: TowerSimState; perchX: number; perchY: number }[]>([]);
@@ -674,10 +677,14 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         hasShield?: boolean;
         isBoss?: boolean;
         isHostage?: boolean;
-        enemyRole?: 'goblin' | 'knight' | 'demon' | 'enemy';
+        enemyRole?: 'goblin' | 'knight' | 'demon';
         squashY?: number;
         slashing?: number;
         timeSec: number;
+        seed?: number;
+        airborne?: boolean;
+        leaping?: boolean;
+        afraid?: boolean;
       }
     ) => {
       const {
@@ -689,7 +696,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         hasShield = false,
         isBoss = false,
         isHostage = false,
-        enemyRole = 'enemy',
+        enemyRole = 'demon',
         squashY = 1,
         slashing = 0,
         timeSec,
@@ -702,7 +709,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
         ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.arc(x, y - 22 * scale, 24 * scale, 0, Math.PI * 2);
+        ctx.arc(x, y - 26 * scale, 30 * scale, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
@@ -718,31 +725,39 @@ export const TowerGame: React.FC<TowerGameProps> = ({
               : 1
         : 0;
       const role = isHero ? 'hero' : isHostage ? 'hostage' : isBoss ? 'boss' : enemyRole;
-      const mood = isHero
-        ? statusRef.current === 'won'
-          ? 'cool'
-          : statusRef.current === 'lost'
-            ? 'dizzy'
-            : slashing > 0
-              ? 'fierce'
-              : 'calm'
-        : isHostage
-          ? statusRef.current === 'won'
-            ? 'cool'
-            : 'panic'
-          : 'fierce';
-
-      drawBrandStickman(ctx, {
+      const lost = statusRef.current === 'lost';
+      const won = statusRef.current === 'won';
+      let pose: CharacterPose;
+      let face: CharacterFace;
+      if (opts.airborne) {
+        pose = 'fly';
+        face = isHero ? 'dizzy' : 'hurt';
+      } else if (isHero) {
+        pose = won ? 'cheer' : slashing > 0 ? 'slash' : 'guard';
+        face = won ? 'cool' : slashing > 0 ? 'shout' : opts.leaping ? 'shout' : 'determined';
+      } else if (isHostage) {
+        pose = won ? 'cheer' : 'plead';
+        face = won ? 'happy' : 'worried';
+      } else {
+        // 主角打不贏時敵人囂張；打得贏時敵人會怕
+        pose = lost ? 'cheer' : opts.afraid ? 'panic' : 'guard';
+        face = lost ? 'happy' : opts.afraid ? 'scared' : 'angry';
+      }
+      drawCharacter(ctx, {
         x,
         y,
         scale,
         facing,
         role,
-        limbColor: color,
-        mood,
+        color,
+        pose,
+        face,
         timeSec,
-        weaponTier,
-        slashing,
+        seed: opts.seed ?? 0,
+        item: isHero ? 'sword' : isHostage || opts.afraid ? 'none' : enemyRole === 'knight' && !isBoss ? 'sword' : 'club',
+        swordTier: isHero ? weaponTier : 1,
+        swing: 1 - Math.max(0, slashing) / 0.28,
+        headScale: 1.15,
         squashY,
       });
     };
@@ -1008,25 +1023,26 @@ export const TowerGame: React.FC<TowerGameProps> = ({
 
             if (isCleared) {
               // Conquered Flowing Golden Pennant Flag (Zero Emoji!)
-              drawVectorFlag(ctx, midX - 24, box.y + box.h * 0.54, 0.88, nowSec);
+              drawVectorFlag(ctx, midX - 4, box.y + box.h * 0.54, 0.88, nowSec);
               ctx.fillStyle = 'rgba(253, 224, 71, 0.65)';
               ctx.font = '900 12px "Noto Sans TC", sans-serif';
               ctx.textAlign = 'center';
-              ctx.fillText('已突破', midX + 12, box.y + box.h / 2 + 4);
+              ctx.fillText('已突破', midX + 32, box.y + box.h / 2 + 4);
             } else {
               // Active Room Content!
               if (room.kind === 'enemy' || room.kind === 'boss') {
                 const isBoss = room.kind === 'boss';
                 if (room.rescuesHostage) {
-                  drawMiniStickman(ctx, box.x + box.w - 24, floorY, {
+                  drawMiniStickman(ctx, box.x + 26, floorY, {
                     color: '#ec4899',
-                    scale: compact ? 0.66 : 0.76,
-                    facing: -1,
+                    scale: (box.h - 40) / 54,
+                    facing: 1,
                     isHostage: true,
                     timeSec: nowSec,
                   });
                 }
-                const enemyX = room.rescuesHostage ? midX + 4 : midX + 10;
+                // 敵人站右側用滿整層高度，戰力數字移到左側，互不遮擋
+                const enemyX = box.x + box.w - 28;
                 const ratio = curVal / Math.max(1, level.heroStartPower);
                 const enemyRole: 'goblin' | 'knight' | 'demon' =
                   ratio <= 2.8 ? 'goblin' : ratio <= 14 ? 'knight' : 'demon';
@@ -1060,19 +1076,21 @@ export const TowerGame: React.FC<TowerGameProps> = ({
                   ctx.restore();
                 }
 
+                const canBeat = st.power > curVal;
                 drawMiniStickman(ctx, enemyX, floorY, {
                   color: enemyColor,
-                  scale: isBoss ? (compact ? 0.9 : 1.05) : compact ? 0.78 : 0.9,
+                  scale: (box.h - (isBoss ? 16 : 14)) / 56,
                   facing: -1,
                   isBoss,
                   enemyRole,
-                  timeSec: nowSec + box.rIdx,
+                  timeSec: nowSec,
+                  seed: box.rIdx * 1.7 + box.tIdx * 2.9,
+                  afraid: canBeat && !blockReason && !isBoss,
                 });
 
-                const canBeat = st.power > curVal;
                 drawPowerPill(
                   ctx,
-                  enemyX,
+                  box.x + (box.w - 38) / 2,
                   box.y + 15,
                   `${isBoss ? 'BOSS ' : ''}${formatPower(curVal)}`,
                   canBeat ? 'rgba(6, 78, 59, 0.92)' : 'rgba(127, 29, 29, 0.92)',
@@ -1293,13 +1311,17 @@ export const TowerGame: React.FC<TowerGameProps> = ({
             ctx.rotate(fe.rot);
             drawMiniStickman(ctx, 0, 18, {
               color: fe.color,
-              scale: fe.scale,
+              scale: fe.scale * 1.15,
+              isBoss: fe.scale > 1,
+              airborne: true,
               timeSec: nowSec,
             });
             ctx.restore();
           }
 
           // 5. Draw Hero Stickman (perched, mid-leap, or bonked flying!)
+          // 主角大小以最矮的樓層為上限，站進任何房間都不會頂到上一層
+          const heroMaxScale = (Math.min(...layout.boxes.map((b) => b.h)) - 10) / 54;
           if (rt.heroAnim.bonkedFly) {
             const bf = rt.heroAnim.bonkedFly;
             ctx.save();
@@ -1309,6 +1331,8 @@ export const TowerGame: React.FC<TowerGameProps> = ({
               color: '#38bdf8',
               isHero: true,
               heroPower: st.power,
+              scale: heroMaxScale * 0.9,
+              airborne: true,
               timeSec: nowSec,
             });
             ctx.restore();
@@ -1332,7 +1356,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
 
             // Hero Wars Power Snowball Growth & Battle Aura!
             const growthRatio = st.power / Math.max(1, level.heroStartPower);
-            const heroScale = 0.94 + Math.min(0.22, Math.log10(Math.max(1, growthRatio)) * 0.09);
+            const heroScale = heroMaxScale * (0.88 + Math.min(0.12, Math.log10(Math.max(1, growthRatio)) * 0.05));
             if (growthRatio >= 3) {
               const highAura = growthRatio >= 15;
               const pulse = 1 + Math.sin(nowSec * 9) * 0.1;
@@ -1369,15 +1393,17 @@ export const TowerGame: React.FC<TowerGameProps> = ({
               heroPower: st.power,
               hasShield: st.shields > 0,
               slashing: rt.heroAnim.slashing,
+              leaping: rt.heroAnim.jumping,
               squashY: heroSquashY,
               timeSec: nowSec,
             });
 
-            // Hero Overhead Power Badge!
+            // Hero Power Badge：起點塔與跳躍時在頭上，站進房間後移到右側空位
+            const inRoom = !rt.heroAnim.jumping && Math.abs(hx - layout.heroPerchX) > 1;
             drawPowerPill(
               ctx,
-              hx,
-              hy - 56,
+              inRoom ? hx + 54 : hx,
+              inRoom ? hy - 54 * heroMaxScale + 6 : hy - 54 * heroScale - 14,
               `⚡ ${formatPower(st.power)}`,
               '#f59e0b',
               '#020617',
@@ -1580,7 +1606,7 @@ export const TowerGame: React.FC<TowerGameProps> = ({
       )}
 
       {/* Main Castle Panorama Canvas */}
-      <div className="relative w-full aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
+      <div ref={stageRef} style={stageFit} className="relative w-full mx-auto aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerMove={handlePointerMove}

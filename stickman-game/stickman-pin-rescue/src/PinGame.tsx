@@ -28,6 +28,7 @@ function getPinStageBg(): HTMLImageElement | null {
 }
 import { sound } from './audio';
 import { drawSharedParticle, getSharedImage, haptic, playComboChime, playSharedSfx, recordStreakLoss } from './arcadeJuice';
+import { useStageFit } from './useStageFit';
 
 interface PinRuntime {
   id: string;
@@ -139,6 +140,7 @@ export const PinGame: React.FC<PinGameProps> = ({
 }) => {
   const level: PinLevelDef = customLevel ?? (PIN_LEVELS[levelIndex] || PIN_LEVELS[0]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [stageRef, stageFit] = useStageFit(480 / 580);
 
   const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing');
   const [failReason, setFailReason] = useState<string>('');
@@ -1546,7 +1548,10 @@ export const PinGame: React.FC<PinGameProps> = ({
           x: g.x,
           y: g.y,
           pose: g.alive ? 'goblin' : g.pose,
+          isGoblin: true,
+          moving: g.alive && Math.abs(g.vx) > 30,
           facing: g.facing,
+          squashY: actorSquash(g),
           time: timeSec,
         });
       });
@@ -1566,7 +1571,7 @@ export const PinGame: React.FC<PinGameProps> = ({
         if (h.alive && !h.rescued) {
           const bob = Math.sin(timeSec * 6 + idx) * 3;
           const bx = h.x;
-          const by = h.y - 68 + bob;
+          const by = h.y - 86 + bob;
           ctx.save();
           ctx.fillStyle = '#fff1f2';
           ctx.strokeStyle = '#e11d48';
@@ -1649,7 +1654,7 @@ export const PinGame: React.FC<PinGameProps> = ({
         const isDanger = hoverReaction === 'danger';
         const bob = Math.sin(timeSec * 11) * 2.5;
         const bx = sim.hero.x;
-        const by = sim.hero.y - 68 + bob;
+        const by = sim.hero.y - 80 + bob;
         ctx.save();
         ctx.fillStyle = isDanger ? 'rgba(127, 29, 29, 0.94)' : 'rgba(120, 53, 15, 0.94)';
         ctx.strokeStyle = isDanger ? '#f87171' : '#fde047';
@@ -2372,7 +2377,7 @@ export const PinGame: React.FC<PinGameProps> = ({
       )}
 
       {/* Main Stage Canvas */}
-      <div className="relative w-full max-w-[460px] aspect-[480/580] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
+      <div ref={stageRef} style={{ maxWidth: Math.min(460, Number(stageFit.maxWidth ?? 460)) }} className="relative w-full aspect-[480/580] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}

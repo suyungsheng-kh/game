@@ -30,7 +30,6 @@ import {
   WORLD_W,
 } from './ricochetEngine';
 import {
-  drawBrandStickman,
   drawChapterBackdrop,
   drawComicCallout,
   drawStickmanSpeechBubble,
@@ -46,6 +45,8 @@ import {
   playSharedSfx,
   recordStreakLoss,
 } from './arcadeJuice';
+import { useStageFit } from './useStageFit';
+import { drawCharacter } from './stickmanCharacter';
 import { sound } from './audio';
 
 interface Spark {
@@ -107,6 +108,7 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
   challengeMode,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [stageRef, stageFit] = useStageFit(760 / 510);
   const [phase, setPhase] = useState<'aiming' | 'flying' | 'won' | 'lost'>('aiming');
   const [ammoLeft, setAmmoLeft] = useState(level.ammo);
   const [failReason, setFailReason] = useState('');
@@ -664,58 +666,70 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
               tg.kind === 'hostage' &&
               activeAimPts.some((pt) => Math.hypot(pt.x - tg.x, pt.y - (tg.y - 24)) <= 36);
 
-            drawBrandStickman(ctx, {
+            // 角色身高對齊原本的命中範圍（寬 34、高 52），看到打中就是打中
+            const villainAimedAt =
+              tg.kind !== 'hostage' &&
+              activeAimPts.some((pt) => Math.hypot(pt.x - tg.x, pt.y - (tg.y - 24)) <= 30);
+            const bulletNear =
+              Boolean(world.bullet?.alive) &&
+              Math.hypot((world.bullet?.x ?? 0) - tg.x, (world.bullet?.y ?? 0) - (tg.y - 24)) < 120;
+            const isHostage = tg.kind === 'hostage';
+            const scared = underFallingCrate || bulletNear || villainAimedAt || hostageAimedAt;
+            const saved = isHostage && world.phase === 'won';
+            const villainWin = !isHostage && world.phase === 'lost';
+            drawCharacter(ctx, {
               x: tg.x,
               y: tg.y,
-              scale: tg.kind === 'boss' ? 1.18 : 0.96,
-              facing: -1,
-              role: tg.kind === 'hostage' ? 'hostage' : tg.kind === 'boss' ? 'boss' : 'demon',
-              limbColor: tg.kind === 'hostage' ? '#f472b6' : '#ef4444',
-              mood: tg.kind === 'hostage' || underFallingCrate ? 'panic' : 'fierce',
+              scale: tg.kind === 'boss' ? 1.16 : 1,
+              facing: tg.x > level.hero.x ? -1 : 1,
+              role: isHostage ? 'hostage' : tg.kind === 'boss' ? 'boss' : 'demon',
+              color: isHostage ? '#f472b6' : '#ef4444',
+              pose: saved || villainWin ? 'cheer' : scared ? 'panic' : isHostage ? 'plead' : 'guard',
+              face: saved || villainWin ? 'happy' : scared ? 'scared' : isHostage ? 'worried' : 'angry',
+              item: isHostage || scared ? 'none' : 'club',
               timeSec: nowSec,
+              seed: tg.x * 0.07,
+              headScale: 1.15,
             });
             if (hostageAimedAt) {
-              drawStickmanSpeechBubble(ctx, tg.x, tg.y - 52, '喂！槍口偏一點啦 💦', 'panic');
+              drawStickmanSpeechBubble(ctx, tg.x, tg.y - 66, '喂！槍口偏一點啦 💦', 'panic');
             } else if (underFallingCrate) {
-              drawStickmanSpeechBubble(ctx, tg.x, tg.y - 52, '不要砸我啊啊!! 😱', 'panic');
-            } else if (tg.kind === 'hostage') {
+              drawStickmanSpeechBubble(ctx, tg.x, tg.y - 66, '不要砸我啊啊!! 😱', 'panic');
+            } else if (isHostage && !saved) {
               ctx.fillStyle = '#fff1f2';
               ctx.strokeStyle = '#e11d48';
               ctx.lineWidth = 2;
               ctx.beginPath();
-              ctx.roundRect(tg.x - 24, tg.y - 68, 48, 18, 999);
+              ctx.roundRect(tg.x - 24, tg.y - 86, 48, 18, 999);
               ctx.fill();
               ctx.stroke();
               ctx.fillStyle = '#be123c';
               ctx.font = '900 10px "Noto Sans TC", sans-serif';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText('🆘 別射!', tg.x, tg.y - 59);
+              ctx.fillText('🆘 別射!', tg.x, tg.y - 77);
             }
           }
 
           // Hero Sniper Stickman + Tactical Rifle Barrel
-          drawBrandStickman(ctx, {
+          const gun = getHeroGunOrigin(level);
+          const heroDone = world.phase === 'won' || world.phase === 'lost';
+          const justFired = world.bullet?.alive ? Math.max(0, 1 - world.bullet.trail.length / 14) : 0;
+          drawCharacter(ctx, {
             x: level.hero.x,
             y: level.hero.y,
-            scale: 1.04,
+            scale: 1.12,
             facing: Math.cos(aimAngleRef.current) >= 0 ? 1 : -1,
             role: 'hero',
-            mood: world.phase === 'won' ? 'cool' : world.phase === 'lost' ? 'dizzy' : 'fierce',
+            pose: world.phase === 'won' ? 'cheer' : world.phase === 'lost' ? 'sit' : 'aim',
+            face: world.phase === 'won' ? 'cool' : world.phase === 'lost' ? 'dizzy' : justFired > 0 ? 'shout' : 'focus',
+            item: heroDone ? 'none' : 'rifle',
+            aimAngle: aimAngleRef.current,
+            aimHeight: level.hero.y - gun.y,
+            recoil: justFired,
             timeSec: nowSec,
+            headScale: 1.15,
           });
-          const gun = getHeroGunOrigin(level);
-          ctx.save();
-          ctx.translate(gun.x, gun.y);
-          ctx.rotate(aimAngleRef.current);
-          ctx.fillStyle = '#1e293b';
-          ctx.strokeStyle = '#facc15';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(2, -4, 24, 8, 3);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
 
           // Flying Ricochet Golden Bullet + Comet Trail
           if (world.bullet && world.bullet.alive) {
@@ -746,15 +760,17 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
             ctx.translate(rg.x, rg.y);
             ctx.rotate(rg.rot);
             ctx.globalAlpha = Math.max(0, Math.min(1, rg.life));
-            drawBrandStickman(ctx, {
+            drawCharacter(ctx, {
               x: 0,
-              y: 22,
-              scale: rg.isBoss ? 1.15 : 0.95,
+              y: 26,
+              scale: rg.isBoss ? 1.16 : 1,
               facing: -1,
               role: rg.isBoss ? 'boss' : 'demon',
-              limbColor: '#ef4444',
-              mood: 'dizzy',
+              color: '#ef4444',
+              pose: 'fly',
+              face: 'dizzy',
               timeSec: nowSec,
+              headScale: 1.15,
             });
             ctx.restore();
           }
@@ -889,7 +905,7 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
 
       <div className="steam-glass w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-1.5 mb-2.5 rounded-xl text-xs">
         <span className="text-slate-300">{level.subtitle}</span>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {activeMutatorBadge && (
             <span className="rounded-full bg-amber-500/15 border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
               {activeMutatorBadge}
@@ -907,7 +923,7 @@ export const RicochetGame: React.FC<RicochetGameProps> = ({
         </div>
       </div>
 
-      <div className="relative w-full aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
+      <div ref={stageRef} style={stageFit} className="relative w-full mx-auto aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerMove={handlePointerMove}

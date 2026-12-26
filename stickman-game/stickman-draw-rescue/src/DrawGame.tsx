@@ -30,13 +30,15 @@ import {
 import { DRAW_LEVELS } from './drawLevels';
 import {
   drawChapterBackdrop,
-  drawBrandStickman,
   drawVectorTurbine,
   drawComicCallout,
   type ArcadeChapter,
 } from './arcadeArt';
 import { sound } from './audio';
 import { arcadeBgm, drawSharedParticle, getActiveSkinColors, haptic, recordStreakLoss } from './arcadeJuice';
+import { useStageFit } from './useStageFit';
+import { drawCharacter } from './stickmanCharacter';
+import type { CharacterFace, CharacterPose } from './stickmanCharacter';
 
 export interface DrawGameProps {
   levelIndex: number;
@@ -90,6 +92,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
 }) => {
   const level: DrawLevelDef = customLevel ?? (DRAW_LEVELS[levelIndex] || DRAW_LEVELS[0]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [stageRef, stageFit] = useStageFit(760 / 510);
 
   const [phase, setPhase] = useState<'drawing' | 'running' | 'won' | 'lost'>('drawing');
   const [inkUsed, setInkUsed] = useState(0);
@@ -310,65 +313,65 @@ export const DrawGame: React.FC<DrawGameProps> = ({
       hurtKind: string | undefined,
       t: number
     ) => {
-      const mood = stung
-        ? 'dizzy'
+      // 身體縮短、頭放大：角色大小貼近原本的判定圓，防護罩不會畫到頭上
+      const burnt = stung && (hurtKind === 'lava' || hurtKind === 'bomb');
+      const pose: CharacterPose = stung
+        ? burnt
+          ? 'idle'
+          : hurtKind === 'bee'
+            ? 'angry'
+            : 'sit'
         : curPhase === 'won'
-          ? 'cool'
+          ? 'cheer'
           : curPhase === 'running'
-            ? 'panic'
-            : 'calm';
-
-      drawBrandStickman(ctx, {
+            ? isHostage
+              ? 'plead'
+              : 'panic'
+            : 'idle';
+      const face: CharacterFace = stung
+        ? burnt
+          ? 'burnt'
+          : hurtKind === 'bee'
+            ? 'hurt'
+            : 'dizzy'
+        : curPhase === 'won'
+          ? isHostage
+            ? 'happy'
+            : 'cool'
+          : curPhase === 'running'
+            ? 'scared'
+            : isHostage
+              ? 'worried'
+              : 'calm';
+      drawCharacter(ctx, {
         x,
         y: y + r,
-        scale: 0.94,
-        facing: 1,
+        scale: 0.98,
         role: isHostage ? 'hostage' : 'hero',
-        mood,
+        pose,
+        face,
         timeSec: t,
+        seed: x * 0.05,
+        bodyScale: 0.68,
+        headScale: 1.25,
       });
 
-      // Save-the-Doge Victory Smug Sunglasses & Taunt Speech Bubble!
-      if (curPhase === 'won' && !stung) {
-        const headY = y + r - 39.5;
+      // Smug taunt speech bubble above main hero!
+      if (curPhase === 'won' && !stung && !isHostage) {
+        const by = y + r - 76 + Math.sin(t * 10) * 2.5;
         ctx.save();
-        // Deal-With-It Black Shades + White Specular Slash
-        ctx.fillStyle = '#09090b';
-        ctx.strokeStyle = '#facc15';
-        ctx.lineWidth = 1.3;
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(x - 10, headY - 3, 9, 5.5, 1.5);
-        ctx.roundRect(x + 1, headY - 3, 9, 5.5, 1.5);
+        ctx.roundRect(x - 36, by - 11, 72, 21, 999);
         ctx.fill();
         ctx.stroke();
-        ctx.fillRect(x - 1.5, headY - 1.6, 3, 1.8);
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(x - 8, headY + 1.2);
-        ctx.lineTo(x - 4, headY - 2);
-        ctx.moveTo(x + 3, headY + 1.2);
-        ctx.lineTo(x + 7, headY - 2);
-        ctx.stroke();
-
-        // Smug taunt speech bubble above main hero!
-        if (!isHostage) {
-          const bob = Math.sin(t * 10) * 2.5;
-          const bx = x;
-          const by = headY - 24 + bob;
-          ctx.fillStyle = '#0f172a';
-          ctx.strokeStyle = '#34d399';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(bx - 36, by - 11, 72, 21, 999);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#fef08a';
-          ctx.font = '900 10.5px "Noto Sans TC", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('😎 咬不到我!', bx, by - 0.5);
-        }
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '900 10.5px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('😎 咬不到我!', x, by - 0.5);
         ctx.restore();
       }
 
@@ -383,7 +386,6 @@ export const DrawGame: React.FC<DrawGameProps> = ({
         ctx.stroke();
         ctx.restore();
       }
-      void hurtKind;
     };
 
     const drawInkPolyline = (ctx: CanvasRenderingContext2D, pts: Vec2[], isSettled: boolean, nowSec: number) => {
@@ -1228,7 +1230,7 @@ export const DrawGame: React.FC<DrawGameProps> = ({
       </div>
 
       {/* Main Interactive Drawing + Physics Canvas */}
-      <div className="relative w-full aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
+      <div ref={stageRef} style={stageFit} className="relative w-full mx-auto aspect-[760/510] rounded-2xl overflow-hidden border border-amber-400/35 shadow-[0_24px_64px_rgba(2,5,14,0.85)] bg-slate-950">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
